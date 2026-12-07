@@ -70,9 +70,7 @@ import androidx.compose.ui.util.fastForEachReversed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
-import androidx.media3.exoplayer.offline.DownloadService
 import com.metrolist.music.extensions.toMediaItem
-import com.metrolist.music.playback.ExoDownloadService
 import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.ui.component.BaajaCollectionHeader
 import com.metrolist.music.ui.component.BaajaDownloadAction
@@ -249,14 +247,7 @@ fun AlbumScreen(
                                         downloadUtil.cancelUnfinished(albumWithSongs.songs.map { it.id })
 
                                     Download.STATE_COMPLETED -> {
-                                        albumWithSongs.songs.forEach { song ->
-                                            DownloadService.sendRemoveDownload(
-                                                context,
-                                                ExoDownloadService::class.java,
-                                                song.id,
-                                                false,
-                                            )
-                                        }
+                                        downloadUtil.removeAll(albumWithSongs.songs.map { it.id })
                                     }
 
                                     else -> albumWithSongs.songs.forEach { downloadUtil.download(it) }

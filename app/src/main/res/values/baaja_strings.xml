@@ -996,5 +996,6 @@
     <string name="baaja_downloads_auto_liked">Auto-download liked songs</string>
     <string name="baaja_downloads_waiting_wifi">Waiting for Wi-Fi</string>
     <string name="baaja_downloads_failed_reason">Couldn\'t download · tap retry</string>
+    <string name="baaja_downloads_youtube_wait">YouTube asked Baaja to slow down. Downloads will carry on at %s.</string>
     <string name="baaja_home_music_videos">Music videos for you</string>
 </resources>
