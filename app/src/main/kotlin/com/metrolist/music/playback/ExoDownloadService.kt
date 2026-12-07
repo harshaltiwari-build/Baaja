@@ -9,8 +9,10 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.PowerManager
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.PlatformScheduler
 import androidx.media3.exoplayer.scheduler.Scheduler
@@ -40,6 +42,52 @@ class ExoDownloadService : DownloadService(
     }
 
     override fun getDownloadManager() = downloadUtil.downloadManager
+
+    // A foreground service alone doesn't keep the CPU awake: with the screen off the phone dozes and
+    // downloads stall until the app is opened again. Hold a partial wake lock only while songs download.
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Baaja:downloads")
+            .apply { setReferenceCounted(false) }
+    }
+
+    private val wakeLockListener =
+        object : DownloadManager.Listener {
+            override fun onDownloadChanged(
+                downloadManager: DownloadManager,
+                download: Download,
+                finalException: Exception?,
+            ) = updateWakeLock(downloadManager)
+
+            override fun onDownloadsPausedChanged(
+                downloadManager: DownloadManager,
+                downloadsPaused: Boolean,
+            ) = updateWakeLock(downloadManager)
+
+            override fun onIdle(downloadManager: DownloadManager) = updateWakeLock(downloadManager)
+        }
+
+    override fun onCreate() {
+        super.onCreate()
+        downloadManager.addListener(wakeLockListener)
+        updateWakeLock(downloadManager)
+    }
+
+    override fun onDestroy() {
+        downloadManager.removeListener(wakeLockListener)
+        if (wakeLock.isHeld) wakeLock.release()
+        super.onDestroy()
+    }
+
+    private fun updateWakeLock(manager: DownloadManager) {
+        val downloading = !manager.downloadsPaused && manager.currentDownloads.any { it.state == Download.STATE_DOWNLOADING }
+        if (downloading) {
+            // Renewed on every song that starts or finishes; the timeout only matters if updates stop arriving.
+            wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
+        } else if (wakeLock.isHeld) {
+            wakeLock.release()
+        }
+    }
 
     override fun getScheduler(): Scheduler = PlatformScheduler(this, JOB_ID)
 
@@ -85,5 +133,6 @@ class ExoDownloadService : DownloadService(
         const val NOTIFICATION_ID = 1
         const val JOB_ID = 1
         const val REMOVE_ALL_PENDING_DOWNLOADS = "REMOVE_ALL_PENDING_DOWNLOADS"
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
     }
 }
