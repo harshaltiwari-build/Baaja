@@ -1,3 +1,9 @@
+---v1.5.2
+# Baaja 1.5.2
+Smoother right after you install or update.
+
+- Search, Library, Together, albums, artists, playlists and menus open without a stutter the first time, instead of only after Android has optimized the app overnight
+
 ---v1.5.1
 # Baaja 1.5.1
 A quick fix for Home.
