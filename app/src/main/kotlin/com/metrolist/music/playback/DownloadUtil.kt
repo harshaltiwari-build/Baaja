@@ -109,7 +109,7 @@ constructor(
                 .setUpstreamDataSourceFactory(
                     // Stream links expire after a few hours; drop the cached one on the first refusal so the
                     // downloader's own retries resolve a fresh link instead of reusing the dead one.
-                    ExpiredLinkAwareDataSource.Factory(OkHttpDataSource.Factory(streamHttpClient)) { key ->
+                    ExpiredLinkAwareDataSource.Factory(ChunkedRangeDataSource.Factory(OkHttpDataSource.Factory(streamHttpClient))) { key ->
                         songUrlCache.invalidate(key)
                     },
                 ),
@@ -537,11 +537,21 @@ private class ExpiredLinkAwareDataSource(
     private val upstream: androidx.media3.datasource.DataSource,
     private val onExpired: (String) -> Unit,
 ) : androidx.media3.datasource.DataSource by upstream {
-    override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long =
+    private var key: String? = null
+
+    override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long {
+        key = dataSpec.key
+        return reportExpired { upstream.open(dataSpec) }
+    }
+
+    // Long files are fetched in pieces, and a later piece can be the one the server refuses.
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int = reportExpired { upstream.read(buffer, offset, length) }
+
+    private inline fun <T> reportExpired(block: () -> T): T =
         try {
-            upstream.open(dataSpec)
+            block()
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
-            if (e.responseCode == 403 || e.responseCode == 410 || e.responseCode == 416) dataSpec.key?.let(onExpired)
+            if (e.responseCode == 403 || e.responseCode == 410 || e.responseCode == 416) key?.let(onExpired)
             throw e
         }
 
