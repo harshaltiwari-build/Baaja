@@ -56,7 +56,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.OkHttpClient
 import timber.log.Timber
-import com.metrolist.innertubex.extraction.StreamResolveException
 import java.io.IOException
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
@@ -98,12 +97,6 @@ constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val downloadPreparations = Semaphore(3)
     private val expiredLinkRetries = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    private val blockGuard = YouTubeBlockGuard()
-    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val autoResume = Runnable { resumeAll() }
-
-    /** When YouTube refused lookups and the queue is held back: the time it picks up again, else null. */
-    val heldBackUntil = MutableStateFlow<Long?>(null)
 
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
 
@@ -133,7 +126,6 @@ constructor(
             }
             val cacheGeneration = songUrlCache.generation(mediaId)
 
-            blockGuard.reserveLookup().takeIf { it > 0 }?.let(Thread::sleep)
             val playbackData = runBlocking(Dispatchers.IO) {
                 val song = database.songEntity(mediaId)
                 InnerTubeXPlayer.playerResponseForPlayback(
@@ -146,7 +138,7 @@ constructor(
                     ),
                     allowBoundedRange = false,
                 )
-            }.onSuccess { blockGuard.onSucceeded() }.getOrThrow()
+            }.getOrThrow()
             val format = playbackData.format
 
             val actualContentLength =
@@ -280,14 +272,6 @@ constructor(
                             }
                         }
                         if (download.state == Download.STATE_COMPLETED) expiredLinkRetries.remove(id)
-                        if (download.state == Download.STATE_FAILED && finalException.isRefusedLookup()) {
-                            if (heldBackUntil.value != null) {
-                                // Was already in flight when the queue paused: line it up again.
-                                downloadManager.addDownload(download.request)
-                            } else {
-                                blockGuard.onRefused(id)?.let { trip -> holdBack(trip, download) }
-                            }
-                        }
 
                         downloads.update { map ->
                             map.toMutableMap().apply {
@@ -475,36 +459,13 @@ constructor(
 
     /** Pauses every download in progress; they pick up where they left off on [resumeAll]. */
     fun pauseAll() {
-        cancelHoldBack()
         DownloadService.sendPauseDownloads(context, ExoDownloadService::class.java, false)
         downloadsPaused.value = true
     }
 
     fun resumeAll() {
-        cancelHoldBack()
-        // Starting the service is refused while the app is in the background; resuming directly still works.
-        runCatching { DownloadService.sendResumeDownloads(context, ExoDownloadService::class.java, false) }
-            .onFailure { downloadManager.resumeDownloads() }
+        DownloadService.sendResumeDownloads(context, ExoDownloadService::class.java, false)
         downloadsPaused.value = false
-    }
-
-    /** Pauses the queue after YouTube refused several lookups in a row and puts those songs back in line. */
-    private fun holdBack(trip: YouTubeBlockGuard.Trip, current: Download) {
-        Timber.tag(TAG).w("YouTube refused ${trip.songIds.size} lookups in a row; holding downloads for ${trip.backoffMs / 60_000} min")
-        downloadManager.pauseDownloads()
-        downloadsPaused.value = true
-        trip.songIds.forEach { songId ->
-            val request = if (songId == current.request.id) current.request else downloads.value[songId]?.request
-            request?.let(downloadManager::addDownload)
-        }
-        heldBackUntil.value = System.currentTimeMillis() + trip.backoffMs
-        mainHandler.removeCallbacks(autoResume)
-        mainHandler.postDelayed(autoResume, trip.backoffMs)
-    }
-
-    private fun cancelHoldBack() {
-        mainHandler.removeCallbacks(autoResume)
-        heldBackUntil.value = null
     }
 
     /** Removes one download, finished or not. */
@@ -524,11 +485,6 @@ constructor(
         runCatching { playerCache.removeResource(songId) }
             .onFailure { Timber.tag(TAG).w(it, "Failed to remove downloaded song $songId from player cache") }
     }
-
-    private fun Throwable?.isRefusedLookup(): Boolean =
-        generateSequence(this) { it.cause }.any {
-            it is StreamResolveException && it.reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM
-        }
 
     private fun Throwable?.isExpiredStreamError(): Boolean {
         var current = this

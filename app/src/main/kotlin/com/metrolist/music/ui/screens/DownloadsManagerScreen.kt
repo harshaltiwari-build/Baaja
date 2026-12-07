@@ -104,7 +104,6 @@ fun DownloadsManagerScreen(navController: NavController) {
     val insets = LocalPlayerAwareWindowInsets.current
     val context = LocalContext.current
     val waitingForWifi by downloadUtil.waitingForWifi.collectAsStateWithLifecycle()
-    val heldBackUntil by downloadUtil.heldBackUntil.collectAsStateWithLifecycle()
     var wifiOnly by rememberPreference(DownloadWifiOnlyKey, defaultValue = false)
     var autoDownloadLiked by rememberPreference(AutoDownloadOnLikeKey, defaultValue = false)
     val savedBytes = remember(downloads) { downloads.values.filter { it.state == Download.STATE_COMPLETED }.sumOf { it.bytesDownloaded } }
@@ -131,15 +130,6 @@ fun DownloadsManagerScreen(navController: NavController) {
                         pluralStringResource(R.plurals.baaja_downloads_completed, completedCount, completedCount),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    heldBackUntil?.let { until ->
-                        Text(
-                            stringResource(
-                                R.string.baaja_downloads_youtube_wait,
-                                android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(until)),
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     if (active.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             BaajaPillButton(

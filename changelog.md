@@ -1,3 +1,9 @@
+---v1.5.6
+# Baaja 1.5.6
+Downloads run at full speed again.
+
+- Baaja no longer spaces out its requests to YouTube or pauses big downloads by itself, so playlists download as fast as before 1.5.5
+
 ---v1.5.5
 # Baaja 1.5.5
 Big downloads behave: no freezes, no wall of failed songs.
