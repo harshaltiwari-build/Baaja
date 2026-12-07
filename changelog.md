@@ -1,3 +1,31 @@
+---v1.5.0
+# Baaja 1.5.0
+A Home that knows you when you sign in, an Antakshari party game, Recap cards, and a phone that stays cool while you listen.
+
+## Home
+- Signed in, Home opens with your own YouTube Music shelves (Mixed for you, From your library, Your daily discover), then Jump back in, Because you listened to… and Artist mixes
+- Home keeps loading more shelves as you scroll, like YouTube Music, with Mood and genres at the end
+- New releases, Top charts and Music videos rows, plus a time-of-day greeting, a "For you" chip and "Pick up where you left off"
+- Shelves no longer repeat songs that Speed dial or a row above already shows
+- With "Hide video songs" on, videos are hidden from Home too
+- An offline banner opens your downloaded songs
+
+## New
+- Antakshari in Together: teams, the last-letter rule (Devanagari too), a ring timer, song hints and scores
+- Recap: your week, month or year as a shareable card (Stats → share)
+- Search opens with genre tiles; the player header says what it's playing from
+
+## Downloads
+- See storage used and free, download on Wi-Fi only, and auto-download liked songs
+- Plain reasons when something waits or fails, and expired links retry by themselves
+
+## Faster and cooler
+- Playback uses about a quarter of the CPU it did, so the phone stays cooler on long listening sessions
+- Volume levelling and the equalizer process audio far more efficiently
+- Smoother Home scrolling with fewer redraws and database lookups
+- Fixed a white screen after Android closed the app in the background; startup code is compiled ahead of time
+- Music videos only use the official upload, never a fan lyric video
+
 ---v1.4.0
 # Baaja 1.4.0
 Music videos, Device Connect, blocklists and a tidier Settings.
