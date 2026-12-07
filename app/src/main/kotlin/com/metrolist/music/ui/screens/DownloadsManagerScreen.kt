@@ -53,6 +53,16 @@ import com.metrolist.music.ui.theme.BaajaArtwork
 import com.metrolist.music.ui.theme.BaajaCard
 import com.metrolist.music.ui.theme.BaajaPillButton
 import com.metrolist.music.ui.utils.backToMain
+import com.metrolist.music.utils.rememberPreference
+import com.metrolist.music.constants.DownloadWifiOnlyKey
+import com.metrolist.music.constants.AutoDownloadOnLikeKey
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.height
+import android.text.format.Formatter
 
 /**
  * Downloads that aren't finished yet: queued, in progress, paused or failed, with pause/resume for all
@@ -92,6 +102,12 @@ fun DownloadsManagerScreen(navController: NavController) {
         }
     }
     val insets = LocalPlayerAwareWindowInsets.current
+    val context = LocalContext.current
+    val waitingForWifi by downloadUtil.waitingForWifi.collectAsStateWithLifecycle()
+    var wifiOnly by rememberPreference(DownloadWifiOnlyKey, defaultValue = false)
+    var autoDownloadLiked by rememberPreference(AutoDownloadOnLikeKey, defaultValue = false)
+    val savedBytes = remember(downloads) { downloads.values.filter { it.state == Download.STATE_COMPLETED }.sumOf { it.bytesDownloaded } }
+    val freeBytes = remember(completedCount) { context.filesDir.usableSpace }
 
     LazyColumn(
         contentPadding = insets.asPaddingValues(),
@@ -136,12 +152,38 @@ fun DownloadsManagerScreen(navController: NavController) {
                 }
             }
         }
+        item(key = "storage") {
+            BaajaCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.baaja_downloads_saved_size, Formatter.formatShortFileSize(context, savedBytes)),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            stringResource(R.string.baaja_downloads_free_space, Formatter.formatShortFileSize(context, freeBytes)),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { if (savedBytes + freeBytes > 0) savedBytes.toFloat() / (savedBytes + freeBytes) else 0f },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                    )
+                    DownloadSwitchRow(stringResource(R.string.baaja_downloads_wifi_only), wifiOnly) { wifiOnly = it }
+                    DownloadSwitchRow(stringResource(R.string.baaja_downloads_auto_liked), autoDownloadLiked) { autoDownloadLiked = it }
+                }
+            }
+        }
         items(active, key = { it.request.id }) { download ->
             DownloadRow(
                 download = download,
                 percent = progress[download.request.id] ?: download.percentDownloaded,
                 song = songs[download.request.id],
                 paused = allPaused,
+                waitingForWifi = waitingForWifi,
                 onRetry = { downloadUtil.retry(download.request.id) },
                 onCancel = { downloadUtil.remove(download.request.id) },
             )
@@ -173,6 +215,7 @@ private fun DownloadRow(
     percent: Float,
     song: Song?,
     paused: Boolean,
+    waitingForWifi: Boolean,
     onRetry: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -180,7 +223,8 @@ private fun DownloadRow(
     val failed = download.state == Download.STATE_FAILED
     val status =
         when {
-            failed -> stringResource(R.string.baaja_downloads_failed)
+            failed -> stringResource(R.string.baaja_downloads_failed_reason)
+            waitingForWifi && download.state == Download.STATE_QUEUED -> stringResource(R.string.baaja_downloads_waiting_wifi)
             download.state == Download.STATE_DOWNLOADING && !paused ->
                 stringResource(R.string.baaja_downloads_percent, percent.coerceIn(0f, 100f).toInt())
             paused || download.stopReason != Download.STOP_REASON_NONE -> stringResource(R.string.baaja_downloads_paused)
@@ -216,5 +260,23 @@ private fun DownloadRow(
         androidx.compose.material3.IconButton(onClick = onCancel) {
             Icon(painterResource(R.drawable.close), contentDescription = stringResource(R.string.baaja_downloads_cancel))
         }
+    }
+}
+
+@Composable
+private fun DownloadSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

@@ -309,11 +309,11 @@
 
         <receiver
             android:name=".playback.alarm.MusicAlarmRescheduleReceiver"
-            android:directBootAware="true"
             android:enabled="true"
             android:exported="false">
+            <!-- No LOCKED_BOOT_COMPLETED: alarms are stored in credential-encrypted storage, which can't be
+                 read before the first unlock, so the app would crash at boot. BOOT_COMPLETED follows the unlock. -->
             <intent-filter>
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

@@ -252,6 +252,10 @@ fun ListenTogetherScreen(
             HeaderSection()
         }
 
+        item(key = "antakshari") {
+            AntakshariCard(onClick = { navController.navigate("antakshari") })
+        }
+
         if (isInRoom) {
             roomState?.let { room ->
                 item(key = "room") {
@@ -1379,6 +1383,48 @@ private fun UserActionDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Entry to the Antakshari party game, which is played on one phone. */
+@Composable
+private fun AntakshariCard(onClick: () -> Unit) {
+    BaajaCard(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        onClick = onClick,
+    ) {
+        Row(
+            Modifier.padding(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.mic),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(32.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.baaja_antakshari),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                )
+                Text(
+                    stringResource(R.string.baaja_antakshari_card_desc),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 14.sp,
+                )
+            }
+            Icon(
+                painterResource(R.drawable.navigate_next),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }

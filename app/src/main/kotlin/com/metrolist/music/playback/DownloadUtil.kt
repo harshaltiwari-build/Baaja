@@ -59,6 +59,11 @@ import timber.log.Timber
 import java.io.IOException
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
+import androidx.media3.exoplayer.scheduler.Requirements
+import com.metrolist.music.constants.DownloadWifiOnlyKey
+import com.metrolist.music.utils.dataStore
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,6 +78,7 @@ constructor(
     @PlayerCache val playerCache: Cache,
 ) {
     private val TAG = "DownloadUtil"
+    private val MAX_EXPIRED_LINK_RETRIES = 2
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, DownloadAudioQualityKey, AudioQuality.AUTO)
     private val songUrlCache = StreamUrlCache()
@@ -90,6 +96,7 @@ constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val downloadPreparations = Semaphore(3)
+    private val expiredLinkRetries = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
 
@@ -100,7 +107,11 @@ constructor(
                 .setCache(playerCache)
                 .setCacheWriteDataSinkFactory(null)
                 .setUpstreamDataSourceFactory(
-                    OkHttpDataSource.Factory(streamHttpClient),
+                    // Stream links expire after a few hours; drop the cached one on the first refusal so the
+                    // downloader's own retries resolve a fresh link instead of reusing the dead one.
+                    ExpiredLinkAwareDataSource.Factory(OkHttpDataSource.Factory(streamHttpClient)) { key ->
+                        songUrlCache.invalidate(key)
+                    },
                 ),
         ) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
@@ -250,9 +261,17 @@ constructor(
                         download: Download,
                         finalException: Exception?,
                     ) {
+                        val id = download.request.id
                         if (download.state == Download.STATE_FAILED && finalException.isExpiredStreamError()) {
-                            songUrlCache.invalidate(download.request.id)
+                            songUrlCache.invalidate(id)
+                            // Failed only because its link expired: queue it again (a fresh link is fetched),
+                            // a couple of times at most, instead of leaving it failed until the user retries.
+                            val attempts = expiredLinkRetries.merge(id, 1, Int::plus) ?: 1
+                            if (attempts <= MAX_EXPIRED_LINK_RETRIES) {
+                                DownloadService.sendAddDownload(context, ExoDownloadService::class.java, download.request, false)
+                            }
                         }
+                        if (download.state == Download.STATE_COMPLETED) expiredLinkRetries.remove(id)
 
                         downloads.update { map ->
                             map.toMutableMap().apply {
@@ -296,7 +315,33 @@ constructor(
             )
         }
 
+    /** True while downloads are held back because "Wi-Fi only" is on and the phone isn't on Wi-Fi. */
+    val waitingForWifi = MutableStateFlow(false)
+
     init {
+        downloadManager.addListener(
+            object : DownloadManager.Listener {
+                override fun onRequirementsStateChanged(
+                    downloadManager: DownloadManager,
+                    requirements: Requirements,
+                    notMetRequirements: Int,
+                ) {
+                    waitingForWifi.value = notMetRequirements and Requirements.NETWORK_UNMETERED != 0
+                }
+            },
+        )
+        scope.launch {
+            context.dataStore.data
+                .map { it[DownloadWifiOnlyKey] ?: false }
+                .distinctUntilChanged()
+                .collect { wifiOnly ->
+                    withContext(Dispatchers.Main) {
+                        downloadManager.requirements =
+                            Requirements(if (wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
+                        waitingForWifi.value = downloadManager.notMetRequirements and Requirements.NETWORK_UNMETERED != 0
+                    }
+                }
+        }
         val result = mutableMapOf<String, Download>()
         downloadManager.downloadIndex.getDownloads().use { cursor ->
             while (cursor.moveToNext()) {
@@ -482,3 +527,27 @@ internal fun downloadContentLength(
 
 private val PARTIAL_CONTENT_RANGE = Regex("""bytes\s+0-0/(\d+)""", RegexOption.IGNORE_CASE)
 private val UNSATISFIED_CONTENT_RANGE = Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
+
+/**
+ * Passes reads through, and reports the cache key when the server refuses the link as expired
+ * (403, 410 or 416), so the next attempt can fetch a fresh one.
+ */
+private class ExpiredLinkAwareDataSource(
+    private val upstream: androidx.media3.datasource.DataSource,
+    private val onExpired: (String) -> Unit,
+) : androidx.media3.datasource.DataSource by upstream {
+    override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long =
+        try {
+            upstream.open(dataSpec)
+        } catch (e: HttpDataSource.InvalidResponseCodeException) {
+            if (e.responseCode == 403 || e.responseCode == 410 || e.responseCode == 416) dataSpec.key?.let(onExpired)
+            throw e
+        }
+
+    class Factory(
+        private val upstream: androidx.media3.datasource.DataSource.Factory,
+        private val onExpired: (String) -> Unit,
+    ) : androidx.media3.datasource.DataSource.Factory {
+        override fun createDataSource() = ExpiredLinkAwareDataSource(upstream.createDataSource(), onExpired)
+    }
+}

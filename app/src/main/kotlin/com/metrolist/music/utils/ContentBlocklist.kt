@@ -23,7 +23,6 @@ import com.metrolist.music.models.MediaMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -156,8 +155,8 @@ val Context.contentBlocklist: Flow<ContentBlocklist>
             if (list.blockAiArtists) list.copy(aiListVersion = version) else list
         }
 
-/** Current blocklist, read blocking; for one-off checks off the main thread or in callbacks. */
-fun Context.currentContentBlocklist(): ContentBlocklist = runBlocking(Dispatchers.IO) { dataStore.data.first().toBlocklist() }
+/** Current blocklist, for one-off checks; suspends instead of blocking the calling thread. */
+suspend fun Context.currentContentBlocklist(): ContentBlocklist = dataStore.data.first().toBlocklist()
 
 private suspend fun Context.editEntries(
     key: Preferences.Key<String>,

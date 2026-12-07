@@ -121,6 +121,7 @@ object MusicVideoMode {
     ) {
         if (isActive) return
         appContext = context.applicationContext
+        if (store == null) store = MusicVideoStore(context.applicationContext)
         musicPlayer = player
         player.addListener(listener)
         player.currentMediaItem?.let(::loadFor) ?: run { _state.value = State.NoVideo }
@@ -180,6 +181,13 @@ object MusicVideoMode {
     )
 
     private val lookups = java.util.concurrent.ConcurrentHashMap<String, Optional<VideoMatch>>()
+
+    /** Lookups and intro offsets kept between launches; set once a context is available. */
+    @Volatile
+    private var store: MusicVideoStore? = null
+
+    /** Stored for a song that is itself a music video. */
+    private const val SELF = "self"
     private val pendingLookups = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<VideoMatch?>>()
 
     private val _hasVideo = MutableStateFlow<Map<String, Boolean>>(emptyMap())
@@ -201,6 +209,7 @@ object MusicVideoMode {
         context: Context,
         item: MediaItem,
     ) {
+        if (store == null) store = MusicVideoStore(context.applicationContext)
         if (lookups.containsKey(item.mediaId) || pendingLookups.containsKey(item.mediaId)) return
         scope.launch(Dispatchers.IO) {
             val enabled = context.dataStore.get(MusicVideosEnabledKey, true) && !context.dataStore.get(HideVideoSongsKey, false)
@@ -213,19 +222,32 @@ object MusicVideoMode {
         val pending =
             pendingLookups.getOrPut(item.mediaId) {
                 scope.async(Dispatchers.IO) {
+                    // Answered on an earlier run: no network needed.
+                    store?.recall(item.mediaId)?.let { remembered ->
+                        val match = remembered.orElse(null)?.let { target -> VideoMatch(if (target == SELF) null else MusicVideoCounterpart(item.mediaId, target, emptyList(), forward = true)) }
+                        lookups[item.mediaId] = Optional.ofNullable(match)
+                        _hasVideo.value = _hasVideo.value + (item.mediaId to (match != null))
+                        return@async match
+                    }
                     val metadata = item.metadata
                     var lookupFailed = false
+                    var pairedByYouTube = false
                     val match =
                         if (metadata?.musicVideoType?.let { it != MUSIC_VIDEO_TYPE_ATV } == true) {
                             VideoMatch(null)
                         } else {
                             val paired = YouTube.musicVideoCounterpart(item.mediaId)
                             if (paired.isFailure) lookupFailed = true
+                            pairedByYouTube = paired.getOrNull() != null
                             (
                                 paired.getOrNull()
                                     ?: searchOfficialVideo(item.mediaId, metadata?.title, metadata?.artists?.firstOrNull()?.name) { lookupFailed = true }
                             )?.let(::VideoMatch)
                         }
+                    // YouTube's own pairing carries timing that isn't stored, so it's asked again next time.
+                    if (!pairedByYouTube && (match != null || !lookupFailed)) {
+                        store?.remember(item.mediaId, match?.let { it.counterpart?.targetVideoId ?: SELF })
+                    }
                     // A network failure isn't "no video": leave it unanswered so the next check tries again.
                     if (match != null || !lookupFailed) {
                         lookups[item.mediaId] = Optional.ofNullable(match)
@@ -326,7 +348,7 @@ object MusicVideoMode {
         if (counterpart.hasTiming) return counterpart
         val key = "${counterpart.sourceVideoId}>${counterpart.targetVideoId}"
         val offset =
-            introOffsets[key] ?: run {
+            introOffsets[key] ?: store?.offset(key)?.also { introOffsets[key] = it } ?: run {
                 val songDurationMs =
                     musicPlayer?.duration?.takeIf { it > 0 }
                         ?: item.metadata?.duration?.takeIf { it > 0 }?.times(1000L)
@@ -339,7 +361,10 @@ object MusicVideoMode {
                         videoDurationMs = videoDurationMs ?: return counterpart,
                         cacheDir = context.cacheDir,
                         connectivityManager = context.getSystemService<ConnectivityManager>()!!,
-                    )?.also { introOffsets[key] = it } ?: return counterpart
+                    )?.also {
+                        introOffsets[key] = it
+                        store?.rememberOffset(key, it)
+                    } ?: return counterpart
             }
         if (offset == 0L) return counterpart
         return MusicVideoCounterpart(

@@ -11,6 +11,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.os.UserManager
 import android.os.Process
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -66,6 +67,10 @@ class App :
         // process claim WebView's data directory and crash the next main-process WebView.
         if (!isMainProcess()) return
 
+        // Before the first unlock after a reboot, settings and the database (credential-encrypted storage)
+        // can't be read; touching them crashes the app. Nothing here is needed until the user unlocks.
+        if (getSystemService(UserManager::class.java)?.isUserUnlocked == false) return
+
         // Install crash handler first
         CrashHandler.install(this)
         ArtistNameAliases.initialize(this)
@@ -80,8 +85,9 @@ class App :
             Timber.e(e, "Failed to ensure DataStore directory")
         }
 
-        // Plant logging before extraction services initialize.
-        Timber.plant(Timber.DebugTree())
+        // Plant logging before extraction services initialize. Release builds skip it: formatting
+        // every log line (SABR streaming logs one per chunk) costs CPU and battery for nothing.
+        if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
         InnerTubeXPlayer.initialize(this)
 
         // Keep the AI-artist list loaded while that filter is on; it refreshes itself once a day.

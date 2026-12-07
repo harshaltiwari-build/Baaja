@@ -801,6 +801,12 @@ fun StatsScreen(
         },
         actions = {
             if (!isSearching) {
+                androidx.compose.material3.IconButton(onClick = { navController.navigate("recap") }) {
+                    Icon(
+                        painter = painterResource(R.drawable.share),
+                        contentDescription = stringResource(R.string.baaja_recap),
+                    )
+                }
                 androidx.compose.material3.IconButton(
                     onClick = { isSearching = true },
                 ) {

@@ -259,6 +259,8 @@ object InnerTubeXPlayer {
 
     private val logger =
         InnerTubeLogger { event ->
+            // Building the message is the costly part (SABR logs every chunk), so skip it when nothing listens.
+            if (Timber.treeCount == 0) return@InnerTubeLogger
             val details = event.details.entries.joinToString(prefix = " [", postfix = "]") { "${it.key}=${it.value}" }
             val message = event.message + details.takeUnless { event.details.isEmpty() }.orEmpty()
             when (event.level) {

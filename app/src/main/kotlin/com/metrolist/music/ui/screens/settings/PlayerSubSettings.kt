@@ -8,6 +8,9 @@ package com.metrolist.music.ui.screens.settings
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.content.Intent
+import android.provider.Settings
+import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.DrawableRes
@@ -382,6 +385,9 @@ fun PlayerPageSettings(navController: NavController) {
     val (pauseOnMute, onPauseOnMuteChange) = rememberPreference(PauseOnMute, defaultValue = false)
     val (resumeOnBluetoothConnect, onResumeOnBluetoothConnectChange) = rememberPreference(ResumeOnBluetoothConnectKey, defaultValue = false)
     val (keepScreenOn, onKeepScreenOnChange) = rememberPreference(KeepScreenOn, defaultValue = false)
+    val context = LocalContext.current
+    val batteryUnrestricted =
+        remember { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true }
     val (showLyricPreview, onShowLyricPreviewChange) = rememberPreference(ShowLyricPreviewOnPlayerKey, defaultValue = true)
     val (sponsorBlockEnabled, onSponsorBlockEnabledChange) = rememberPreference(SponsorBlockEnabledKey, defaultValue = false)
     val (enableGoogleCast, onEnableGoogleCastChange) = rememberPreference(EnableGoogleCastKey, defaultValue = true)
@@ -517,7 +523,7 @@ fun PlayerPageSettings(navController: NavController) {
 
         Material3SettingsGroup(
             title = stringResource(R.string.baaja_settings_behaviour),
-            items = listOf(
+            items = listOfNotNull(
                 switchItem(
                     icon = R.drawable.clear_all,
                     title = stringResource(R.string.stop_music_on_task_clear),
@@ -539,6 +545,19 @@ fun PlayerPageSettings(navController: NavController) {
                     checked = resumeOnBluetoothConnect,
                     onChange = onResumeOnBluetoothConnectChange,
                 ),
+                // Android closes restricted apps in the background; coming back then means a fresh start.
+                if (!batteryUnrestricted) {
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.warning),
+                        title = { Text(stringResource(R.string.baaja_battery_unrestricted)) },
+                        description = { Text(stringResource(R.string.baaja_battery_unrestricted_desc)) },
+                        onClick = {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                        },
+                    )
+                } else {
+                    null
+                },
                 switchItem(
                     icon = R.drawable.screenshot,
                     title = stringResource(R.string.keep_screen_on_when_player_is_expanded),

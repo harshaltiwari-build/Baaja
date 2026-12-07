@@ -1,0 +1,32 @@
+# Baseline Profile: code Android compiles ahead of time after install, instead of running it interpreted on the
+# first launches. Without it, a cold start (often after Android has killed the app in the background) freezes the
+# main thread for about a second, longer on a busy phone, and the screen stays blank or white meanwhile.
+# Covers startup and the screens used most. Rules use wildcards; R8 maps them to the shrunk class names.
+
+# App start, main screen and the welcome gate / quick-open splash
+HSPLcom/metrolist/music/App;->**(**)**
+HSPLcom/metrolist/music/MainActivity**->**(**)**
+HSPLcom/metrolist/music/ui/screens/onboarding/**->**(**)**
+
+# Home, its view model, and the pieces every screen draws (cards, lists, menus, theme)
+HSPLcom/metrolist/music/ui/screens/HomeScreen**->**(**)**
+HSPLcom/metrolist/music/ui/screens/NavigationBuilder**->**(**)**
+HSPLcom/metrolist/music/ui/component/**->**(**)**
+HSPLcom/metrolist/music/ui/theme/**->**(**)**
+HSPLcom/metrolist/music/ui/utils/**->**(**)**
+HSPLcom/metrolist/music/viewmodels/HomeViewModel**->**(**)**
+
+# Player screen and the playback service that starts with the app
+HSPLcom/metrolist/music/ui/player/**->**(**)**
+HSPLcom/metrolist/music/playback/**->**(**)**
+
+# Database, models, settings and helpers used during startup
+HSPLcom/metrolist/music/db/**->**(**)**
+HSPLcom/metrolist/music/models/**->**(**)**
+HSPLcom/metrolist/music/constants/**->**(**)**
+HSPLcom/metrolist/music/extensions/**->**(**)**
+HSPLcom/metrolist/music/utils/**->**(**)**
+HSPLcom/metrolist/music/di/**->**(**)**
+
+# YouTube Music responses parsed for Home and playback
+HSPLcom/metrolist/innertube/**->**(**)**

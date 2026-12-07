@@ -2486,6 +2486,7 @@ class MusicService :
     ) {
         sponsorBlockSkipper.onTrackChanged(player, mediaItem?.mediaId)
         mediaItem?.let { MusicVideoMode.prefetch(this, it) }
+        prefetchNextStream()
         pendingSeek?.let { pending -> if (pending.first != mediaItem?.mediaId) pendingSeek = null }
         // Skip songs by blocked artists when the queue moves on by itself; anything the user picks
         // (a tap, next or previous) still plays. The streak stops a queue of only blocked songs from
@@ -4417,6 +4418,75 @@ class MusicService :
             setPosition(triggerTime)
             send()
         }
+    }
+
+    private var nextStreamPrefetch: Job? = null
+
+    /**
+     * Fetches the next song's stream link shortly after a song starts, so tapping Next (or reaching the
+     * end) plays at once instead of waiting for the link lookup. Skipped when the next song is already
+     * downloaded or cached, or its link is still fresh.
+     */
+    private fun prefetchNextStream() {
+        nextStreamPrefetch?.cancel()
+        if (castConnectionHandler?.isCasting?.value == true) return
+        val nextIndex = player.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET) return
+        val nextId = player.getMediaItemAt(nextIndex).mediaId
+        if (!::audioQuality.isInitialized) return
+        nextStreamPrefetch =
+            scope.launch(Dispatchers.IO) {
+                // Let the song that just started get the network first.
+                delay(3_000)
+                if (songUrlCache[nextId] != null || playerCache.isCached(nextId, 0, 1)) return@launch
+                if (downloadUtil.downloads.value[nextId]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) return@launch
+                val generation = songUrlCache.generation(nextId)
+                val song = database.songEntity(nextId)
+                val data =
+                    InnerTubeXPlayer
+                        .playerResponseForPlayback(
+                            nextId,
+                            audioQuality = audioQuality,
+                            connectivityManager = connectivityManager,
+                            mobileAudioQuality = mobileAudioQuality,
+                            contentHints = ContentHints(isExplicit = song?.explicit, isUploaded = song?.isUploaded),
+                        ).getOrNull() ?: return@launch
+                // Same record a normal fetch stores: volume levelling reads the loudness from it.
+                data.format.contentLength?.let { contentLength ->
+                    database.query {
+                        upsert(
+                            FormatEntity(
+                                id = nextId,
+                                itag = data.format.itag,
+                                mimeType = data.format.mimeType.substringBefore(";"),
+                                codecs =
+                                    data.format.mimeType
+                                        .substringAfter("codecs=", missingDelimiterValue = "")
+                                        .substringBefore(";")
+                                        .trim()
+                                        .removeSurrounding("\""),
+                                bitrate = data.format.bitrate,
+                                sampleRate = data.format.audioSampleRate,
+                                contentLength = contentLength,
+                                loudnessDb = data.audioConfig?.loudnessDb,
+                                perceptualLoudnessDb = data.audioConfig?.perceptualLoudnessDb,
+                                playbackUrl = data.playbackTracking?.videostatsPlaybackUrl?.baseUrl,
+                            ),
+                        )
+                    }
+                }
+                songUrlCache.put(
+                    mediaId = nextId,
+                    url = data.streamUrl,
+                    requestHeaders = data.streamHeaders,
+                    clientName = data.streamClient,
+                    expiresInSeconds = data.streamExpiresInSeconds,
+                    requireBoundedRange = data.requireBoundedRange,
+                    rangeChunkSizeBytes = data.rangeChunkSizeBytes,
+                    useRangeChunks = data.useRangeChunks,
+                    expectedGeneration = generation,
+                )
+            }
     }
 
     private fun isNextItemGapless(): Boolean {

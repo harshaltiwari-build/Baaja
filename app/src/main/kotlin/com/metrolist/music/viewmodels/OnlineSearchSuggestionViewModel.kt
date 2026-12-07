@@ -30,12 +30,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 @HiltViewModel
 class OnlineSearchSuggestionViewModel
     @Inject
@@ -56,6 +57,8 @@ class OnlineSearchSuggestionViewModel
             }
             viewModelScope.launch {
                 query
+                    // Ask for suggestions once typing pauses briefly, not for every letter; an empty box answers at once.
+                    .debounce { if (it.isEmpty()) 0L else 150L }
                     .flatMapLatest { query ->
                         if (query.isEmpty()) {
                             combine(database.searchHistory(), trending) { history, trending ->

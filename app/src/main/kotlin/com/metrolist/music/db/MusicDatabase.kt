@@ -244,7 +244,8 @@ private fun applyPragmaSettings(db: SupportSQLiteDatabase) {
         db.query("PRAGMA busy_timeout = 60000").close()
         db.query("PRAGMA cache_size = -16000").close()
         db.query("PRAGMA wal_autocheckpoint = 1000").close()
-        db.query("PRAGMA synchronous = NORMAL").close()
+        // No "PRAGMA synchronous": Android already uses NORMAL for WAL databases, and setting it here
+        // runs inside Room's open transaction, where SQLite refuses it and logs an error on every start.
     } catch (e: Exception) {
         Timber.tag("MusicDatabase").e(e, "Failed to set PRAGMA settings")
     }

@@ -92,6 +92,7 @@ enum class LoudnessLevel(
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
 val AutoRadioQueueKey = booleanPreferencesKey("autoRadioQueue")
 val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
+val DownloadWifiOnlyKey = booleanPreferencesKey("downloadWifiOnly")
 val SimilarContent = booleanPreferencesKey("similarContent")
 val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
 val AutoplayKey = booleanPreferencesKey("autoplay")

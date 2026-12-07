@@ -479,9 +479,12 @@ private fun ThumbnailHeader(
                 .weight(1f)
                 .padding(horizontal = 8.dp)
         ) {
+            val playingFrom = queueTitle ?: albumTitle
             // Listen Together indicator
             val title = if (listenTogetherRoleState?.value != null && listenTogetherRoleState.value != RoomRole.NONE) {
                 if (listenTogetherRoleState.value == RoomRole.HOST) "Hosting Listen Together" else "Listening Together"
+            } else if (!playingFrom.isNullOrBlank()) {
+                stringResource(R.string.baaja_playing_from)
             } else {
                 stringResource(R.string.now_playing)
             }
@@ -493,7 +496,6 @@ private fun ThumbnailHeader(
                 letterSpacing = 1.sp,
                 maxLines = 1,
             )
-            val playingFrom = queueTitle ?: albumTitle
             if (!playingFrom.isNullOrBlank()) {
                 Text(
                     text = playingFrom,

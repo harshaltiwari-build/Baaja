@@ -129,6 +129,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.clickable
 import com.metrolist.music.ui.theme.baajaOutline
 import com.metrolist.music.ui.component.home.BaajaMixHero
+import com.metrolist.music.ui.component.home.BaajaGreeting
+import com.metrolist.music.ui.component.home.BaajaResumeCard
+import com.metrolist.music.ui.theme.BaajaChip
 import com.metrolist.music.ui.component.home.BaajaArtistMixTile
 import com.metrolist.music.ui.component.home.BaajaTasteSongCard
 import com.metrolist.music.ui.component.BaajaTileColors
@@ -652,6 +655,7 @@ fun HomeScreen(
     val episodesForLater by viewModel.episodesForLater.collectAsStateWithLifecycle()
 
     val isLoading: Boolean by viewModel.isLoading.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
     val isMoodAndGenresLoading = isLoading && explorePage?.moodAndGenres == null
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val isRandomizing by viewModel.isRandomizing.collectAsStateWithLifecycle()
@@ -1455,17 +1459,53 @@ fun HomeScreen(
                 state = lazylistState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
+                if (!isOnline) {
+                    item(key = "offline_banner") {
+                        OfflineBanner(onPlayDownloads = { navController.navigate("auto_playlist/downloaded") })
+                    }
+                }
+                item(key = "home_greeting") {
+                    BaajaGreeting()
+                }
                 item(key = "home_chips") {
  BaajaEntranceBox(0, entranceKey) {
+                    val homeChips = homePage?.chips?.filterNot { it.title.contains("Podcast", ignoreCase = true) }.orEmpty()
                     BaajaChipsRow(
-                        chips = homePage?.chips?.filterNot { it.title.contains("Podcast", ignoreCase = true) }?.map { it to it.title } ?: emptyList(),
+                        chips = homeChips.map { it to it.title },
                         currentValue = selectedChip,
                         onValueUpdate = {
                             viewModel.toggleChip(it)
                         },
+                        leading =
+                            if (homeChips.isEmpty()) {
+                                null
+                            } else {
+                                {
+                                    BaajaChip(
+                                        label = stringResource(R.string.baaja_for_you),
+                                        selected = selectedChip == null,
+                                        onClick = { if (selectedChip != null) viewModel.toggleChip(null) },
+                                    )
+                                }
+                            },
                     )
                 }
 }
+                val pausedSong = mediaMetadata
+                if (pausedSong != null && !isPlaying && selectedChip == null) {
+                    item(key = "home_resume") {
+                        val progress =
+                            remember(pausedSong.id) {
+                                val player = playerConnection.player
+                                if (player.duration > 0) player.currentPosition.toFloat() / player.duration else 0f
+                            }
+                        BaajaResumeCard(
+                            song = pausedSong,
+                            progress = progress,
+                            onResume = playerConnection::play,
+                        )
+                    }
+                }
 
                 if (isLoading && homePage?.chips.isNullOrEmpty()) {
                     item(key = "chips_shimmer") {
@@ -2846,3 +2886,44 @@ private fun HomeSection.toggleId(isYouTubeQuickPicks: (Int) -> Boolean): String 
         HomeSection.AccountPlaylists -> HomeSectionToggle.YOUTUBE_SHELVES.id
         else -> id
     }
+
+/** Shown at the top of Home while there's no internet: what still works is one tap away. */
+@Composable
+private fun OfflineBanner(onPlayDownloads: () -> Unit) {
+    com.metrolist.music.ui.theme.BaajaCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        onClick = onPlayDownloads,
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.offline),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(28.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.baaja_offline_title),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                )
+                Text(
+                    stringResource(R.string.baaja_offline_desc),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 14.sp,
+                )
+            }
+            Icon(
+                painterResource(R.drawable.navigate_next),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+}

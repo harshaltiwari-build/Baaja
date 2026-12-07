@@ -393,6 +393,14 @@ fun NavGraphBuilder.navigationBuilder(
         PlaybackSettings(navController)
     }
 
+    composable("recap") {
+        RecapScreen(navController)
+    }
+
+    composable("antakshari") {
+        AntakshariScreen(navController)
+    }
+
     composable("settings/devices") {
         DevicesSettings(navController)
     }

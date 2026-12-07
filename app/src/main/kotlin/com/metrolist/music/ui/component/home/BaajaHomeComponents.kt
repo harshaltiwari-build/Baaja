@@ -16,6 +16,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -441,6 +443,8 @@ fun BaajaArtistAvatar(
     }
 }
 
+private val ArtworkSizes = listOf(160, 240, 360, 544)
+
 /** Outlined artwork box with the "now playing" overlay. */
 @Composable
 fun BaajaArtworkBox(
@@ -452,21 +456,26 @@ fun BaajaArtworkBox(
     shadowOffset: Dp = 3.dp,
     borderWidth: Dp = 2.dp,
     placeholderKey: String? = null,
-    imageSize: Int = 544,
+    imageSize: Int? = null,
 ) {
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier.baajaSurface(
                 baajaInk,
-                placeholderKey?.let { baajaPastelFor(it) } ?: MaterialTheme.colorScheme.surfaceVariant,
+                // Until the image arrives each tile shows its own pastel (stable per artwork), not one blank grey.
+                (placeholderKey ?: thumbnailUrl)?.let { baajaPastelFor(it) } ?: MaterialTheme.colorScheme.surfaceVariant,
                 shape,
                 shadowOffset = shadowOffset,
                 borderWidth = borderWidth,
             ),
         contentAlignment = Alignment.Center,
     ) {
+        // Download the artwork at the size it's drawn (rounded up to a few steps so cached copies are
+        // shared), not a fixed 544 px: small rows need a fraction of the bytes.
+        val drawnPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val requestPx = imageSize ?: ArtworkSizes.firstOrNull { it >= drawnPx } ?: ArtworkSizes.last()
         AsyncImage(
-            model = thumbnailUrl?.resize(imageSize, imageSize),
+            model = thumbnailUrl?.resize(requestPx, requestPx),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

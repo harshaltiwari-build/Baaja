@@ -64,13 +64,14 @@ import com.metrolist.music.ui.component.home.BaajaHomeSectionTitle
 import com.metrolist.music.ui.component.home.BaajaRecentChip
 import com.metrolist.music.ui.component.shimmer.ShimmerHost
 import com.metrolist.music.ui.component.shimmer.TextPlaceholder
-import com.metrolist.music.ui.screens.MoodAndGenresButton
-import com.metrolist.music.ui.screens.MoodAndGenresButtonHeight
+import com.metrolist.music.ui.component.home.BaajaGenreTile
+import androidx.compose.ui.graphics.Color
 import com.metrolist.music.ui.theme.baajaInk
 import com.metrolist.music.ui.theme.baajaOutline
 
-private const val EXPLORE_MOOD_COLUMNS = 3
-private const val EXPLORE_MOOD_COUNT = 9
+private const val EXPLORE_MOOD_COLUMNS = 2
+private const val EXPLORE_MOOD_COUNT = 8
+private val ExploreMoodHeight = 78.dp
 private const val EXPLORE_COVER_COUNT = 4
 
 /** Explore landing shown on the Search tab before the user starts typing. */
@@ -146,6 +147,59 @@ fun ExploreLanding(
             }
         }
 
+        item(key = "explore_moods_title") {
+            BaajaHomeSectionTitle(
+                title = stringResource(R.string.baaja_home_moods_genres),
+                actionLabel = stringResource(R.string.baaja_home_see_all),
+                onAction = { navController.navigate("mood_and_genres") },
+            )
+        }
+
+        if (moods == null) {
+            item(key = "explore_moods_loading") {
+                ShimmerHost {
+                    repeat(3) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = BaajaHomeGutter, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            repeat(EXPLORE_MOOD_COLUMNS) {
+                                TextPlaceholder(
+                                    height = ExploreMoodHeight,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            moods.take(EXPLORE_MOOD_COUNT).chunked(EXPLORE_MOOD_COLUMNS).forEachIndexed { rowIndex, row ->
+                item(key = "explore_moods_row_$rowIndex") {
+                    Row(
+                        modifier = Modifier.padding(horizontal = BaajaHomeGutter),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        row.forEach { mood ->
+                            BaajaGenreTile(
+                                title = mood.title,
+                                stripeColor = mood.stripeColor?.let { Color(it.toInt()).copy(alpha = 1f) },
+                                height = ExploreMoodHeight,
+                                onClick = {
+                                    navController.navigate(
+                                        "youtube_browse/${mood.endpoint.browseId}?params=${mood.endpoint.params}",
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(EXPLORE_MOOD_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+
         item(key = "explore_tiles") {
             Column(
                 modifier = Modifier.padding(horizontal = BaajaHomeGutter),
@@ -167,58 +221,6 @@ fun ExploreLanding(
                     covers = newReleaseCovers,
                     onClick = { navController.navigate("new_release") },
                 )
-            }
-        }
-
-        item(key = "explore_moods_title") {
-            BaajaHomeSectionTitle(
-                title = stringResource(R.string.baaja_home_moods_genres),
-                actionLabel = stringResource(R.string.baaja_home_see_all),
-                onAction = { navController.navigate("mood_and_genres") },
-            )
-        }
-
-        if (moods == null) {
-            item(key = "explore_moods_loading") {
-                ShimmerHost {
-                    repeat(3) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = BaajaHomeGutter, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            repeat(EXPLORE_MOOD_COLUMNS) {
-                                TextPlaceholder(
-                                    height = MoodAndGenresButtonHeight,
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            moods.take(EXPLORE_MOOD_COUNT).chunked(EXPLORE_MOOD_COLUMNS).forEachIndexed { rowIndex, row ->
-                item(key = "explore_moods_row_$rowIndex") {
-                    Row(
-                        modifier = Modifier.padding(horizontal = BaajaHomeGutter),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        row.forEach { mood ->
-                            MoodAndGenresButton(
-                                title = mood.title,
-                                stripeColor = mood.stripeColor,
-                                onClick = {
-                                    navController.navigate(
-                                        "youtube_browse/${mood.endpoint.browseId}?params=${mood.endpoint.params}",
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(EXPLORE_MOOD_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
             }
         }
     }

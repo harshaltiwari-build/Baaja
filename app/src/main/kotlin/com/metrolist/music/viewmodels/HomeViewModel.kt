@@ -113,6 +113,9 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     val isRefreshing = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
+
+    /** Whether the phone has internet; Home points to downloads while it doesn't. */
+    val isOnline get() = networkConnectivity.networkStatus
     /** Bumped on every refresh so Home's own account-based rows reload alongside the feed. */
     val refreshCount = MutableStateFlow(0)
     private val homeRefresh = HomeRefresh()
@@ -280,7 +283,9 @@ class HomeViewModel @Inject constructor(
         val likedSongs = database.likedSongsByCreateDateAsc().first()
         if (likedSongs.isEmpty()) return
 
-        val seeds = likedSongs.shuffled().distinctBy { it.id }.take(5)
+        // Seeded with today's date: the same mix all day, a new one tomorrow (not a reshuffle on every load).
+        val today = java.time.LocalDate.now().toEpochDay()
+        val seeds = likedSongs.distinctBy { it.id }.sortedBy { it.id }.shuffled(kotlin.random.Random(today)).take(5)
         
         // Use a synchronized list to collect results safely from concurrent coroutines
         val items = java.util.Collections.synchronizedList(mutableListOf<DailyDiscoverItem>())
@@ -297,7 +302,7 @@ class HomeViewModel @Inject constructor(
                                     if (item.explicit) return@filter false
                                     true
                                 }
-                                .shuffled()
+                                .shuffled(kotlin.random.Random(today xor seed.id.hashCode().toLong()))
 
                             // Simple check to avoid immediate duplicate of seed
                             val recommendation = recommendations.firstOrNull { rec ->
@@ -320,7 +325,9 @@ class HomeViewModel @Inject constructor(
         }
         
         // Final deduplication just in case multiple seeds recommended the same song
-        dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }.shuffled()
+        // Seeds finish in any order, so sort before the day's shuffle to keep the order stable too.
+        dailyDiscover.value =
+            items.toList().distinctBy { it.recommendation.id }.sortedBy { it.recommendation.id }.shuffled(kotlin.random.Random(today))
     }
 
     private suspend fun getQuickPicks() {

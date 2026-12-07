@@ -158,7 +158,7 @@ constructor(
                                             .filterExplicit(hideExplicit)
                                             .filterVideoSongs(hideVideoSongs)
                                             .filterYoutubeShorts(hideYoutubeShorts)
-                                            .let(context.currentContentBlocklist()::filter),
+                                            .let { items -> context.currentContentBlocklist().filter(items) },
                                         result.continuation,
                                     )
                             }.onFailure {
@@ -189,7 +189,7 @@ constructor(
                 .filterExplicit(hideExplicit)
                 .filterVideoSongs(hideVideoSongs)
                 .filterYoutubeShorts(hideYoutubeShorts)
-                .let(context.currentContentBlocklist()::filter)
+                .let { items -> context.currentContentBlocklist().filter(items) }
             viewStateMap[filterValue] = ItemsPage(
                 (viewState.items + newItems).distinctBy { it.id },
                 searchResult.continuation
