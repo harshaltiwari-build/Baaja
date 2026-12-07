@@ -1,3 +1,9 @@
+---v1.5.4
+# Baaja 1.5.4
+Long tracks download at full speed.
+
+- Long songs, bhajans and mixes now download as fast as normal songs instead of crawling at playback speed and holding up the rest of the queue
+
 ---v1.5.3
 # Baaja 1.5.3
 Less work in the background, so the app stays smoother and cooler.
