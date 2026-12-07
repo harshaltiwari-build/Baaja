@@ -16,6 +16,16 @@ HSPLcom/metrolist/music/ui/theme/**->**(**)**
 HSPLcom/metrolist/music/ui/utils/**->**(**)**
 HSPLcom/metrolist/music/viewmodels/HomeViewModel**->**(**)**
 
+# The other bottom-bar tabs and the pages opened from them, so the first visit to each doesn't stutter
+HSPLcom/metrolist/music/ui/screens/search/**->**(**)**
+HSPLcom/metrolist/music/ui/screens/library/**->**(**)**
+HSPLcom/metrolist/music/ui/screens/ListenTogetherScreen**->**(**)**
+HSPLcom/metrolist/music/ui/screens/AlbumScreen**->**(**)**
+HSPLcom/metrolist/music/ui/screens/artist/**->**(**)**
+HSPLcom/metrolist/music/ui/screens/playlist/**->**(**)**
+HSPLcom/metrolist/music/ui/menu/**->**(**)**
+HSPLcom/metrolist/music/viewmodels/**->**(**)**
+
 # Player screen and the playback service that starts with the app
 HSPLcom/metrolist/music/ui/player/**->**(**)**
 HSPLcom/metrolist/music/playback/**->**(**)**
