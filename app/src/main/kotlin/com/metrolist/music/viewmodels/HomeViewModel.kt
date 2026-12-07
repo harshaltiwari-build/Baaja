@@ -14,6 +14,7 @@ import com.metrolist.innertube.models.Artist
 import com.metrolist.innertube.models.ArtistItem
 import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.SongItem
+import com.metrolist.music.ui.utils.HomeFetchCache
 import kotlinx.coroutines.flow.combine
 import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.innertube.models.BrowseEndpoint
@@ -761,6 +762,7 @@ class HomeViewModel @Inject constructor(
             onIdle = { isRefreshing.value = false },
             onError = ::reportException,
         ) {
+            HomeFetchCache.clear()
             refreshCount.value++
             // If a chip is selected, reload the chip's content instead of the default home
             val currentChip = selectedChip.value

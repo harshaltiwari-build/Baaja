@@ -176,6 +176,7 @@ import com.metrolist.music.ui.menu.YouTubeAlbumMenu
 import com.metrolist.music.ui.menu.YouTubeArtistMenu
 import com.metrolist.music.ui.menu.YouTubePlaylistMenu
 import com.metrolist.music.ui.menu.YouTubeSongMenu
+import com.metrolist.music.ui.utils.HomeFetchCache
 import com.metrolist.music.ui.utils.SnapLayoutInfoProvider
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.utils.joinToArtistString
@@ -1104,21 +1105,27 @@ fun HomeScreen(
     val historySongs = remember(historySongsAll, blocklist) { historySongsAll.filterNot { it.hiddenOnHome() } }
     // Signed in with Google: the account's own YouTube Music history, liked songs and followed artists
     // shape Home from the very first launch, before Baaja has recorded any plays.
-    var accountSongs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var accountSongs by remember {
+        mutableStateOf(HomeFetchCache.peek<List<SongItem>>(ACCOUNT_HISTORY_KEY).orEmpty().distinctBy { it.id }.take(40))
+    }
     val likedLocal by remember(database) { database.likedSongsByCreateDateAsc() }.collectAsStateWithLifecycle(emptyList())
     val bookmarkedArtists by remember(database) { database.artistsBookmarkedByCreateDateAsc() }.collectAsStateWithLifecycle(emptyList())
     LaunchedEffect(isLoggedIn, refreshCount) {
         accountSongs =
             if (isLoggedIn) {
-                YouTube.musicHistory().getOrNull()?.sections.orEmpty().flatMap { it.songs }.distinctBy { it.id }.take(40)
+                accountHistory().distinctBy { it.id }.take(40)
             } else {
                 emptyList()
             }
     }
     // "Similar to your likes": the radio YouTube Music builds from your two most recent liked songs.
-    var likeRadios by remember { mutableStateOf<List<Pair<String, List<SongItem>>>>(emptyList()) }
+    var likeRadios by remember {
+        mutableStateOf(HomeFetchCache.peek<List<Pair<String, List<SongItem>>>>(LIKE_RADIOS_KEY).orEmpty())
+    }
     val recentLikes = remember(likedLocal) { likedLocal.takeLast(12).reversed().distinctBy { it.artists.firstOrNull()?.id }.take(2) }
     LaunchedEffect(isLoggedIn, recentLikes.map { it.id }) {
+        // Liked songs load from the database a moment after Home appears; keep the last radios until then.
+        if (isLoggedIn && recentLikes.isEmpty()) return@LaunchedEffect
         likeRadios =
             if (!isLoggedIn) {
                 emptyList()
@@ -1127,17 +1134,16 @@ fun HomeScreen(
                     .map { liked ->
                         async {
                             val songs =
-                                YouTube
-                                    .next(WatchEndpoint(videoId = liked.id, playlistId = "RDAMVM" + liked.id))
-                                    .getOrNull()
-                                    ?.items
-                                    .orEmpty()
+                                HomeFetchCache.get("radio:${liked.id}") {
+                                    YouTube.next(WatchEndpoint(videoId = liked.id, playlistId = "RDAMVM" + liked.id)).getOrNull()?.items
+                                }.orEmpty()
                                     .filter { it.id != liked.id }
                                     .take(15)
                             liked.song.title to songs
                         }
                     }.awaitAll().filter { it.second.size >= 4 }
             }
+        HomeFetchCache.put(LIKE_RADIOS_KEY, likeRadios)
     }
     val accountArtists =
         remember(isLoggedIn, accountSongs, likedLocal, bookmarkedArtists) {
@@ -1189,42 +1195,47 @@ fun HomeScreen(
             }.filterNot { blocklist.isArtistBlocked(it.id, it.name) }
                 .take(8)
         }
-    var tasteSongs by remember { mutableStateOf<Map<String, List<SongItem>>>(emptyMap()) }
-    var tasteAlbums by remember { mutableStateOf<Map<String, List<AlbumItem>>>(emptyMap()) }
+    val lastTaste = remember { HomeFetchCache.peek<List<TasteArtistData>>(TASTE_ARTISTS_KEY).orEmpty() }
+    var tasteSongs by remember { mutableStateOf(lastTaste.filter { it.songs.isNotEmpty() }.associate { it.id to it.songs }) }
+    var tasteAlbums by remember { mutableStateOf(lastTaste.filter { it.albums.isNotEmpty() }.associate { it.id to it.albums }) }
     // Artists that come from listening history often have no saved photo, so use the one on their artist page.
-    var tasteThumbs by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var tasteThumbs by remember { mutableStateOf(lastTaste.mapNotNull { d -> d.thumbnail?.let { d.id to it } }.toMap()) }
     LaunchedEffect(tasteArtists.map { it.id }) {
+        // The inputs load from the database a moment after Home appears; keep the last rows until then.
+        if (tasteArtists.isEmpty()) return@LaunchedEffect
         val fetched =
             tasteArtists
                 .take(8)
                 .map { artist ->
                     async {
-                        val page = YouTube.artist(artist.id).getOrNull()
-                        // The artist page only lists a handful of top songs; "See all" has the full list.
-                        val topSection = page?.sections?.firstOrNull { section -> section.items.any { it is SongItem } }
-                        val topSongs = topSection?.items?.filterIsInstance<SongItem>().orEmpty()
-                        val moreSongs =
-                            topSection
-                                ?.moreEndpoint
-                                ?.let { YouTube.artistItems(it).getOrNull() }
-                                ?.items
-                                ?.filterIsInstance<SongItem>()
-                                .orEmpty()
-                        val songs = (topSongs + moreSongs).distinctBy { it.id }.take(40)
-                        val albums =
-                            page
-                                ?.sections
-                                ?.firstOrNull { section -> section.items.any { it is AlbumItem } }
-                                ?.items
-                                ?.filterIsInstance<AlbumItem>()
-                                ?.take(4)
-                                .orEmpty()
-                        page?.artist?.thumbnail?.let { thumb -> tasteThumbs = tasteThumbs + (artist.id to thumb) }
-                        Triple(artist.id, songs, albums)
+                        HomeFetchCache.get("taste:${artist.id}") {
+                            val page = YouTube.artist(artist.id).getOrNull()
+                            // The artist page only lists a handful of top songs; "See all" has the full list.
+                            val topSection = page?.sections?.firstOrNull { section -> section.items.any { it is SongItem } }
+                            val topSongs = topSection?.items?.filterIsInstance<SongItem>().orEmpty()
+                            val moreSongs =
+                                topSection
+                                    ?.moreEndpoint
+                                    ?.let { YouTube.artistItems(it).getOrNull() }
+                                    ?.items
+                                    ?.filterIsInstance<SongItem>()
+                                    .orEmpty()
+                            val albums =
+                                page
+                                    ?.sections
+                                    ?.firstOrNull { section -> section.items.any { it is AlbumItem } }
+                                    ?.items
+                                    ?.filterIsInstance<AlbumItem>()
+                                    ?.take(4)
+                                    .orEmpty()
+                            page?.let { TasteArtistData(artist.id, (topSongs + moreSongs).distinctBy { it.id }.take(40), albums, it.artist.thumbnail) }
+                        }
                     }
-                }.awaitAll()
-        tasteSongs = fetched.filter { it.second.isNotEmpty() }.associate { it.first to it.second }
-        tasteAlbums = fetched.filter { it.third.isNotEmpty() }.associate { it.first to it.third }
+                }.awaitAll().filterNotNull()
+        HomeFetchCache.put(TASTE_ARTISTS_KEY, fetched)
+        tasteSongs = fetched.filter { it.songs.isNotEmpty() }.associate { it.id to it.songs }
+        tasteAlbums = fetched.filter { it.albums.isNotEmpty() }.associate { it.id to it.albums }
+        tasteThumbs = fetched.mapNotNull { d -> d.thumbnail?.let { d.id to it } }.toMap()
     }
     val tasteSongsShown =
         remember(tasteSongs, blocklist) {
@@ -3018,3 +3029,20 @@ private fun OfflineBanner(onPlayDownloads: () -> Unit) {
         }
     }
 }
+
+internal const val ACCOUNT_HISTORY_KEY = "accountHistory"
+private const val LIKE_RADIOS_KEY = "likeRadios"
+private const val TASTE_ARTISTS_KEY = "tasteArtists"
+
+private class TasteArtistData(
+    val id: String,
+    val songs: List<SongItem>,
+    val albums: List<AlbumItem>,
+    val thumbnail: String?,
+)
+
+/** The signed-in account's YouTube Music history, shared by Home's rows and fetched once per [HomeFetchCache] lifetime. */
+internal suspend fun accountHistory(): List<SongItem> =
+    HomeFetchCache.get(ACCOUNT_HISTORY_KEY) {
+        YouTube.musicHistory().getOrNull()?.sections?.flatMap { it.songs }
+    }.orEmpty()

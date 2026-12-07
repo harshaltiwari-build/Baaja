@@ -49,6 +49,7 @@ import com.metrolist.music.ui.screens.onboarding.BaajaArtist
 import com.metrolist.music.ui.theme.BaajaPillButton
 import com.metrolist.music.ui.theme.baajaInk
 import com.metrolist.music.ui.theme.baajaSurface
+import com.metrolist.music.ui.utils.HomeFetchCache
 
 /** "Made for you" lead card: a cover collage of the user's artists and one Play button. */
 @Composable
@@ -482,17 +483,16 @@ fun rememberTasteArtists(limit: Int = 10): List<BaajaArtist> {
     val played by androidx.compose.runtime.remember(database) {
         database.mostPlayedArtists(java.time.LocalDateTime.now().minusWeeks(8), limit = 8)
     }.collectAsStateWithLifecycle(emptyList())
-    var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<SongItem>>(emptyList()) }
+    var history by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(HomeFetchCache.peek<List<SongItem>>(com.metrolist.music.ui.screens.ACCOUNT_HISTORY_KEY).orEmpty().take(60))
+    }
     androidx.compose.runtime.LaunchedEffect(isLoggedIn) {
-        history =
-            if (isLoggedIn) {
-                com.metrolist.innertube.YouTube.musicHistory().getOrNull()?.sections.orEmpty().flatMap { it.songs }.take(60)
-            } else {
-                emptyList()
-            }
+        history = if (isLoggedIn) com.metrolist.music.ui.screens.accountHistory().take(60) else emptyList()
     }
     // Artists found through history have no photo yet; fetch it from the artist page once and remember it.
-    var photos by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Map<String, String>>(emptyMap()) }
+    var photos by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(HomeFetchCache.peek<Map<String, String>>(ARTIST_PHOTOS_KEY).orEmpty())
+    }
     val ranked = androidx.compose.runtime.remember(isLoggedIn, liked, bookmarked, played, history, pickedRaw) {
         val scores = LinkedHashMap<String, Pair<BaajaArtist, Int>>()
 
@@ -516,8 +516,11 @@ fun rememberTasteArtists(limit: Int = 10): List<BaajaArtist> {
     }
     androidx.compose.runtime.LaunchedEffect(ranked.map { it.id }) {
         ranked.filter { it.thumbnail.isNullOrBlank() && it.id !in photos }.forEach { artist ->
-            com.metrolist.innertube.YouTube.artist(artist.id).getOrNull()?.artist?.thumbnail?.let { photo ->
+            HomeFetchCache.get("photo:${artist.id}") {
+                com.metrolist.innertube.YouTube.artist(artist.id).getOrNull()?.artist?.thumbnail
+            }?.let { photo ->
                 photos = photos + (artist.id to photo)
+                HomeFetchCache.put(ARTIST_PHOTOS_KEY, photos)
             }
         }
     }
@@ -551,3 +554,5 @@ fun BaajaYourArtistsRow(
         }
     }
 }
+
+private const val ARTIST_PHOTOS_KEY = "artistPhotos"
