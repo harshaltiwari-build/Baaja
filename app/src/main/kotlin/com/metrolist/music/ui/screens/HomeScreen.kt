@@ -109,6 +109,7 @@ import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
 import com.metrolist.music.constants.HideVideoSongsKey
+import com.metrolist.music.constants.MusicVideosEnabledKey
 import com.metrolist.music.constants.AutoRadioQueueKey
 import com.metrolist.music.constants.GridItemSize
 import com.metrolist.music.constants.GridItemsSizeKey
@@ -602,7 +603,10 @@ fun HomeScreen(
     // Hidden items, blocked artists and (when videos are off) video songs come off Home here, so every
     // shelf below sees the same filtered lists. The video setting is read live, so switching it off hides
     // videos at once instead of on the next Home reload.
-    val (hideVideoSongs) = rememberPreference(HideVideoSongsKey, defaultValue = false)
+    val (hideVideoSongsPref) = rememberPreference(HideVideoSongsKey, defaultValue = false)
+    val (musicVideosEnabled) = rememberPreference(MusicVideosEnabledKey, defaultValue = true)
+    // Same rule as the player: switching Music video off also hides videos on Home.
+    val hideVideoSongs = hideVideoSongsPref || !musicVideosEnabled
     fun Song.hiddenOnHome() = (hideVideoSongs && song.isVideo) || blocklist.hidesOnHome(id, artists.map { it.id to it.name })
     fun <T : YTItem> homeItems(items: List<T>): List<T> =
         blocklist.filterHome(items).let { kept ->

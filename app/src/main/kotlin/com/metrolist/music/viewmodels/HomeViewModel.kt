@@ -27,6 +27,7 @@ import com.metrolist.innertube.utils.completed
 import com.metrolist.music.constants.AccountNameKey
 import com.metrolist.music.constants.HideExplicitKey
 import com.metrolist.music.constants.HideVideoSongsKey
+import com.metrolist.music.constants.MusicVideosEnabledKey
 import com.metrolist.music.constants.HideYoutubeShortsKey
 import com.metrolist.music.constants.InnerTubeCookieKey
 import com.metrolist.music.constants.QuickPicks
@@ -284,7 +285,7 @@ class HomeViewModel @Inject constructor(
     val accountImageUrl = MutableStateFlow<String?>(null)
 
     private suspend fun getDailyDiscover() {
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val hideVideoSongs = videosHidden()
         val likedSongs = database.likedSongsByCreateDateAsc().first()
         if (likedSongs.isEmpty()) return
 
@@ -336,7 +337,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun getQuickPicks() {
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val hideVideoSongs = videosHidden()
         when (quickPicksEnum.first()) {
             QuickPicks.QUICK_PICKS -> {
                 val relatedSongs = database.quickPicks().first().filterVideoSongs(hideVideoSongs)
@@ -460,7 +461,7 @@ class HomeViewModel @Inject constructor(
         isLoading.value = true
         homeRefresh.markLoaded()
         val hideExplicit = context.dataStore.get(HideExplicitKey, true)
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val hideVideoSongs = videosHidden()
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
         val fromTimeStamp = LocalDateTime.now().minusWeeks(2)
 
@@ -642,6 +643,10 @@ class HomeViewModel @Inject constructor(
     }
 
     private val _isLoadingMore = MutableStateFlow(false)
+    /** Videos are off when "Hide video songs" is on or the Music video switch is off, as in the player. */
+    private fun videosHidden(): Boolean =
+        context.dataStore.get(HideVideoSongsKey, false) || !context.dataStore.get(MusicVideosEnabledKey, true)
+
     fun loadMoreYouTubeItems(continuation: String?) {
         if (continuation == null || _isLoadingMore.value) return
         viewModelScope.launch(Dispatchers.IO) {
@@ -654,7 +659,7 @@ class HomeViewModel @Inject constructor(
     /** Adds the next page of YouTube's Home shelves; false when it could not be loaded. */
     private suspend fun appendYouTubeHome(continuation: String): Boolean {
         val hideExplicit = context.dataStore.get(HideExplicitKey, true)
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val hideVideoSongs = videosHidden()
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
         val nextSections = YouTube.home(continuation).getOrNull() ?: return false
         homePage.value = nextSections.copy(
@@ -685,7 +690,7 @@ class HomeViewModel @Inject constructor(
 
         viewModelScope.launch(Dispatchers.IO) {
             val hideExplicit = context.dataStore.get(HideExplicitKey, true)
-            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+            val hideVideoSongs = videosHidden()
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
             val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
 
@@ -761,7 +766,7 @@ class HomeViewModel @Inject constructor(
             val currentChip = selectedChip.value
             if (currentChip != null) {
                 val hideExplicit = context.dataStore.get(HideExplicitKey, true)
-                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+                val hideVideoSongs = videosHidden()
                 val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
                 val nextSections = YouTube.home(params = currentChip.endpoint?.params).getOrNull()
                 if (nextSections != null) {
