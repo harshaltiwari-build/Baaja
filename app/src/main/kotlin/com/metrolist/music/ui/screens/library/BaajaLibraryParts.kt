@@ -362,7 +362,7 @@ private fun BigTile(
         modifier =
             modifier
                 .height(128.dp)
-                .baajaSurface(baajaInk, container, shape, shadowOffset = 3.dp, borderWidth = 2.5.dp, interactionSource = source)
+                .baajaSurface(baajaInk, container, shape, shadowOffset = 2.dp, borderWidth = 1.5.dp, interactionSource = source)
                 .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
                 .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -402,7 +402,7 @@ private fun SmallTileView(
         modifier =
             modifier
                 .heightIn(min = 64.dp)
-                .baajaSurface(baajaInk, MaterialTheme.colorScheme.surface, shape, shadowOffset = 2.dp, interactionSource = source)
+                .baajaSurface(baajaInk, MaterialTheme.colorScheme.surface, shape, shadowOffset = 0.dp, borderWidth = 1.5.dp, interactionSource = source)
                 .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

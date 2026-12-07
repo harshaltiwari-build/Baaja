@@ -190,6 +190,8 @@ import com.metrolist.music.ui.screens.navigationBuilder
 import com.metrolist.music.ui.screens.settings.DarkMode
 import com.metrolist.music.ui.screens.settings.NavigationTab
 import com.metrolist.music.ui.theme.BaajaTheme
+import com.metrolist.music.ui.utils.LocalLibraryMarks
+import com.metrolist.music.ui.utils.rememberLibraryMarks
 import com.metrolist.music.ui.utils.appBarScrollBehavior
 import com.metrolist.music.ui.utils.resetHeightOffset
 import com.metrolist.music.utils.ReleaseInfo
@@ -910,6 +912,7 @@ class MainActivity : FragmentActivity() {
                     LocalSyncUtils provides syncUtils,
                     LocalListenTogetherManager provides listenTogetherManager,
                     LocalArtistNameAliases provides artistNameAliases,
+                    LocalLibraryMarks provides rememberLibraryMarks(database),
                 ) {
                     BaajaWelcomeGate(onSignIn = { navController.navigate("login_direct") }) {
                     Scaffold(

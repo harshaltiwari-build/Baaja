@@ -97,8 +97,14 @@ class SoundShaperAudioProcessor : BaseAudioProcessor() {
         repeat(input.remaining() / (bytesPerSample * 2)) {
             var left = readSample(input)
             var right = readSample(input)
-            bassFilter?.processStereo(left, right)?.let { (l, r) -> left = l; right = r }
-            trebleFilter?.processStereo(left, right)?.let { (l, r) -> left = l; right = r }
+            if (bassFilter != null) {
+                left = bassFilter.processSample(left)
+                right = bassFilter.processRight(right)
+            }
+            if (trebleFilter != null) {
+                left = trebleFilter.processSample(left)
+                right = trebleFilter.processRight(right)
+            }
 
             val mid = (left + right) * 0.5
             val side = (left - right) * 0.5 * width

@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -135,6 +136,10 @@ class HomeViewModel @Inject constructor(
     /** The signed-in account's own Speed dial from YouTube Music, shown in Baaja's Speed dial rather than twice. */
     private val youTubeSpeedDial = MutableStateFlow<List<YTItem>>(emptyList())
     val explorePage = MutableStateFlow<ExplorePage?>(null)
+
+    /** YouTube's public charts, split into songs and music videos; they need no sign-in, so Home stays full. */
+    val chartSongs = MutableStateFlow<List<SongItem>?>(null)
+    val chartVideos = MutableStateFlow<List<SongItem>?>(null)
     val communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
     /** Most played YouTube artists from local history, shown as Home's "Popular artists" avatars. */
     val popularArtists = MutableStateFlow<List<com.metrolist.music.db.entities.Artist>?>(null)
@@ -207,7 +212,7 @@ class HomeViewModel @Inject constructor(
                     },
                 home = home?.sections.orEmpty().flatMap { it.items },
             )
-        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     suspend fun getRandomItem(): YTItem? {
         try {
@@ -500,6 +505,16 @@ class HomeViewModel @Inject constructor(
                     youTubeSpeedDial.value = personal
                     homePage.value = page.copy(sections = rest)
                 }.onFailure { reportException(it) }
+                // Signed in, YouTube keeps the most personal shelves (Mixed for you, Your daily discover)
+                // on later pages; fetch three now so Home ranks them near the top before you scroll.
+                if (YouTube.cookie != null) {
+                    _isLoadingMore.value = true
+                    for (page in 1..3) {
+                        val next = homePage.value?.continuation ?: break
+                        if (!appendYouTubeHome(next)) break
+                    }
+                    _isLoadingMore.value = false
+                }
             }
 
             if (YouTube.cookie != null) {
@@ -516,6 +531,35 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { getDailyDiscover() }
 
         viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val items =
+                YouTube.getChartsPage()
+                    .onFailure { reportException(it) }
+                    .getOrNull()
+                    ?.sections
+                    .orEmpty()
+                    .flatMap { it.items }
+                    .filterIsInstance<SongItem>()
+                    .distinctBy { it.id }
+                    .filterExplicit(hideExplicit)
+            // The charts endpoint is empty for guests in many regions, so fall back to a search like the Charts screen does.
+            suspend fun searchSongs(query: String, filter: YouTube.SearchFilter) =
+                YouTube.search(query, filter).getOrNull()?.items.orEmpty()
+                    .filterIsInstance<SongItem>().distinctBy { it.id }.filterExplicit(hideExplicit)
+            chartSongs.value =
+                items.filterNot { it.isVideoSong }
+                    .ifEmpty { searchSongs("top trending songs this week", YouTube.SearchFilter.FILTER_SONG) }
+                    .take(20)
+            chartVideos.value =
+                if (hideVideoSongs) {
+                    emptyList()
+                } else {
+                    items.filter { it.isVideoSong }
+                        .ifEmpty { searchSongs("trending music videos", YouTube.SearchFilter.FILTER_VIDEO) }
+                        .take(12)
+                }
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             YouTube.explore().onSuccess { page ->
@@ -600,30 +644,31 @@ class HomeViewModel @Inject constructor(
     private val _isLoadingMore = MutableStateFlow(false)
     fun loadMoreYouTubeItems(continuation: String?) {
         if (continuation == null || _isLoadingMore.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isLoadingMore.value = true
+            appendYouTubeHome(continuation)
+            _isLoadingMore.value = false
+        }
+    }
+
+    /** Adds the next page of YouTube's Home shelves; false when it could not be loaded. */
+    private suspend fun appendYouTubeHome(continuation: String): Boolean {
         val hideExplicit = context.dataStore.get(HideExplicitKey, true)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
-
-        viewModelScope.launch(Dispatchers.IO) {
-            _isLoadingMore.value = true
-            val nextSections = YouTube.home(continuation).getOrNull() ?: run {
-                _isLoadingMore.value = false
-                return@launch
+        val nextSections = YouTube.home(continuation).getOrNull() ?: return false
+        homePage.value = nextSections.copy(
+            chips = homePage.value?.chips,
+            sections = (homePage.value?.sections.orEmpty() + nextSections.sections).mapNotNull { section ->
+                val filteredItems = section.items
+                    .filterOutNulls()
+                    .filterExplicit(hideExplicit)
+                    .filterVideoSongs(hideVideoSongs)
+                    .filterYoutubeShorts(hideYoutubeShorts)
+                if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
             }
-
-            homePage.value = nextSections.copy(
-                chips = homePage.value?.chips,
-                sections = (homePage.value?.sections.orEmpty() + nextSections.sections).mapNotNull { section ->
-                    val filteredItems = section.items
-                        .filterOutNulls()
-                        .filterExplicit(hideExplicit)
-                        .filterVideoSongs(hideVideoSongs)
-                        .filterYoutubeShorts(hideYoutubeShorts)
-                    if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
-                }
-            )
-            _isLoadingMore.value = false
-        }
+        )
+        return true
     }
 
     fun toggleChip(chip: HomePage.Chip?) {

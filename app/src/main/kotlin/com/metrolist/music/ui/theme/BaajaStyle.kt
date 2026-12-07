@@ -162,7 +162,7 @@ fun Modifier.baajaOutline(
     shape: Shape,
     borderWidth: Dp = 2.dp,
     shadowOffset: Dp = 3.dp,
-): Modifier = baajaShadow(color, shape, shadowOffset).border(borderWidth, color, shape)
+): Modifier = baajaShadow(color, shape, shadowOffset).then(if (borderWidth > 0.dp) Modifier.border(borderWidth, color, shape) else Modifier)
 
 /**
  * Just the hard offset shadow of [baajaOutline]. The outline is built once per size/shape in

@@ -21,6 +21,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import com.metrolist.music.ui.theme.baajaOutline
 import com.metrolist.music.ui.theme.baajaPressScale
 import com.metrolist.music.ui.theme.rememberBaajaMotionEnabled
 import androidx.compose.foundation.LocalIndication
@@ -68,7 +69,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.ui.screens.Screens
-import com.metrolist.music.ui.theme.baajaOutline
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 

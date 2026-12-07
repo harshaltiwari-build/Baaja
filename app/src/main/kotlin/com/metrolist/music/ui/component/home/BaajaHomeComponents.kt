@@ -16,6 +16,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,7 @@ import com.metrolist.music.ui.theme.BaajaChip
 import com.metrolist.music.ui.theme.baajaInk
 import com.metrolist.music.ui.theme.baajaOutline
 import com.metrolist.music.ui.theme.baajaSurface
+import com.metrolist.music.ui.utils.LocalLibraryMarks
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.joinByBullet
@@ -162,8 +164,9 @@ fun BaajaHomeSectionTitle(
         Column(Modifier.weight(1f)) {
             if (label != null) {
                 Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
+                    // YouTube sends these strap lines in capitals; sentence case keeps them quiet.
+                    text = if (label == label.uppercase()) label.lowercase().replaceFirstChar { it.titlecase() } else label,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -191,8 +194,8 @@ fun BaajaHomeSectionTitle(
                 Text(
                     text = actionLabel,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                 )
             }
@@ -458,22 +461,16 @@ fun BaajaArtworkBox(
     placeholderKey: String? = null,
     imageSize: Int? = null,
 ) {
-    BoxWithConstraints(
-        modifier =
-            modifier.baajaSurface(
-                baajaInk,
-                // Until the image arrives each tile shows its own pastel (stable per artwork), not one blank grey.
-                (placeholderKey ?: thumbnailUrl)?.let { baajaPastelFor(it) } ?: MaterialTheme.colorScheme.surfaceVariant,
-                shape,
-                shadowOffset = shadowOffset,
-                borderWidth = borderWidth,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Download the artwork at the size it's drawn (rounded up to a few steps so cached copies are
-        // shared), not a fixed 544 px: small rows need a fraction of the bytes.
-        val drawnPx = with(LocalDensity.current) { maxWidth.toPx() }
-        val requestPx = imageSize ?: ArtworkSizes.firstOrNull { it >= drawnPx } ?: ArtworkSizes.last()
+    val surface =
+        modifier.baajaSurface(
+            baajaInk,
+            // Until the image arrives each tile shows its own pastel (stable per artwork), not one blank grey.
+            (placeholderKey ?: thumbnailUrl)?.let { baajaPastelFor(it) } ?: MaterialTheme.colorScheme.surfaceVariant,
+            shape,
+            shadowOffset = shadowOffset,
+            borderWidth = borderWidth,
+        )
+    val content: @Composable BoxScope.(Int) -> Unit = { requestPx ->
         AsyncImage(
             model = thumbnailUrl?.resize(requestPx, requestPx),
             contentDescription = null,
@@ -487,6 +484,17 @@ fun BaajaArtworkBox(
                     .background(Color.Black.copy(alpha = 0.4f)),
             )
             PlayingIndicatorBox(isActive = true, playWhenReady = isPlaying, color = Color.White)
+        }
+    }
+    if (imageSize != null) {
+        // A known size needs no measuring pass: BoxWithConstraints subcomposes, which is costly in long lists.
+        Box(surface, contentAlignment = Alignment.Center) { content(imageSize) }
+    } else {
+        BoxWithConstraints(surface, contentAlignment = Alignment.Center) {
+            // Download the artwork at the size it's drawn (rounded up to a few steps so cached copies are
+            // shared), not a fixed 544 px: small rows need a fraction of the bytes.
+            val drawnPx = with(LocalDensity.current) { maxWidth.toPx() }
+            content(ArtworkSizes.firstOrNull { it >= drawnPx } ?: ArtworkSizes.last())
         }
     }
 }
@@ -626,15 +634,13 @@ fun RowScope.BaajaSongBadges(song: Song, showInLibraryIcon: Boolean = false) {
 /** Liked / explicit / downloaded badges for a YouTube item. */
 @Composable
 fun RowScope.BaajaYouTubeBadges(item: YTItem) {
-    val database = LocalDatabase.current
-    val liked by produceState(initialValue = false, item.id) {
-        value =
-            when (item) {
-                is SongItem -> database.song(item.id).firstOrNull()?.song?.liked == true
-                is AlbumItem -> database.album(item.id).firstOrNull()?.album?.bookmarkedAt != null
-                else -> false
-            }
-    }
+    val marks = LocalLibraryMarks.current
+    val liked =
+        when (item) {
+            is SongItem -> marks.isSongLiked(item.id)
+            is AlbumItem -> marks.isAlbumSaved(item.id)
+            else -> false
+        }
     if (liked) BadgeIcon(R.drawable.favorite, MaterialTheme.colorScheme.error)
     if (item.explicit) BadgeIcon(R.drawable.explicit)
     if (item is SongItem) DownloadBadge(item.id)

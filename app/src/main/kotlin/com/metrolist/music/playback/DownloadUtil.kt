@@ -356,7 +356,8 @@ constructor(
         }
     }
 
-    fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
+    // Only this song's changes: progress on other downloads must not recompose every row that shows a badge.
+    fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }.distinctUntilChanged()
 
     fun download(song: Song) = download(song.toMediaMetadata())
 

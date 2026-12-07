@@ -3,7 +3,7 @@ package com.metrolist.music.ui.screens
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Quick picks skip songs already on Speed dial's first page, unless that leaves too few to be useful. */
+/** Home rows skip items already shown higher up, unless that leaves too few to be useful. */
 class WithoutSpeedDialTest {
     private val ids = (1..20).map { "s$it" }
 
@@ -13,9 +13,15 @@ class WithoutSpeedDialTest {
     }
 
     @Test
-    fun `a row that would drop below eight keeps everything`() {
+    fun `a row keeps only new items while at least three remain`() {
         val row = ids.take(10)
-        assertEquals(row, row.withoutSpeedDial(row.take(3).toSet()) { it })
+        assertEquals(row.drop(3), row.withoutSpeedDial(row.take(3).toSet()) { it })
+    }
+
+    @Test
+    fun `a row that would drop below three keeps everything`() {
+        val row = ids.take(4)
+        assertEquals(row, row.withoutSpeedDial(row.take(2).toSet()) { it })
     }
 
     @Test

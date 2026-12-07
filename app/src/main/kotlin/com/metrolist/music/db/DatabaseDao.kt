@@ -85,6 +85,12 @@ interface DatabaseDao {
     @Query("SELECT id FROM song WHERE liked")
     suspend fun likedSongIds(): List<String>
 
+    @Query("SELECT id FROM song WHERE liked")
+    fun likedSongIdsFlow(): Flow<List<String>>
+
+    @Query("SELECT id FROM album WHERE bookmarkedAt IS NOT NULL")
+    fun bookmarkedAlbumIdsFlow(): Flow<List<String>>
+
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY title")
     suspend fun librarySongEntitiesByNameAsc(): List<SongEntity>
 

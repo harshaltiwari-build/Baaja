@@ -119,6 +119,7 @@ import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.playback.queues.LocalAlbumRadio
 import com.metrolist.music.ui.theme.baajaInk
 import com.metrolist.music.ui.theme.baajaOutline
+import com.metrolist.music.ui.utils.LocalLibraryMarks
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.utils.joinByBullet
 import com.metrolist.music.utils.joinToArtistString
@@ -640,11 +641,6 @@ fun SongGridItem(
             shadowOffset = BaajaGridShadowOffset,
             modifier = Modifier.size(gridHeight)
         )
-        if (!isActive) {
-            OverlayPlayButton(
-                visible = true
-            )
-        }
     },
     fillMaxWidth = fillMaxWidth,
     modifier = modifier
@@ -872,20 +868,6 @@ fun AlbumGridItem(
             isPlaying = isPlaying,
             shape = BaajaGridThumbnailShape,
             shadowOffset = BaajaGridShadowOffset,
-        )
-
-        AlbumPlayButton(
-            visible = !isActive,
-            onClick = {
-                scope.launch {
-                    val albumWithSongs = withContext(Dispatchers.IO) {
-                        database.albumWithSongs(album.id).firstOrNull()
-                    }
-                    albumWithSongs?.let {
-                        playerConnection.playQueue(LocalAlbumRadio(it))
-                    }
-                }
-            }
         )
     },
     fillMaxWidth = fillMaxWidth,
@@ -1143,16 +1125,9 @@ fun YouTubeListItem(
     isSwipeable: Boolean = true,
     trailingContent: @Composable RowScope.() -> Unit = {},
     badges: @Composable RowScope.() -> Unit = {
-        val database = LocalDatabase.current
-        val song by produceState<Song?>(initialValue = null, item.id) {
-            if (item is SongItem) value = database.song(item.id).firstOrNull()
-        }
-        val album by produceState<Album?>(initialValue = null, item.id) {
-            if (item is AlbumItem) value = database.album(item.id).firstOrNull()
-        }
-
-        if ((item is SongItem && song?.song?.liked == true) ||
-            (item is AlbumItem && album?.album?.bookmarkedAt != null)
+        val marks = LocalLibraryMarks.current
+        if ((item is SongItem && marks.isSongLiked(item.id)) ||
+            (item is AlbumItem && marks.isAlbumSaved(item.id))
         ) {
             Icon.Favorite()
         }
@@ -1250,16 +1225,9 @@ fun YouTubeGridItem(
     modifier: Modifier = Modifier,
     coroutineScope: CoroutineScope? = null,
     badges: @Composable RowScope.() -> Unit = {
-        val database = LocalDatabase.current
-        val song by produceState<Song?>(initialValue = null, item.id) {
-            if (item is SongItem) value = database.song(item.id).firstOrNull()
-        }
-        val album by produceState<Album?>(initialValue = null, item.id) {
-            if (item is AlbumItem) value = database.album(item.id).firstOrNull()
-        }
-
-        if (item is SongItem && song?.song?.liked == true ||
-            item is AlbumItem && album?.album?.bookmarkedAt != null
+        val marks = LocalLibraryMarks.current
+        if (item is SongItem && marks.isSongLiked(item.id) ||
+            item is AlbumItem && marks.isAlbumSaved(item.id)
         ) {
             Icon.Favorite()
         }
@@ -1326,31 +1294,6 @@ fun YouTubeGridItem(
             shadowOffset = BaajaGridShadowOffset,
         )
 
-        if (item is SongItem && !isActive) {
-            OverlayPlayButton(
-                visible = true
-            )
-        }
-
-        AlbumPlayButton(
-            visible = item is AlbumItem && !isActive,
-            onClick = {
-                scope.launch(Dispatchers.IO) {
-                    var albumWithSongs = database.albumWithSongs(item.id).first()
-                    if (albumWithSongs?.songs.isNullOrEmpty()) {
-                        YouTube.album(item.id).onSuccess { albumPage ->
-                            database.transaction { insert(albumPage) }
-                            albumWithSongs = database.albumWithSongs(item.id).first()
-                        }.onFailure { reportException(it) }
-                    }
-                    albumWithSongs?.let {
-                        withContext(Dispatchers.Main) {
-                            playerConnection.playQueue(LocalAlbumRadio(it))
-                        }
-                    }
-                }
-            }
-        )
     },
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth,
@@ -1741,21 +1684,6 @@ fun BaajaOverlayCircle(
 }
 
 @Composable
-fun BoxScope.OverlayPlayButton(
-    visible: Boolean
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = Modifier
-            .align(Alignment.Center)
-    ) {
-        BaajaOverlayCircle(icon = R.drawable.play, filled = true)
-    }
-}
-
-@Composable
 fun BoxScope.OverlayEditButton(
     visible: Boolean,
     onClick: () -> Unit,
@@ -1772,30 +1700,6 @@ fun BoxScope.OverlayEditButton(
         BaajaOverlayCircle(
             icon = R.drawable.edit,
             size = 44.dp,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(onClick = onClick)
-        )
-    }
-}
-
-@Composable
-fun BoxScope.AlbumPlayButton(
-    visible: Boolean,
-    onClick: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(8.dp)
-    ) {
-        BaajaOverlayCircle(
-            icon = R.drawable.play,
-            size = 44.dp,
-            filled = true,
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(onClick = onClick)

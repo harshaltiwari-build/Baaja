@@ -1187,6 +1187,9 @@ class MusicService :
                 )
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
+                // Runs the playback loop only when the renderers can make progress instead of every 10 ms,
+                // which is most of the player's CPU (and heat) during long listening sessions.
+                .experimentalSetDynamicSchedulingEnabled(true)
                 .setAudioAttributes(
                     AudioAttributes
                         .Builder()

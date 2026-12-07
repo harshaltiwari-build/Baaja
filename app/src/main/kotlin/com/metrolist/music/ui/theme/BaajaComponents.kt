@@ -134,7 +134,7 @@ fun BaajaPillButton(
 }
 
 /**
- * Outlined chip; [selected] chips turn ink-filled like the mockups' mood chips. Chips are secondary
+ * Outlined chip; [selected] chips turn purple. Chips are secondary
  * controls, so they get a thinner outline and no offset shadow; cards and main buttons keep the bold look.
  */
 @Composable
@@ -149,14 +149,12 @@ fun BaajaChip(
     val ink = baajaInk
     val container =
         when {
-            accent -> MaterialTheme.colorScheme.primary
-            selected -> ink
+            accent || selected -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.surface
         }
     val content =
         when {
-            accent -> MaterialTheme.colorScheme.onPrimary
-            selected -> MaterialTheme.colorScheme.surface
+            accent || selected -> MaterialTheme.colorScheme.onPrimary
             else -> MaterialTheme.colorScheme.onSurface
         }
     val source = remember { MutableInteractionSource() }
@@ -206,13 +204,14 @@ fun BaajaArtwork(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
     shadowOffset: Dp = 3.dp,
+    borderWidth: Dp = 2.dp,
     contentDescription: String? = null,
 ) {
     AsyncImage(
         model = model,
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
-        modifier = modifier.baajaSurface(baajaInk, MaterialTheme.colorScheme.surfaceVariant, shape, shadowOffset),
+        modifier = modifier.baajaSurface(baajaInk, MaterialTheme.colorScheme.surfaceVariant, shape, shadowOffset, borderWidth),
     )
 }
 

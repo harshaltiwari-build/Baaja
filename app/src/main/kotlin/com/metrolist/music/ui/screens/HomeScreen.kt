@@ -63,6 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
@@ -107,6 +108,7 @@ import com.metrolist.music.LocalListenTogetherManager
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
+import com.metrolist.music.constants.HideVideoSongsKey
 import com.metrolist.music.constants.AutoRadioQueueKey
 import com.metrolist.music.constants.GridItemSize
 import com.metrolist.music.constants.GridItemsSizeKey
@@ -130,7 +132,9 @@ import androidx.compose.foundation.clickable
 import com.metrolist.music.ui.theme.baajaOutline
 import com.metrolist.music.ui.component.home.BaajaMixHero
 import com.metrolist.music.ui.component.home.BaajaGreeting
-import com.metrolist.music.ui.component.home.BaajaResumeCard
+import com.metrolist.music.ui.component.home.BaajaShortcutSurprise
+import com.metrolist.music.ui.component.home.BaajaShortcutTile
+import com.metrolist.music.ui.component.home.BaajaVideoCard
 import com.metrolist.music.ui.theme.BaajaChip
 import com.metrolist.music.ui.component.home.BaajaArtistMixTile
 import com.metrolist.music.ui.component.home.BaajaTasteSongCard
@@ -186,6 +190,8 @@ import com.metrolist.music.ui.component.home.BaajaArtworkBox
 import com.metrolist.music.ui.component.home.BaajaChipsRow
 import com.metrolist.music.ui.component.home.BaajaFeaturedCard
 import com.metrolist.music.ui.component.home.BaajaHomeGutter
+import com.metrolist.music.ui.component.home.BaajaMediaRow
+import com.metrolist.music.ui.component.home.BaajaNewBadge
 import com.metrolist.music.ui.component.home.BaajaHomeSectionTitle
 import com.metrolist.music.ui.component.home.BaajaMoreButton
 import com.metrolist.music.ui.component.home.BaajaPageIndicator
@@ -200,6 +206,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import com.metrolist.music.utils.ContentBlocklist
 import com.metrolist.music.utils.contentBlocklist
@@ -237,6 +244,12 @@ sealed class HomeSection(
     ) : HomeSection("home_page_section_$index", 10)
 
     data object MoodAndGenres : HomeSection("mood_and_genres", 5)
+
+    data object NewReleases : HomeSection("new_releases", 0)
+
+    data object TopCharts : HomeSection("top_charts", 0)
+
+    data object MusicVideos : HomeSection("music_videos", 0)
 }
 
 @Composable
@@ -254,7 +267,8 @@ fun CommunityPlaylistCard(
     val artistNameAliases = LocalArtistNameAliases.current
     val ink = baajaInk
 
-    val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsStateWithLifecycle(initialValue = null)
+    val dbPlaylistFlow = remember(item.playlist.id) { database.playlistByBrowseId(item.playlist.id).distinctUntilChanged() }
+    val dbPlaylist by dbPlaylistFlow.collectAsStateWithLifecycle(initialValue = null)
     val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
     BaajaCard(
@@ -479,7 +493,8 @@ fun DailyDiscoverCard(
     isPlaying: Boolean = false,
 ) {
     val database = LocalDatabase.current
-    val playCount by database.getLifetimePlayCount(dailyDiscover.recommendation.id).collectAsStateWithLifecycle(initialValue = 0)
+    val playCountFlow = remember(dailyDiscover.recommendation.id) { database.getLifetimePlayCount(dailyDiscover.recommendation.id).distinctUntilChanged() }
+    val playCount by playCountFlow.collectAsStateWithLifecycle(initialValue = 0)
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val artistNameAliases = LocalArtistNameAliases.current
@@ -581,35 +596,46 @@ fun HomeScreen(
     val explorePage by viewModel.explorePage.collectAsStateWithLifecycle()
     val dailyDiscover by viewModel.dailyDiscover.collectAsStateWithLifecycle()
     val communityPlaylistsRaw by viewModel.communityPlaylists.collectAsStateWithLifecycle()
+    val chartSongsRaw by viewModel.chartSongs.collectAsStateWithLifecycle()
+    val chartVideosRaw by viewModel.chartVideos.collectAsStateWithLifecycle()
 
-    // Hidden items and blocked artists come off Home here, so every shelf below sees the same filtered lists.
-    fun Song.hiddenOnHome() = blocklist.hidesOnHome(id, artists.map { it.id to it.name })
-    val quickPicks = remember(quickPicksRaw, blocklist) { quickPicksRaw?.filterNot { it.hiddenOnHome() } }
+    // Hidden items, blocked artists and (when videos are off) video songs come off Home here, so every
+    // shelf below sees the same filtered lists. The video setting is read live, so switching it off hides
+    // videos at once instead of on the next Home reload.
+    val (hideVideoSongs) = rememberPreference(HideVideoSongsKey, defaultValue = false)
+    fun Song.hiddenOnHome() = (hideVideoSongs && song.isVideo) || blocklist.hidesOnHome(id, artists.map { it.id to it.name })
+    fun <T : YTItem> homeItems(items: List<T>): List<T> =
+        blocklist.filterHome(items).let { kept ->
+            if (hideVideoSongs) kept.filterNot { it is SongItem && it.isVideoSong } else kept
+        }
+    val quickPicks = remember(quickPicksRaw, blocklist, hideVideoSongs) { quickPicksRaw?.filterNot { it.hiddenOnHome() }?.distinctBy { it.id } }
     val forgottenFavorites =
-        remember(forgottenFavoritesRaw, blocklist) { forgottenFavoritesRaw?.filterNot { it.hiddenOnHome() } }
+        remember(forgottenFavoritesRaw, blocklist, hideVideoSongs) { forgottenFavoritesRaw?.filterNot { it.hiddenOnHome() }?.distinctBy { it.id } }
     val keepListening =
-        remember(keepListeningRaw, blocklist) {
+        remember(keepListeningRaw, blocklist, hideVideoSongs) {
             keepListeningRaw?.filterNot { item ->
                 if (item is Song) item.hiddenOnHome() else blocklist.hidesOnHome(item.id, emptyList())
             }
         }
+    val chartSongs = remember(chartSongsRaw, blocklist, hideVideoSongs) { chartSongsRaw?.let { homeItems(it) } }
+    val chartVideos = remember(chartVideosRaw, blocklist, hideVideoSongs) { chartVideosRaw?.let { homeItems(it) } }
     val similarRecommendations =
-        remember(similarRecommendationsRaw, blocklist) {
+        remember(similarRecommendationsRaw, blocklist, hideVideoSongs) {
             similarRecommendationsRaw
-                ?.map { it.copy(items = blocklist.filterHome(it.items)) }
+                ?.map { it.copy(items = homeItems(it.items)) }
                 ?.filter { it.items.isNotEmpty() }
         }
     // As in Metrolist: when YouTube offers its own personal Quick picks, they replace the local-history ones.
     val homePage =
-        remember(homePageRaw, blocklist) {
+        remember(homePageRaw, blocklist, hideVideoSongs) {
             homePageRaw?.let { page ->
-                if (blocklist.isEmpty) {
+                if (blocklist.isEmpty && !hideVideoSongs) {
                     page
                 } else {
                     page.copy(
                         sections =
                             page.sections
-                                .map { it.copy(items = blocklist.filterHome(it.items)) }
+                                .map { it.copy(items = homeItems(it.items)) }
                                 .filter { it.items.isNotEmpty() },
                     )
                 }
@@ -617,9 +643,9 @@ fun HomeScreen(
         }
     val hasYouTubeQuickPicks = homePage?.sections?.any { it.isYouTubeQuickPicks() } == true
     val communityPlaylists =
-        remember(communityPlaylistsRaw, blocklist) {
+        remember(communityPlaylistsRaw, blocklist, hideVideoSongs) {
             communityPlaylistsRaw?.filterNot { blocklist.hidesOnHome(it.playlist) }
-                ?.map { it.copy(songs = blocklist.filterHome(it.songs)) }
+                ?.map { it.copy(songs = homeItems(it.songs)) }
         }
     val hideFromHome: (String, String) -> Unit = { id, title ->
         menuState.dismiss()
@@ -683,13 +709,14 @@ fun HomeScreen(
     val url = if (isLoggedIn) accountImageUrl else null
 
     // Extract unique podcasts from episodes for "Podcast Channels" row
-    // Cache the podcasts to prevent them from disappearing during refresh
-    var cachedPodcasts by remember { mutableStateOf<List<PodcastItem>>(emptyList()) }
+    // Keeps the last podcasts so they don't vanish during refresh. A plain holder, not State,
+    // because it is written inside remember and a State write there would force another recomposition.
+    val podcastCache = remember { arrayOf<List<PodcastItem>>(emptyList()) }
 
     val featuredPodcasts =
         remember(homePage, selectedChip) {
             if (selectedChip == null) {
-                cachedPodcasts = emptyList()
+                podcastCache[0] = emptyList()
                 emptyList()
             } else {
                 val newPodcasts =
@@ -716,9 +743,9 @@ fun HomeScreen(
 
                 // Only update cache if we got valid data; keep old data during refresh
                 if (newPodcasts.isNotEmpty()) {
-                    cachedPodcasts = newPodcasts
+                    podcastCache[0] = newPodcasts
                 }
-                cachedPodcasts
+                podcastCache[0]
             }
         }
 
@@ -740,16 +767,18 @@ fun HomeScreen(
         }
     }
 
+    // Like YouTube Music, keep loading YouTube's next shelves as the end of Home comes into view. The
+    // continuation is read through updated state: the effect starts before the first page arrives, so a
+    // captured value would stay null and Home would never grow. It is also part of the snapshot, so a
+    // short Home that already shows its end loads the next page as soon as one is available.
+    val homeContinuation by rememberUpdatedState(homePage?.continuation)
     LaunchedEffect(Unit) {
         snapshotFlow {
-            lazylistState.layoutInfo.visibleItemsInfo
-                .lastOrNull()
-                ?.index
-        }.collect { lastVisibleIndex ->
-            val len = lazylistState.layoutInfo.totalItemsCount
-            if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
-                viewModel.loadMoreYouTubeItems(homePage?.continuation)
-            }
+            val info = lazylistState.layoutInfo
+            val nearEnd = (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - 3
+            if (nearEnd) homeContinuation else null
+        }.collect { continuation ->
+            if (continuation != null) viewModel.loadMoreYouTubeItems(continuation)
         }
     }
 
@@ -994,6 +1023,9 @@ fun HomeScreen(
             homePage?.sections,
             hasYouTubeQuickPicks,
             explorePage?.moodAndGenres,
+            explorePage?.newReleaseAlbums,
+            chartSongs,
+            chartVideos,
             isLoggedIn,
         ) {
             val list = mutableListOf<HomeSection>()
@@ -1017,24 +1049,41 @@ fun HomeScreen(
             }
 
             if (explorePage?.moodAndGenres != null) list.add(HomeSection.MoodAndGenres)
+            if (!chipActive && explorePage?.newReleaseAlbums?.isNotEmpty() == true) list.add(HomeSection.NewReleases)
+            if (!chipActive && chartSongs?.isNotEmpty() == true) list.add(HomeSection.TopCharts)
+            if (!chipActive && chartVideos?.isNotEmpty() == true) list.add(HomeSection.MusicVideos)
 
             val defaultOrder =
                 mapOf(
+                    // Mixes personal shelves with ones from YouTube's charts, like YouTube Music and Spotify.
                     HomeSection.SpeedDial to 100,
                     HomeSection.QuickPicks to 90,
-                    HomeSection.FromTheCommunity to 80,
-                    HomeSection.DailyDiscover to 70,
-                    HomeSection.KeepListening to 60,
-                    HomeSection.AccountPlaylists to 50,
-                    HomeSection.ForgottenFavorites to 40,
-                    HomeSection.MoodAndGenres to 10,
+                    HomeSection.KeepListening to 70,
+                    HomeSection.NewReleases to 65,
+                    HomeSection.ForgottenFavorites to 60,
+                    HomeSection.TopCharts to 55,
+                    HomeSection.MusicVideos to 50,
+                    HomeSection.AccountPlaylists to 35,
+                    HomeSection.FromTheCommunity to 30,
+                    // Always last: YouTube shelves keep loading above it as you scroll.
+                    HomeSection.MoodAndGenres to Int.MIN_VALUE,
                 )
 
             list.sortedByDescending { section ->
                 when (section) {
-                    is HomeSection.SimilarRecommendation -> 30 - section.index
-                    // Signed in, YouTube's own shelves (Quick picks, Listen again, Mixed for you) lead, as in YouTube Music.
-                    is HomeSection.HomePageSection -> if (isLoggedIn && !chipActive) 95 else 20 - section.index
+                    is HomeSection.SimilarRecommendation -> 45 - section.index
+                    // Signed in, your own YouTube shelves lead, as in YouTube Music and Spotify; community and
+                    // editorial playlists drop below the charts.
+                    is HomeSection.HomePageSection ->
+                        if (isLoggedIn && !chipActive) {
+                            when (homePage?.sections?.getOrNull(section.index)?.personalTier()) {
+                                ShelfTier.PERSONAL -> 97
+                                ShelfTier.GENERIC -> 40
+                                else -> 95
+                            }
+                        } else {
+                            20 - section.index
+                        }
                     else -> defaultOrder[section] ?: 0
                 }
             }.filterNot { section ->
@@ -1197,8 +1246,8 @@ fun HomeScreen(
         val fromPicks = stringResource(R.string.baaja_home_tag_picks)
         val fromHistory = stringResource(R.string.baaja_home_tag_history)
         val newText = stringResource(R.string.baaja_home_new)
-        val historyIds = historyArtists.map { it.id }.toSet()
-        val pickedIds = pickedArtists.map { it.id }.toSet()
+        val historyIds = remember(historyArtists) { historyArtists.map { it.id }.toSet() }
+        val pickedIds = remember(pickedArtists) { pickedArtists.map { it.id }.toSet() }
         fun playSongs(title: String, songs: List<SongItem>, start: Int = 0) {
             playerConnection?.playQueue(
                 ListQueue(title = title, items = songs.map { it.toMediaItem() }, startIndex = start),
@@ -1249,7 +1298,7 @@ fun HomeScreen(
                     onClick = { index -> playSongs(artist.name, songs, index) },
                 )
             }
-        val releaseAlbums = newReleaseAlbums(historyArtists.map { it.id }, tasteAlbums)
+        val releaseAlbums = remember(historyArtists, tasteAlbums) { newReleaseAlbums(historyArtists.map { it.id }, tasteAlbums) }
         val releasesShelf =
             releaseAlbums.takeIf { it.isNotEmpty() }?.let { albums ->
                 TasteShelf(
@@ -1260,10 +1309,12 @@ fun HomeScreen(
                 )
             }
         val discoverSongs =
-            pickedArtists
-                .filter { it.id !in historyIds }
-                .flatMap { tasteSongsShown[it.id].orEmpty().take(3) }
-                .distinctBy { it.id }
+            remember(pickedArtists, historyIds, tasteSongsShown) {
+                pickedArtists
+                    .filter { it.id !in historyIds }
+                    .flatMap { tasteSongsShown[it.id].orEmpty().take(3) }
+                    .distinctBy { it.id }
+            }
         val discoverShelf =
             discoverSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                 TasteShelf(
@@ -1333,6 +1384,18 @@ fun HomeScreen(
                 .take(9)
                 .mapTo(HashSet()) { it.id }
         }
+    // YouTube's shelves often repeat each other and Speed dial (which is built from them), so each shelf
+    // skips what Speed dial or an earlier shelf already showed; a shelf left with too little is hidden.
+    val dedupedHomePageSections =
+        remember(homePage, speedDialFirstPageIds) {
+            val shown = HashSet(speedDialFirstPageIds)
+            homePage?.sections.orEmpty().map { section ->
+                val fresh = section.items.distinctBy { it.id }.filterNot { it.id in shown }
+                val items = if (fresh.size >= MinFreshRowItems) fresh else emptyList()
+                shown += items.map { it.id }
+                section.copy(items = items)
+            }
+        }
 
     LaunchedEffect(quickPicks) {
         quickPicksLazyGridState.scrollToItem(0)
@@ -1358,77 +1421,6 @@ fun HomeScreen(
             )
         },
     ) {
-            val onLuckyShuffle: () -> Unit = {
-            if (!isListenTogetherGuest) {
-                // Only songs and albums can be started from a local item.
-                val luckyLocalItems = allLocalItems.filter { it is Song || it is Album }
-                val local =
-                    when {
-                        luckyLocalItems.isNotEmpty() && allYtItems.isNotEmpty() -> Random.nextFloat() < 0.5
-                        luckyLocalItems.isNotEmpty() -> true
-                        else -> false
-                    }
-                scope.launch(Dispatchers.Main) {
-                    if (local) {
-                        when (val luckyItem = luckyLocalItems.random()) {
-                            is Song -> {
-                                playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
-                            }
-
-                            is Album -> {
-                                val albumWithSongs =
-                                    withContext(Dispatchers.IO) {
-                                        database.albumWithSongs(luckyItem.id).first()
-                                    }
-                                albumWithSongs?.let {
-                                    playerConnection.playQueue(LocalAlbumRadio(it))
-                                }
-                            }
-
-                            else -> Unit
-                        }
-                    } else {
-                        when (val luckyItem = allYtItems.random()) {
-                            is SongItem -> {
-                                playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
-                            }
-
-                            is AlbumItem -> {
-                                playerConnection.playQueue(YouTubeAlbumRadio(luckyItem.playlistId))
-                            }
-
-                            is ArtistItem -> {
-                                luckyItem.radioEndpoint?.let {
-                                    playerConnection.playQueue(YouTubeQueue(it))
-                                }
-                            }
-
-                            is PlaylistItem -> {
-                                luckyItem.playEndpoint?.let {
-                                    playerConnection.playQueue(YouTubeQueue(it))
-                                }
-                            }
-
-                            is PodcastItem -> {
-                                luckyItem.playEndpoint?.let {
-                                    playerConnection.playQueue(YouTubeQueue(it))
-                                }
-                            }
-
-                            is EpisodeItem -> {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title = luckyItem.title,
-                                        items = listOf(luckyItem.toMediaMetadata().toMediaItem()),
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-    }
-
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopStart,
@@ -1491,21 +1483,6 @@ fun HomeScreen(
                     )
                 }
 }
-                val pausedSong = mediaMetadata
-                if (pausedSong != null && !isPlaying && selectedChip == null) {
-                    item(key = "home_resume") {
-                        val progress =
-                            remember(pausedSong.id) {
-                                val player = playerConnection.player
-                                if (player.duration > 0) player.currentPosition.toFloat() / player.duration else 0f
-                            }
-                        BaajaResumeCard(
-                            song = pausedSong,
-                            progress = progress,
-                            onResume = playerConnection::play,
-                        )
-                    }
-                }
 
                 if (isLoading && homePage?.chips.isNullOrEmpty()) {
                     item(key = "chips_shimmer") {
@@ -1680,9 +1657,11 @@ fun HomeScreen(
                     }
                 }
 
+                // Made for you sits after Quick picks, as in YouTube Music.
+                val dailyDiscoverUi: LazyListScope.() -> Unit = {
                 if (selectedChip == null) {
                     dailyDiscover?.takeIf { it.isNotEmpty() }?.let { discoverList ->
-                        item(key = "mixed_for_you_title") {
+                        item(key = "mixed_for_you_title", contentType = HomeTitleContentType) {
  BaajaEntranceBox(1, entranceKey) {
                             val title = stringResource(R.string.baaja_home_mixed_for_you)
                             BaajaHomeSectionTitle(
@@ -1782,6 +1761,8 @@ fun HomeScreen(
 
 
                 }
+                }
+                var discoverShown = false
 
                 var tasteShown = false
                 // Signed in, Baaja's own rows follow YouTube's shelves instead of sitting above them.
@@ -1792,7 +1773,14 @@ fun HomeScreen(
                     tasteUi?.invoke(this)
                 }
                 homeSections.forEach { section ->
-                    if (youTubeFirst && !tasteShown && section != HomeSection.SpeedDial && section !is HomeSection.HomePageSection) {
+                    if (!discoverShown && section != HomeSection.SpeedDial && section != HomeSection.QuickPicks) {
+                        discoverShown = true
+                        dailyDiscoverUi()
+                    }
+                    val isPersonalShelf =
+                        section is HomeSection.HomePageSection &&
+                            homePage?.sections?.getOrNull(section.index)?.personalTier() == ShelfTier.PERSONAL
+                    if (youTubeFirst && !tasteShown && section != HomeSection.SpeedDial && !isPersonalShelf) {
                         tasteShown = true
                         tasteUi?.invoke(this)
                     }
@@ -1804,45 +1792,16 @@ fun HomeScreen(
                             speedDialItems
                                 .filterNot { popularArtistEntries.isNotEmpty() && it is ArtistItem && it.id !in pinnedIds }
                                 .takeIf { it.isNotEmpty() }?.let { items ->
-                                item(key = "speed_dial_title") {
- BaajaEntranceBox(5, entranceKey) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        BaajaHomeSectionTitle(
-                                            title = stringResource(R.string.speed_dial),
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (allLocalItems.isNotEmpty() || allYtItems.isNotEmpty()) {
-                                            BaajaIconButton(
-                                                icon = R.drawable.shuffle,
-                                                contentDescription = stringResource(R.string.baaja_sd_shuffle),
-                                                onClick = onLuckyShuffle,
-                                                size = 40.dp,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(end = 20.dp),
-                                            )
-                                        }
-                                    }
-                                }
-}
-
                                 item(key = "speed_dial_list") {
  BaajaEntranceBox(6, entranceKey) {
-                                    val targetItemSize = 160.dp
+                                    // Compact shortcuts, two per row like Spotify's top grid, so Home
+                                    // shows several sections before the first scroll.
                                     val availableWidth = maxWidth - 32.dp
-                                    val columns = (availableWidth / targetItemSize).toInt().coerceAtLeast(3)
-                                    val rows =
-                                        if (columns >= 6) {
-                                            1
-                                        } else if (columns >= 4) {
-                                            2
-                                        } else {
-                                            3
-                                        }
+                                    val columns = if (availableWidth >= 560.dp) 4 else 2
+                                    val rows = 4
                                     val itemsPerPage = columns * rows
                                     val itemWidth = availableWidth / columns
+                                    val cellHeight = 62.dp
 
                                     val pagerState = rememberPagerState(pageCount = { (items.size + itemsPerPage - 1) / itemsPerPage })
 
@@ -1858,7 +1817,7 @@ fun HomeScreen(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .height(itemWidth * rows),
+                                                    .height(cellHeight * rows),
                                         ) { page ->
                                             val pageStartIndex = page * itemsPerPage
                                             val pageItems = items.drop(pageStartIndex).take(itemsPerPage)
@@ -1876,12 +1835,12 @@ fun HomeScreen(
                                                                     modifier =
                                                                         Modifier
                                                                             .width(itemWidth)
-                                                                            .height(itemWidth)
-                                                                            .padding(start = 2.dp, top = 2.dp),
+                                                                            .height(cellHeight)
+                                                                            .padding(4.dp),
                                                                 ) {
-                                                                    RandomizeGridItem(
+                                                                    BaajaShortcutSurprise(
                                                                         isLoading = isRandomizing,
-                                                                        onClick = {
+                                                                        modifier = Modifier.matchParentSize().clickable {
                                                                             if (isRandomizing) {
                                                                                 randomizeJob?.cancel()
                                                                             } else if (!isListenTogetherGuest) {
@@ -1950,26 +1909,20 @@ fun HomeScreen(
                                                                                         }
                                                                                     }
                                                                             }
-                                                                        },
+                                                                        }
                                                                     )
                                                                 }
                                                             } else if (itemIndex < pageItems.size) {
                                                                 val item = pageItems[itemIndex]
-                                                                val isPinned by database.speedDialDao
-                                                                    .isPinned(
-                                                                        item.id,
-                                                                    ).collectAsStateWithLifecycle(initialValue = false)
-
                                                                 Box(
                                                                     modifier =
                                                                         Modifier
                                                                             .width(itemWidth)
-                                                                            .height(itemWidth)
-                                                                            .padding(start = 2.dp, top = 2.dp),
+                                                                            .height(cellHeight)
+                                                                            .padding(4.dp),
                                                                 ) {
-                                                                    SpeedDialGridItem(
+                                                                    BaajaShortcutTile(
                                                                         item = item,
-                                                                        isPinned = isPinned,
                                                                         isActive =
                                                                             item.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
                                                                         isPlaying = isPlaying,
@@ -2133,7 +2086,7 @@ fun HomeScreen(
 
                         HomeSection.QuickPicks -> {
                             quickPicks?.withoutSpeedDial(speedDialFirstPageIds) { it.id }?.takeIf { it.isNotEmpty() }?.let { quickPicks ->
-                                item(key = "quick_picks_title") {
+                                item(key = "quick_picks_title", contentType = HomeTitleContentType) {
  BaajaEntranceBox(7, entranceKey) {
                                     val quickPicksTitle = stringResource(R.string.quick_picks)
                                     BaajaHomeSectionTitle(
@@ -2145,7 +2098,7 @@ fun HomeScreen(
                                                     playerConnection.playQueue(
                                                         ListQueue(
                                                             title = quickPicksTitle,
-                                                            items = quickPicks.distinctBy { it.id }.map { it.toMediaItem() },
+                                                            items = quickPicks.map { it.toMediaItem() },
                                                         ),
                                                     )
                                                 }
@@ -2172,13 +2125,12 @@ fun HomeScreen(
                                                 .height(HomeSongRowHeight * 4),
                                         ) {
                                             items(
-                                                items = quickPicks.distinctBy { it.id },
+                                                items = quickPicks,
                                                 key = { "home_quickpick_${it.id}" },
                                             ) { originalSong ->
                                             // fetch song from database to keep updated
-                                            val song by database
-                                                .song(originalSong.id)
-                                                .collectAsStateWithLifecycle(initialValue = originalSong)
+                                            val songFlow = remember(originalSong.id) { database.song(originalSong.id).distinctUntilChanged() }
+                                            val song by songFlow.collectAsStateWithLifecycle(initialValue = originalSong)
 
                                             BaajaSongRow(
                                                 song = song!!,
@@ -2245,7 +2197,7 @@ fun HomeScreen(
 
                         HomeSection.FromTheCommunity -> {
                             communityPlaylists?.takeIf { it.isNotEmpty() }?.let { playlists ->
-                                item(key = "community_playlists_title") {
+                                item(key = "community_playlists_title", contentType = HomeTitleContentType) {
                                     BaajaHomeSectionTitle(
                                         title = stringResource(R.string.from_the_community),
                                         label = stringResource(R.string.baaja_home_community_label),
@@ -2284,7 +2236,7 @@ fun HomeScreen(
 
                         HomeSection.KeepListening -> {
                             keepListening?.takeIf { it.isNotEmpty() }?.let { keepListening ->
-                                item(key = "keep_listening_title") {
+                                item(key = "keep_listening_title", contentType = HomeTitleContentType) {
                                     BaajaHomeSectionTitle(
                                         title = stringResource(R.string.keep_listening),
                                     )
@@ -2324,7 +2276,7 @@ fun HomeScreen(
 
                         HomeSection.AccountPlaylists -> {
                             accountPlaylists?.takeIf { it.isNotEmpty() }?.let { accountPlaylists ->
-                                item(key = "account_playlists_title") {
+                                item(key = "account_playlists_title", contentType = HomeTitleContentType) {
                                     BaajaHomeSectionTitle(
                                         label = stringResource(R.string.mixes),
                                         title = accountName,
@@ -2382,7 +2334,7 @@ fun HomeScreen(
 
                         HomeSection.ForgottenFavorites -> {
                             forgottenFavorites?.takeIf { it.isNotEmpty() }?.let { forgottenFavorites ->
-                                item(key = "forgotten_favorites_title") {
+                                item(key = "forgotten_favorites_title", contentType = HomeTitleContentType) {
                                     val forgottenFavoritesTitle = stringResource(R.string.forgotten_favorites)
                                     BaajaHomeSectionTitle(
                                         title = forgottenFavoritesTitle,
@@ -2393,7 +2345,7 @@ fun HomeScreen(
                                                     playerConnection.playQueue(
                                                         ListQueue(
                                                             title = forgottenFavoritesTitle,
-                                                            items = forgottenFavorites.distinctBy { it.id }.map { it.toMediaItem() },
+                                                            items = forgottenFavorites.map { it.toMediaItem() },
                                                         ),
                                                     )
                                                 }
@@ -2423,12 +2375,11 @@ fun HomeScreen(
                                                 .height(HomeSongRowHeight * rows),
                                         ) {
                                             items(
-                                                items = forgottenFavorites.distinctBy { it.id },
+                                                items = forgottenFavorites,
                                                 key = { "home_forgotten_${it.id}" },
                                             ) { originalSong ->
-                                            val song by database
-                                                .song(originalSong.id)
-                                                .collectAsStateWithLifecycle(initialValue = originalSong)
+                                            val songFlow = remember(originalSong.id) { database.song(originalSong.id).distinctUntilChanged() }
+                                            val song by songFlow.collectAsStateWithLifecycle(initialValue = originalSong)
 
                                             BaajaSongRow(
                                                 song = song!!,
@@ -2562,10 +2513,7 @@ fun HomeScreen(
                             if (selectedChip?.title?.contains("Podcast", ignoreCase = true) == true) {
                                 return@forEach
                             }
-                            val sectionData =
-                                homePage?.sections?.getOrNull(section.index)?.let { s ->
-                                    s.copy(items = s.items.withoutSpeedDial(speedDialFirstPageIds) { if (it is SongItem) it.id else null })
-                                }
+                            val sectionData = dedupedHomePageSections.getOrNull(section.index)?.takeIf { it.items.isNotEmpty() }
                             sectionData?.let {
                                 // Check if section contains songs for Play All functionality
                                 val sectionSongs = sectionData.items.filterIsInstance<SongItem>()
@@ -2739,13 +2687,127 @@ fun HomeScreen(
                             }
                         }
 
+                        HomeSection.NewReleases -> {
+                            explorePage?.newReleaseAlbums?.takeIf { it.isNotEmpty() }?.let { albums ->
+                                item(key = "new_releases_title", contentType = HomeTitleContentType) {
+                                    BaajaHomeSectionTitle(
+                                        title = stringResource(R.string.baaja_home_new_releases),
+                                        actionLabel = stringResource(R.string.baaja_home_see_all),
+                                        onAction = { navController.navigate("new_release") },
+                                    )
+                                }
+                                item(key = "new_releases_list") {
+                                    LazyRow(
+                                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                                    ) {
+                                        items(albums.distinctBy { it.id }.take(12), key = { "home_new_release_${it.id}" }) { album ->
+                                            Box {
+                                                ytGridItem(album)
+                                                Box(Modifier.padding(20.dp)) { BaajaNewBadge(stringResource(R.string.baaja_home_new)) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HomeSection.TopCharts -> {
+                            chartSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
+                                item(key = "top_charts_title", contentType = HomeTitleContentType) {
+                                    BaajaHomeSectionTitle(
+                                        title = stringResource(R.string.baaja_home_top_charts),
+                                        actionLabel = stringResource(R.string.baaja_home_see_all),
+                                        onAction = { navController.navigate("charts_screen") },
+                                    )
+                                }
+                                item(key = "top_charts_list") {
+                                    val chartsTitle = stringResource(R.string.baaja_home_top_charts)
+                                    BaajaCard(
+                                        modifier = Modifier.padding(horizontal = BaajaHomeGutter).fillMaxWidth(),
+                                        shape = RoundedCornerShape(24.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Column(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp)) {
+                                            songs.take(5).forEachIndexed { index, song ->
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        text = "${index + 1}",
+                                                        fontSize = 17.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier.width(26.dp),
+                                                    )
+                                                    BaajaMediaRow(
+                                                        title = song.title,
+                                                        subtitle = song.artists.joinToString { it.name },
+                                                        thumbnailUrl = song.thumbnail,
+                                                        artworkWidth = 50.dp,
+                                                        artworkHeight = 50.dp,
+                                                        height = 64.dp,
+                                                        titleSize = 16,
+                                                        isActive = song.id == mediaMetadata?.id,
+                                                        isPlaying = isPlaying,
+                                                        modifier =
+                                                            Modifier.weight(1f).clickable {
+                                                                if (!isListenTogetherGuest) {
+                                                                    playerConnection.playQueue(
+                                                                        ListQueue(
+                                                                            title = chartsTitle,
+                                                                            items = songs.map { it.toMediaItem() },
+                                                                            startIndex = index,
+                                                                        ),
+                                                                    )
+                                                                }
+                                                            },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HomeSection.MusicVideos -> {
+                            chartVideos?.takeIf { it.isNotEmpty() }?.let { videos ->
+                                item(key = "music_videos_title", contentType = HomeTitleContentType) {
+                                    BaajaHomeSectionTitle(title = stringResource(R.string.baaja_home_music_videos))
+                                }
+                                item(key = "music_videos_list") {
+                                    val musicVideosTitle = stringResource(R.string.baaja_home_music_videos)
+                                    LazyRow(
+                                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                                    ) {
+                                        itemsIndexed(videos, key = { _, it -> "home_music_video_${it.id}" }) { index, video ->
+                                            BaajaVideoCard(
+                                                video = video,
+                                                isActive = video.id == mediaMetadata?.id,
+                                                isPlaying = isPlaying,
+                                                onClick = {
+                                                    if (!isListenTogetherGuest) {
+                                                        playerConnection.playQueue(
+                                                            ListQueue(title = musicVideosTitle, items = videos.map { it.toMediaItem() }, startIndex = index),
+                                                        )
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    menuState.show { YouTubeSongMenu(song = video, onDismiss = menuState::dismiss) }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         HomeSection.MoodAndGenres -> {
                             // Skip MoodAndGenres when podcast chip is selected
                             if (selectedChip?.title?.contains("Podcast", ignoreCase = true) == true) {
                                 return@forEach
                             }
                             explorePage?.moodAndGenres?.let { moodAndGenres ->
-                                item(key = "mood_and_genres_title") {
+                                item(key = "mood_and_genres_title", contentType = HomeTitleContentType) {
                                     BaajaHomeSectionTitle(
                                         title = stringResource(R.string.mood_and_genres),
                                         onClick = {
@@ -2851,11 +2913,16 @@ fun HomeScreen(
 private val HomeSongRowHeight = 84.dp
 private val HomeYtRowHeight = 76.dp
 
-/** Drops items already on Speed dial's first page, unless that would leave the row too thin to be useful. */
+/** Drops items already shown higher up, unless that would leave the row too thin to be useful. */
 internal fun <T> List<T>.withoutSpeedDial(speedDialIds: Set<String>, id: (T) -> String?): List<T> {
     val fresh = filterNot { item -> id(item)?.let { it in speedDialIds } == true }
-    return if (fresh.size >= 8 || fresh.size == size) fresh else this
+    return if (fresh.size >= MinFreshRowItems || fresh.size == size) fresh else this
 }
+
+private const val MinFreshRowItems = 3
+
+// Section titles share one layout, so the list can reuse them while scrolling.
+private const val HomeTitleContentType = "home_section_title"
 
 /**
  * "New from artists you play": each artist's newest album, in artist order, at most six. Artists who
@@ -2873,6 +2940,25 @@ internal fun newReleaseAlbums(
 
 private fun HomePage.Section.isYouTubeQuickPicks(): Boolean = endpoint?.browseId?.startsWith("FEmusic_quickpicks") == true
 
+internal enum class ShelfTier { PERSONAL, NEUTRAL, GENERIC }
+
+/**
+ * How personal a signed-in YouTube shelf is, judged from its links and item IDs rather than its
+ * (translated) title: "RDTMAK" playlists are mixes YouTube made for this account, "PL" playlists are
+ * other people's, and the moods page holds editorial playlists.
+ */
+internal fun HomePage.Section.personalTier(): ShelfTier {
+    val browseId = endpoint?.browseId.orEmpty()
+    return when {
+        browseId == "FEmusic_mixed_for_you" || browseId == "FEmusic_library_landing" -> ShelfTier.PERSONAL
+        browseId.startsWith("FEmusic_new_releases") -> ShelfTier.NEUTRAL
+        browseId == "FEmusic_moods_and_genres" -> ShelfTier.GENERIC
+        items.any { it is PlaylistItem && it.id.startsWith("RDTMAK") } -> ShelfTier.PERSONAL
+        items.isNotEmpty() && items.all { it is PlaylistItem && it.id.startsWith("PL") } -> ShelfTier.GENERIC
+        else -> ShelfTier.NEUTRAL
+    }
+}
+
 /**
  * The Home sections setting that switches this section on or off. YouTube's own Quick picks shelf
  * replaces the local one, so it follows the Quick picks switch rather than "YouTube shelves".
@@ -2883,7 +2969,8 @@ private fun HomeSection.toggleId(isYouTubeQuickPicks: (Int) -> Boolean): String 
         is HomeSection.HomePageSection ->
             if (isYouTubeQuickPicks(index)) HomeSectionToggle.QUICK_PICKS.id else HomeSectionToggle.YOUTUBE_SHELVES.id
         HomeSection.DailyDiscover -> HomeSectionToggle.MADE_FOR_YOU.id
-        HomeSection.AccountPlaylists -> HomeSectionToggle.YOUTUBE_SHELVES.id
+        HomeSection.AccountPlaylists, HomeSection.NewReleases, HomeSection.TopCharts, HomeSection.MusicVideos ->
+            HomeSectionToggle.YOUTUBE_SHELVES.id
         else -> id
     }
 

@@ -58,6 +58,11 @@ class VolumeNormalizationAudioProcessor : BaseAudioProcessor() {
 
         val gain = currentGain
         val applyGain = enabled && gain.targetGainMb != 0
+        // With nothing to change, hand the buffer over in one copy instead of sample by sample.
+        if (!applyGain) {
+            replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip()
+            return
+        }
         val sampleCount = inputBuffer.remaining() / bytesPerSample
         val output = replaceOutputBuffer(sampleCount * bytesPerSample)
 
@@ -65,20 +70,19 @@ class VolumeNormalizationAudioProcessor : BaseAudioProcessor() {
         output.order(ByteOrder.LITTLE_ENDIAN)
 
         when (encoding) {
-            C.ENCODING_PCM_16BIT ->
-                repeat(sampleCount) {
-                    val sample = inputBuffer.getShort()
-                    output.putShort(
-                        if (applyGain) {
-                            (sample * gain.linearGain)
-                                .coerceIn(-32768.0, 32767.0)
-                                .toInt()
-                                .toShort()
-                        } else {
-                            sample
-                        },
-                    )
+            C.ENCODING_PCM_16BIT -> {
+                // Bulk read into a reused array, scale, bulk write: per-sample getShort/putShort on a
+                // direct buffer costs a native call each and dominated the audio thread.
+                val samples = shortScratch(sampleCount)
+                inputBuffer.asShortBuffer().get(samples, 0, sampleCount)
+                val g = gain.linearGain.toFloat()
+                for (i in 0 until sampleCount) {
+                    samples[i] = (samples[i] * g).toInt().coerceIn(-32768, 32767).toShort()
                 }
+                output.asShortBuffer().put(samples, 0, sampleCount)
+                inputBuffer.position(inputBuffer.position() + sampleCount * 2)
+                output.position(output.position() + sampleCount * 2)
+            }
 
             C.ENCODING_PCM_24BIT ->
                 repeat(sampleCount) {
@@ -114,20 +118,31 @@ class VolumeNormalizationAudioProcessor : BaseAudioProcessor() {
                     )
                 }
 
-            C.ENCODING_PCM_FLOAT ->
-                repeat(sampleCount) {
-                    val sample = inputBuffer.getFloat()
-                    output.putFloat(
-                        if (applyGain) {
-                            (sample * gain.linearGain.toFloat()).coerceIn(-1.0f, 1.0f)
-                        } else {
-                            sample
-                        },
-                    )
-                }
+            C.ENCODING_PCM_FLOAT -> {
+                val samples = floatScratch(sampleCount)
+                inputBuffer.asFloatBuffer().get(samples, 0, sampleCount)
+                val g = gain.linearGain.toFloat()
+                for (i in 0 until sampleCount) samples[i] = (samples[i] * g).coerceIn(-1.0f, 1.0f)
+                output.asFloatBuffer().put(samples, 0, sampleCount)
+                inputBuffer.position(inputBuffer.position() + sampleCount * 4)
+                output.position(output.position() + sampleCount * 4)
+            }
         }
 
         output.flip()
+    }
+
+    private var shortBuffer = ShortArray(0)
+    private var floatBuffer = FloatArray(0)
+
+    private fun shortScratch(size: Int): ShortArray {
+        if (shortBuffer.size < size) shortBuffer = ShortArray(size)
+        return shortBuffer
+    }
+
+    private fun floatScratch(size: Int): FloatArray {
+        if (floatBuffer.size < size) floatBuffer = FloatArray(size)
+        return floatBuffer
     }
 
     override fun onReset() {

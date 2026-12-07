@@ -24,7 +24,7 @@ class FloatEqualizerAudioProcessor : BaseAudioProcessor() {
     private var sampleRate = 0
     private var channelCount = 0
     private var profile: ParametricEQ? = null
-    private var filters: List<BiquadFilter> = emptyList()
+    private var filters: Array<BiquadFilter> = emptyArray()
     private var preampGain = 1.0
 
     @Synchronized
@@ -36,7 +36,7 @@ class FloatEqualizerAudioProcessor : BaseAudioProcessor() {
     private fun rebuild() {
         val current = profile
         if (current == null || sampleRate == 0) {
-            filters = emptyList()
+            filters = emptyArray()
             preampGain = 1.0
             return
         }
@@ -45,6 +45,7 @@ class FloatEqualizerAudioProcessor : BaseAudioProcessor() {
             current.bands
                 .filter { it.enabled && it.frequency < sampleRate / 2.0 }
                 .map { BiquadFilter(sampleRate, it.frequency, it.gain, it.q, it.filterType) }
+                .toTypedArray()
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -71,9 +72,8 @@ class FloatEqualizerAudioProcessor : BaseAudioProcessor() {
                         var left = inputBuffer.getFloat().toDouble()
                         var right = inputBuffer.getFloat().toDouble()
                         for (filter in filters) {
-                            val (l, r) = filter.processStereo(left, right)
-                            left = l
-                            right = r
+                            left = filter.processSample(left)
+                            right = filter.processRight(right)
                         }
                         output.putFloat((left * preampGain).toFloat())
                         output.putFloat((right * preampGain).toFloat())
@@ -99,7 +99,7 @@ class FloatEqualizerAudioProcessor : BaseAudioProcessor() {
         synchronized(this) {
             sampleRate = 0
             channelCount = 0
-            filters = emptyList()
+            filters = emptyArray()
         }
     }
 }

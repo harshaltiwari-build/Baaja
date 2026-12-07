@@ -18,7 +18,7 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
     private var sampleRate = 0
     private var channelCount = 0
     private var equalizerEnabled = false
-    private var filters: List<BiquadFilter> = emptyList()
+    private var filters: Array<BiquadFilter> = emptyArray()
     private var preampGain = 1.0
     private var pendingProfile: ParametricEQ? = null
 
@@ -43,7 +43,7 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
     @Synchronized
     fun disable() {
         equalizerEnabled = false
-        filters = emptyList()
+        filters = emptyArray()
         preampGain = 1.0
         pendingProfile = null
         Timber.tag(TAG).d("Equalizer disabled")
@@ -63,7 +63,7 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
                         q = band.q,
                         filterType = band.filterType,
                     )
-                }
+                }.toTypedArray()
 
         Timber.tag(TAG)
             .d("Created ${filters.size} biquad filters from ${bands.size} bands (PK/LSC/HSC)")
@@ -109,7 +109,7 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
             when (channelCount) {
                 1 -> {
                     var processed = input.getShort().toDouble() / 32768.0
-                    filters.forEach { processed = it.processSample(processed) }
+                    for (filter in filters) processed = filter.processSample(processed)
                     processed *= preampGain
                     output.putShort(
                         (processed * 32768.0)
@@ -122,11 +122,9 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
                 2 -> {
                     var left = input.getShort().toDouble() / 32768.0
                     var right = input.getShort().toDouble() / 32768.0
-                    filters.forEach { filter ->
-                        filter.processStereo(left, right).let {
-                            left = it.first
-                            right = it.second
-                        }
+                    for (filter in filters) {
+                        left = filter.processSample(left)
+                        right = filter.processRight(right)
                     }
                     output.putShort(
                         (left * preampGain * 32768.0)
