@@ -1,3 +1,9 @@
+---v1.5.1
+# Baaja 1.5.1
+A quick fix for Home.
+
+- Switching Music video off now also hides videos on Home, including the Music videos for you row, the same as "Hide video songs"
+
 ---v1.5.0
 # Baaja 1.5.0
 A Home that knows you when you sign in, an Antakshari party game, Recap cards, and a phone that stays cool while you listen.
