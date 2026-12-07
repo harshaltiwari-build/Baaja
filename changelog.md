@@ -3,7 +3,7 @@
 Big downloads behave: no freezes, no wall of failed songs.
 
 - Removing hundreds of downloaded songs at once now finishes in a moment instead of freezing the app with a "not responding" message
-- Downloading big playlists no longer gets songs marked as failed in bulk. Baaja paces its requests to YouTube, and if YouTube asks it to slow down, downloads pause and carry on by themselves later. Manage downloads shows when
+- Downloading big playlists no longer gets songs marked as failed in bulk. Baaja paces its requests to YouTube, and if YouTube asks it to slow down, downloads pause and carry on by themselves later. Manage downloads shows when they will continue.
 
 ---v1.5.4
 # Baaja 1.5.4
