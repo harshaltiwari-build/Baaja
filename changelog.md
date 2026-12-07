@@ -1,3 +1,11 @@
+---v1.5.3
+# Baaja 1.5.3
+Less work in the background, so the app stays smoother and cooler.
+
+- Coming back to Home no longer reloads your history, artist rows and radios every time; they show at once and refresh when you pull down or after 30 minutes
+- Library sorts and filters your songs, albums and playlists without holding up the screen
+- Downloads keep going when the screen turns off or you switch apps, instead of stalling until you open Baaja again
+
 ---v1.5.2
 # Baaja 1.5.2
 Smoother right after you install or update.
