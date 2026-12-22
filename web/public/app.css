@@ -275,13 +275,36 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 .form button { min-width: 84px; height: 30px; padding: 0 16px; border: 0; border-radius: 99px; background: none; color: inherit; font-size: 14px; font-weight: 600; } .form button:hover { background: var(--tint); } .form [aria-pressed="true"], .form [aria-pressed="true"]:hover { background: var(--purple); color: var(--on-purple); } .form.busy button { animation: breathe .5s ease-in-out infinite alternate; }
 .now:not(.none) .screen { cursor: pointer; } .screen iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; } .screen.hands-on iframe { pointer-events: auto; } .screen.resting iframe { visibility: hidden; }
 #idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--tint); font-weight: 600; text-align: center; }
-#idle:has(img) { padding: 0; } #idle img { width: 100%; height: 100%; object-fit: cover; }
+#idle .icon { display: none; } #idle:has(img) { padding: 0; } #idle img { width: 100%; height: 100%; object-fit: cover; }
 #big:empty { display: none; } #big b { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; } #big .words > span { font-size: 16px; }
 .acts { display: flex; gap: 10px; margin-top: 12px; } .likes.on .icon { color: var(--heart); }
 #peek { display: grid; gap: 4px; width: 100%; padding: 14px 16px 16px; border: 2.5px solid var(--line); border-radius: 18px; background: var(--yellow); color: var(--ink); text-align: left; box-shadow: var(--shadow); } #peek small { font-weight: 600; font-size: 13px; } #peek b { font-size: 19px; font-weight: 700; line-height: 1.25; } #peek span { font-size: 16px; opacity: .8; }
 #upnext { padding: 12px 10px 10px; border: 2.5px solid var(--line); border-radius: 18px; } #upnext .head { margin: 0 6px 6px; } #upnext h2 { font-size: 16px; } #upnext .more { border: 0; padding: 0; background: none; font-size: 14px; } #upnext .pick { width: 100%; } #upnext .pick:hover { background: var(--soft); }
 .open:not(.full) .square .screen { width: 200px; margin-inline: auto; }
 .open:not(.full) .now { gap: 10px; padding-bottom: 0; overflow: hidden; } .open:not(.full) #big, .open:not(.full) .none .screen { display: none; }
+
+/* Clean album art: Baaja's own picture, with YouTube's player in full view next to the song's name. */
+#art { display: none; }
+@media (min-width: 1001px) {
+  .now.clean #art { grid-area: art; display: block; box-sizing: border-box; justify-self: center; overflow: hidden; aspect-ratio: 1; border: 3px solid var(--line); border-radius: 22px; background: var(--tint); cursor: pointer; } #art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .now.clean .screen { grid-area: screen; width: 200px !important; height: 200px; margin: 0 !important; } .now.clean #idle img { display: none; } .now.clean #idle .icon { display: block; width: 40px; height: 40px; }
+  .now.clean .now-top { grid-area: head; } .now.clean .form { grid-area: form; justify-self: center; } .now.clean #big { grid-area: words; min-width: 0; align-self: center; }
+  body:not(.full) .now.clean { container-type: size; display: grid; grid-template-columns: minmax(0, 1fr) 206px; grid-auto-rows: max-content; align-content: start; gap: 12px; padding-bottom: 12px; } .now.clean #peek, .now.clean #upnext { grid-column: 1 / -1; }
+  body:not(.open, .full) .now.clean { grid-template-areas: "head head" "form form" "art art" "words screen"; grid-template-rows: repeat(4, max-content); }
+  body:not(.open, .full) .now.clean #art { width: max(120px, min(100cqw, 100cqh - 322px)); }
+  body:not(.full) .now.clean #big b { font-size: 18px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; } body:not(.full) .now.clean #big .words > span { font-size: 14px; } body:not(.full) .now.clean .acts { flex-direction: column; align-items: flex-start; }
+  .open:not(.full) .now.clean { grid-template: "head head" max-content "form form" max-content "art screen" max-content "panel panel" minmax(0, 1fr) / minmax(0, 1fr) 206px; align-content: stretch; } .open:not(.full) .now.clean #art { width: 100%; align-self: center; border-radius: 16px; } .open:not(.full) .now.clean #panel { grid-area: panel; }
+  .full .now.clean { grid-template: "head head head" max-content "art art panel" max-content "words screen panel" minmax(206px, 1fr) / minmax(74px, 234px) 206px minmax(0, 1fr); column-gap: 14px; } .full .now.clean .form { grid-area: head; } .full .now.clean #art { width: max(120px, min(100%, 100vh - 424px)); justify-self: start; } .full .now.clean #big { align-self: start; } .full .now.clean #panel { margin-left: clamp(18px, 4vw, 66px); }
+}
+@media (min-width: 1001px) and (max-height: 860px) {
+  body:not(.open, .full) .now.clean { grid-template-areas: "head head" "art art" "words screen"; grid-template-rows: repeat(3, max-content); } body:not(.open, .full) .now.clean .form { grid-area: head; justify-self: start; } body:not(.open, .full) .now.clean #from { visibility: hidden; }
+  body:not(.open, .full) .now.clean .now-top { margin-bottom: 0; } body:not(.open, .full) .now.clean #art { width: max(120px, min(100cqw, 100cqh - 272px)); }
+}
+/* On low windows the panel runs down beside the bar, which leaves room for a big cover. */
+@media (min-width: 1241px) and (max-height: 860px) {
+  body:not(.full):has(.now.clean) { grid-template-areas: "top top top" "side main now" "bar bar now"; } body:not(.full) .now.clean { margin-bottom: 10px; }
+  body:not(.full):has(.now.clean) .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 420px) minmax(0, 1fr); }
+}
 
 /* Bottom: the player bar */
 .bar { grid-area: bar; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); gap: 20px; align-items: center; padding: 0 6px; }
@@ -303,7 +326,7 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 
 #panel { position: relative; flex: 1; min-height: 160px; overflow-y: auto; margin-inline: -10px; padding: 0 10px; }
 #panel > .quiet { padding: 24px 12px; text-align: center; }
-#panel .head { position: sticky; top: 0; z-index: 1; gap: 10px; margin: 0; padding: 10px 4px 8px; background: var(--page); } #panel .head h2 { font-size: 18px; margin-right: auto; } #panel .head .quiet { font-size: 13px; }
+#panel .head { position: sticky; top: 0; z-index: 1; gap: 10px; margin: 0; padding: 10px 4px 8px; background: var(--page); } #panel .head h2 { flex: none; font-size: 18px; margin-right: auto; } #panel .head .quiet { font-size: 13px; }
 .queue li { display: flex; align-items: center; border-radius: 12px; } .queue li:hover { background: var(--soft); } .queue .over { box-shadow: 0 -3px 0 var(--purple); }
 .grip { color: var(--quiet); cursor: grab; display: grid; } .grip .icon { width: 18px; }
 .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px; border: 0; background: none; text-align: left; border-radius: 12px; } .pick .art { width: 44px; }
@@ -418,6 +441,6 @@ textarea { width: 100%; padding: 12px 16px; border: 2.5px solid var(--line); bor
   .features { grid-template-columns: minmax(0, 1fr); }
   .invite { flex-direction: column; align-items: flex-start; } .setting { gap: 12px; } .setting select { max-width: 46vw; } .setting > input:not([role="switch"]) { width: 44vw; }
 }
-@media (min-width: 1001px) and (max-width: 1240px) { #who .plain:last-child { display: none; } }
+@media (min-width: 1001px) and (max-width: 1240px) { body:not(.full) .now.clean .acts { display: none; } #who .plain:last-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .box.sync { display: grid; gap: 10px; margin-top: 18px; background: var(--mint); color: var(--ink); } .sync p { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; } .sync p svg { flex: none; width: 20px; height: 20px; } .sync > .pill { justify-self: start; margin-top: 6px; }

@@ -7,14 +7,15 @@ const KEYS = {
   copied: {}, // YouTube playlist id (or 'liked') → the video ids already brought over
 };
 const DEFAULTS = {
-  language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
+  language: 'Hindi', languages: [], theme: null, level: 100, black: false, welcomed: false, name: '',
   explicit: true, videos: true, podcasts: true, short: true,
-  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
+  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true, cleanArt: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
   libSort: 'recent', libView: 'list', slimSide: false, slimRows: false,
 };
-const withDefaults = (saved) => ({ ...DEFAULTS, ...saved, form: saved.form || DEFAULTS.form });
+// Full is as loud as the device is set. It used to start at 80, saved as `volume` whether or not anyone chose it.
+const withDefaults = ({ volume = 80, ...saved } = {}) => ({ ...DEFAULTS, level: volume === 80 ? DEFAULTS.level : volume, ...saved, form: saved.form || DEFAULTS.form });
 const MAX_PLAYS = 6000;
 
 const read = (key, fallback) => {
@@ -216,7 +217,7 @@ export const store = {
       const value = file.data[key];
       if (key === 'session' || key === 'account' || value === undefined || value === null || Array.isArray(value) !== Array.isArray(empty) || typeof value !== 'object') continue;
       const good = (item) => (key === 'searches' ? typeof item === 'string' : item && typeof item === 'object' && (key !== 'playlists' || Array.isArray(item.songs)) && (key !== 'alarms' || Array.isArray(item.days)));
-      write(key, key === 'settings' ? { ...DEFAULTS, ...value } : Array.isArray(value) ? value.filter(good) : value);
+      write(key, key === 'settings' ? withDefaults(value) : Array.isArray(value) ? value.filter(good) : value);
     }
   },
 };

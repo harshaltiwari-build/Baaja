@@ -8,7 +8,7 @@ import { toast } from './ui.js';
 const LISTS = ['liked', 'playlists', 'artists', 'saved', 'pins', 'episodes', 'blocked', 'hidden', 'folders', 'aside'];
 const TABLES = ['offsets', 'copied', 'settings'];
 const SYNCED = [...LISTS, ...TABLES, 'plays'];
-const LOCAL = new Set(['volume', 'server', 'room', 'quality', 'slimSide']); // settings that belong to a device
+const LOCAL = new Set(['volume', 'level', 'server', 'room', 'quality', 'slimSide']); // settings that belong to a device
 const MARKS = 'baaja.sync';
 const YOUTUBE_AT = 'baaja.youtube';
 const FILE = 'baaja-library';

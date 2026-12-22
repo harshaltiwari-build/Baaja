@@ -23,11 +23,15 @@ export const onSong = (listener) => { onTitle = listener; };
 
 const round = (name, label, action, props = {}) => h('button', { type: 'button', class: 'plain', 'aria-label': label, title: label, onclick: action, ...props }, icon(name));
 
+// Many songs are only on YouTube as a video. Someone who chose music still gets the cover for those.
+const asVideo = (song) => isVideo(song) && !(store.settings.cleanArt && store.settings.form === 'music' && song.type !== 'episode');
+
 const drawSong = () => {
   const song = player.song;
   // YouTube fills whatever is left with black, so the box takes the shape of what plays: square covers, wide videos.
-  now.classList.toggle('square', Boolean(song) && !isVideo(song));
+  now.classList.toggle('square', Boolean(song) && !asVideo(song));
   now.classList.toggle('none', !song);
+  now.classList.toggle('clean', Boolean(song) && !asVideo(song) && store.settings.cleanArt);
   $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
   const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.type === 'episode' ? song.title : h('a', { href: `/song/${song.id}` }, song.title)), h('span', {}, people(song)));
   $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song), round('plus', 'Add to playlist', () => pickPlaylist(song))] : []));
@@ -52,7 +56,7 @@ const drawForm = () => {
   const none = !song || song.type === 'episode' || player.guest;
   $('form').hidden = $('form-pill').hidden = none;
   if (none) return;
-  const video = isVideo(song);
+  const video = asVideo(song);
   const focused = [...$('form').children].indexOf(document.activeElement);
   $('form').replaceChildren(...[['music', 'Music', !video], ['video', 'Video', video]].map(([form, label, on]) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => pickForm(form) }, label)));
   if (focused >= 0) $('form').children[focused].focus();
@@ -74,16 +78,23 @@ const bigCover = (song) => {
   return img;
 };
 
+const showCover = (place, song) => { if (place.firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) place.replaceChildren(bigCover(song)); };
+
 // While nothing plays, Baaja shows the cover itself and puts YouTube's player away: paused, that keeps its title and logo
 // on the picture. A paused video stays, and so does the player while its own controls are in use.
 const drawIdle = () => {
   const song = player.song;
-  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !isVideo(song) && !screen.classList.contains('hands-on');
+  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !asVideo(song) && !screen.classList.contains('hands-on');
   const own = !song || !player.started || resting;
   screen.classList.toggle('resting', resting);
   $('idle').hidden = !own;
+  const clean = now.classList.contains('clean');
+  if (clean) showCover($('art'), song);
   if (!song) $('idle').replaceChildren('Pick a song and it plays here');
-  else if (own && $('idle').firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) $('idle').replaceChildren(bigCover(song));
+  else if (own) {
+    showCover($('idle'), song);
+    if (!$('idle').children[1]) $('idle').append(icon('play')); // stands in for the cover next to the clean one
+  }
 };
 
 const drawKeys = () => {
@@ -136,12 +147,19 @@ seek.addEventListener('change', () => { dragging = false; player.seek(Number(see
 
 const volume = $('volume');
 const drawVolume = () => {
-  volume.value = player.muted ? 0 : store.settings.volume;
+  const { level } = store.settings;
+  volume.value = player.muted ? 0 : level;
+  volume.title = player.muted ? 'Muted' : level === 100 ? 'As loud as your device' : `${level}% of your device’s volume`;
+  volume.setAttribute('aria-valuetext', volume.title);
   fill(volume);
-  $('mute').replaceChildren(icon(player.muted || !store.settings.volume ? 'muted' : 'volume'));
+  $('mute').replaceChildren(icon(player.muted || !level ? 'muted' : 'volume'));
   $('mute').title = player.muted ? 'Unmute' : 'Mute';
   $('mute').setAttribute('aria-label', $('mute').title);
 };
+// iPhones and iPads only let their own buttons change how loud a page is.
+const probe = new Audio();
+probe.volume = 0.5;
+volume.hidden = probe.volume !== 0.5;
 volume.addEventListener('input', () => player.setVolume(Number(volume.value)));
 $('mute').addEventListener('click', () => player.toggleMute());
 
@@ -332,6 +350,8 @@ const calmScreen = () => {
 
 export const startNowPlaying = () => {
   calmScreen();
+  $('art').addEventListener('click', () => player.toggle());
+  addEventListener('baaja-art', drawSong);
   $('info').append(icon('info'));
   $('info').addEventListener('click', () => { leaveFull(); go(`/song/${player.song.id}`); });
   $('small').append(icon('mini'));
@@ -343,7 +363,7 @@ export const startNowPlaying = () => {
   $('extra').append(menuButton('More for this song', () => [
     ...(player.song ? songActions(player.song) : []),
     [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
-    player.started && ['Use YouTube’s controls', () => { handOver(); toast('Move the mouse onto the picture'); }, 'video'],
+    player.started && ['Use YouTube’s controls', () => { handOver(); toast('Move the mouse onto YouTube’s picture'); }, 'video'],
   ]));
   onSleepChange(drawPills);
   player.addEventListener('song', drawSong);

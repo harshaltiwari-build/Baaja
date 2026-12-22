@@ -257,7 +257,7 @@ document.addEventListener('keydown', (e) => {
   if (typingHere) return;
   if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     e.preventDefault();
-    return player.setVolume(store.settings.volume + (e.key === 'ArrowUp' ? 10 : -10));
+    return player.setVolume(store.settings.level + (e.key === 'ArrowUp' ? 10 : -10));
   }
   const onControl = e.target.closest('button, a, summary, input');
   const step = store.settings.seekStep;

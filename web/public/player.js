@@ -78,6 +78,7 @@ class Player extends EventTarget {
   #skips = [];
   #listen = null; // the play being counted: { song, at, seconds, saved }
   #silence = null;
+  #wanted = null; // the video YouTube was last asked for
   #lastTick = 0;
 
   get song() { return this.queue[this.index] ?? null; }
@@ -99,7 +100,8 @@ class Player extends EventTarget {
           playerVars: { controls: store.settings.quality === 'choose' ? 1 : 0, disablekb: 1, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin },
           events: {
             onReady: () => {
-              this.#yt.setVolume(store.settings.volume);
+              this.#yt.setVolume(store.settings.level);
+              if (this.muted) this.#yt.mute();
               resolve();
             },
             onStateChange: ({ data }) => this.#onState(data),
@@ -121,13 +123,11 @@ class Player extends EventTarget {
       this.duration = this.song.duration ?? 0;
       this.from = saved.from ?? '';
       const { song } = this;
-      const cue = () => { if (this.song === song && !this.playing && !this.loading) this.#yt.cueVideoById(source(song)); };
       this.#ready.then(async () => {
-        cue();
-        const using = await this.#preferred(song);
-        if (using === undefined || this.song !== song || this.#asked) return;
-        this.#use(song, using);
-        cue();
+        const using = await this.#preferred(song).catch(() => undefined);
+        if (this.song !== song || this.#asked) return;
+        if (using !== undefined) this.#use(song, using);
+        this.#show(source(song), 0, false);
       }).catch(() => {});
       this.#tell('song');
       this.#tell('state');
@@ -197,6 +197,7 @@ class Player extends EventTarget {
     if (state === PLAYING) {
       this.#failures = 0;
       this.#lastTick = Date.now();
+      setTimeout(() => this.#check(), 500);
       if (this.#yt.getPlaybackRate() !== store.settings.rate) this.#yt.setPlaybackRate(store.settings.rate);
       this.#tick();
       const { using } = this.song ?? {};
@@ -252,13 +253,28 @@ class Player extends EventTarget {
       if (other) {
         failed.playId = other.id;
         this.#tell('song');
-        return this.#asked ? this.#yt.loadVideoById(other.id) : this.#yt.cueVideoById(other.id);
+        return this.#show(other.id, 0, this.#asked);
       }
     }
     if (!this.#asked || this.guest) return;
     if (!store.settings.skipBroken) return this.#stop(`“${failed.title}” can't be played here`);
     this.#say(`“${failed.title}” can't be played here, skipping`);
     this.next();
+  }
+
+  // Two requests close together can leave YouTube with the first one, so what plays is compared with what was asked for.
+  #show(id, at, play = true) {
+    this.#wanted = id;
+    if (play) this.#yt.loadVideoById(id, at);
+    else this.#yt.cueVideoById(id, at);
+  }
+
+  #check() {
+    const wanted = this.#wanted;
+    const id = this.#yt.getVideoData?.()?.video_id;
+    if (!this.playing || !id || !wanted || id === wanted) return;
+    this.#wanted = null; // asked for once more, not forever
+    this.#yt.loadVideoById(wanted, this.position);
   }
 
   #stop(message) {
@@ -294,7 +310,7 @@ class Player extends EventTarget {
     if (this.song !== song) return;
     if (using !== undefined) this.#use(song, using);
     this.#findSkips(song);
-    this.#yt.loadVideoById(source(song), at);
+    this.#show(source(song), at);
     if (this.index >= this.queue.length - 1 && this.repeat === 'off') this.#keepGoing();
   }
 
@@ -334,11 +350,11 @@ class Player extends EventTarget {
     this.#use(song, song.using);
     this.position = this.duration && at > this.duration - 5 ? 0 : at;
     this.#findSkips(song);
-    if (!on) return this.#yt.cueVideoById(source(song), this.position);
+    if (!on) return this.#show(source(song), this.position, false);
     this.loading = true;
     this.playing = false;
     this.#tell('state');
-    this.#yt.loadVideoById(source(song), this.position);
+    this.#show(source(song), this.position);
   }
 
   /** Plays this song, and the ones after it, as 'music' or 'video'. */
@@ -354,11 +370,15 @@ class Player extends EventTarget {
         return this.#say(error.message);
       }
       if (this.song !== song) return;
-      if (using === undefined) return this.#say(video ? 'No music video found for this song' : 'No music-only version found for this video');
-      song.using = using;
-      this.#swap(this.position);
+      const covered = !video && store.settings.cleanArt; // then a song that is only a video shows its cover too
+      if (using === undefined && !covered) return this.#say(video ? 'No music video found for this song' : 'No music-only version found for this video');
+      if (using !== undefined) {
+        song.using = using;
+        this.#swap(this.position);
+      }
     }
     store.set({ form });
+    this.#tell('song');
   }
 
   #save() { store.saveSession(this.queue, this.index, this.from); }
@@ -446,6 +466,7 @@ class Player extends EventTarget {
 
   /** Plays or pauses; [on] picks which, otherwise it switches. */
   toggle(on = !this.playing && !this.loading) {
+    if (on && this.song && !this.#asked && !this.#wanted && !this.guest) return void this.#load(this.position);
     if (!this.song || !this.#yt?.playVideo) return;
     this.#asked = true;
     this.#listen ??= { song: this.song, at: Date.now(), seconds: 0, saved: 0 };
@@ -467,12 +488,12 @@ class Player extends EventTarget {
     const level = Math.max(0, Math.min(100, volume));
     this.#yt?.setVolume?.(level);
     if (level && this.muted) this.toggleMute();
-    store.set({ volume: level });
+    store.set({ level });
     this.#tell('volume');
   }
 
   /** Quieter for a moment without changing the saved volume; 1 is normal. */
-  dim(share) { this.#yt?.setVolume?.(Math.round(store.settings.volume * share)); }
+  dim(share) { this.#yt?.setVolume?.(Math.round(store.settings.level * share)); }
 
   setRate(rate) {
     store.set({ rate });

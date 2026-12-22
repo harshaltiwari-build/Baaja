@@ -78,3 +78,12 @@ test('shuffle goes on, mixes similar songs in, and goes back to the list as it w
   assert.deepEqual(player.queue.map((s) => s.id), list.map((s) => s.id));
   globalThis.fetch = old;
 });
+
+test('volume starts at the device\'s own, and a level someone chose is kept', async () => {
+  const { store } = await import('../public/store.js');
+  const restored = (settings) => { store.restore(JSON.stringify({ app: 'baaja-web', data: { settings } })); return store.settings.level; };
+  assert.equal(restored({ volume: 80 }), 100);
+  assert.equal(restored({ volume: 35 }), 35);
+  assert.equal(restored({ level: 80, volume: 35 }), 80);
+  assert.equal('volume' in store.settings, false);
+});
