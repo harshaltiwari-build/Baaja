@@ -278,6 +278,7 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 #idle:has(img) { padding: 0; } #idle img { width: 100%; height: 100%; object-fit: cover; }
 #big { display: flex; align-items: center; gap: 14px; } #big .words { flex: 1; } #big:empty { display: none; } #big b { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; } #big .words > span { font-size: 16px; }
 .acts { flex: none; display: flex; gap: 10px; margin-right: 3px; } .acts .round { width: 42px; height: 42px; } .acts .icon { width: 19px; height: 19px; } .likes.on .icon { color: var(--heart); }
+#deck { display: grid; gap: 6px; } #deck .keys { justify-content: space-between; } #deck .at { text-align: left; } #deck .len { text-align: right; } .none #deck, .open #deck, .full #deck { display: none; }
 #peek { display: grid; gap: 4px; width: 100%; padding: 14px 16px 16px; border: 2.5px solid var(--line); border-radius: 18px; background: var(--yellow); color: var(--ink); text-align: left; box-shadow: var(--shadow); } #peek small { font-weight: 600; font-size: 13px; } #peek b { font-size: 19px; font-weight: 700; line-height: 1.25; } #peek span { font-size: 16px; opacity: .8; }
 #upnext { padding: 12px 10px 10px; border: 2.5px solid var(--line); border-radius: 18px; } #upnext .head { margin: 0 6px 6px; } #upnext h2 { font-size: 16px; } #upnext .more { border: 0; padding: 0; background: none; font-size: 14px; } #upnext .pick { width: 100%; } #upnext .pick:hover { background: var(--soft); }
 .open:not(.full) .square .screen { width: 200px; margin-inline: auto; }
@@ -293,6 +294,10 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
   body:not(.full) { grid-template-areas: "top top top" "side main now" "bar bar now"; } body:not(.full) .now { margin-bottom: 10px; }
   body:not(.full) .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 420px) minmax(0, 1fr); }
 }
+/* Lower still: tighter, so the play buttons under the cover are never cut off. */
+@media (min-width: 1241px) and (max-height: 650px) {
+  body:not(.open, .full) .now { gap: 9px; padding-bottom: 10px; } body:not(.open, .full) #deck { gap: 0; } #deck .big-play { width: 44px; height: 44px; } body:not(.open, .full) #deck + #peek { margin-top: 6px; }
+}
 
 /* Bottom: the player bar */
 .bar { grid-area: bar; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); gap: 20px; align-items: center; padding: 0 6px; }
@@ -304,12 +309,12 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 .big-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2.5px solid var(--line); border-radius: 50%; background: #7b4dff; color: #fff; box-shadow: 2px 3px 0 var(--line); transition: transform .12s, box-shadow .12s; }
 .big-play:hover:not(:disabled) { transform: translate(1px, 2px); box-shadow: 1px 1px 0 var(--line); } .big-play:disabled { opacity: 1; background: var(--track); color: var(--quiet); }
 .big-play.busy .icon { animation: breathe .5s ease-in-out infinite alternate; }
-.line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; } .line > span { min-width: 34px; } #at { text-align: right; }
+.line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; } .line > span { min-width: 34px; } .at { text-align: right; }
 .slide { flex: 1; position: relative; display: flex; min-width: 0; }
 .wave { display: none; position: absolute; left: 0; top: 5px; height: 14px; width: var(--fill, 0%); max-width: calc(100% - 9px); background: var(--purple); -webkit-mask: url("/wave.svg") 0 0 / 28px 14px repeat-x; mask: url("/wave.svg") 0 0 / 28px 14px repeat-x; }
 [data-wavy] .playing .wave { display: block; animation: drift 1.4s linear infinite; } @keyframes drift { to { -webkit-mask-position: 28px 0; mask-position: 28px 0; } }
-[data-wavy] .playing #seek::-webkit-slider-runnable-track { background: linear-gradient(to right, transparent var(--fill, 0%), var(--track) var(--fill, 0%)); }
-[data-wavy] .playing #seek::-moz-range-track { background: linear-gradient(to right, transparent var(--fill, 0%), var(--track) var(--fill, 0%)); } [data-wavy] .playing #seek::-moz-range-progress { background: none; }
+[data-wavy] .playing .seek::-webkit-slider-runnable-track { background: linear-gradient(to right, transparent var(--fill, 0%), var(--track) var(--fill, 0%)); }
+[data-wavy] .playing .seek::-moz-range-track { background: linear-gradient(to right, transparent var(--fill, 0%), var(--track) var(--fill, 0%)); } [data-wavy] .playing .seek::-moz-range-progress { background: none; }
 .extras { display: flex; align-items: center; justify-content: end; min-width: 0; } #volume { max-width: 110px; min-width: 50px; margin-right: 6px; } #sleep.on { width: auto; min-width: 40px; padding: 0 6px; border-radius: 12px; font-size: 13px; font-weight: 600; }
 
 #panel { position: relative; flex: 1; min-height: 160px; overflow-y: auto; margin-inline: -10px; padding: 0 10px; }
@@ -406,7 +411,7 @@ textarea { width: 100%; padding: 12px 16px; border: 2.5px solid var(--line); bor
 @media (max-width: 1000px) {
   /* The parts of "now playing" join the page grid: video beside the controls, lyrics and queue over the page. */
   body { grid-template: "top top top" 62px "side main main" minmax(0, 1fr) "side screen bar" auto / 76px auto minmax(0, 1fr); padding-bottom: 10px; }
-  .now { display: contents; } .now-top, #form, #big, #peek, #upnext { display: none !important; } #form-pill:not([hidden]) { display: inline; }
+  .now { display: contents; } .now-top, #form, #big, #deck, #peek, #upnext { display: none !important; } #form-pill:not([hidden]) { display: inline; }
   .top { grid-template-columns: auto minmax(0, 1fr) auto; } .brand span, #install { display: none; }
   .screen, .open .screen { grid-area: screen; display: block !important; width: 350px; height: 200px; min-height: 0; margin-top: 10px; } .square .screen { width: 200px; } .none .screen { position: fixed; width: 200px; visibility: hidden; }
   .bar { grid-area: bar; margin-top: 10px; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: center; } body:has(.none) .bar { grid-column: 2 / -1; }

@@ -87,9 +87,13 @@ const drawIdle = () => {
   else if (own && $('idle').firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) $('idle').replaceChildren(bigCover(song));
 };
 
+// The same buttons and progress line are in the bar and under the cover.
 const drawKeys = () => {
   drawIdle();
-  const keys = $('keys');
+  document.querySelectorAll('.bar .keys, #deck .keys').forEach(fillKeys);
+  document.body.classList.toggle('playing', player.playing);
+};
+const fillKeys = (keys) => {
   const focused = [...keys.children].indexOf(document.activeElement);
   keys.replaceChildren(
     round('previous', 'Previous song', () => player.previous()),
@@ -99,7 +103,6 @@ const drawKeys = () => {
     round('next', 'Next song', () => player.next()),
   );
   if (focused >= 0) keys.children[focused].focus();
-  document.body.classList.toggle('playing', player.playing);
 };
 
 const rates = () => openMenu($('extra').firstElementChild, [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => [`${r}×`, () => player.setRate(r), r === store.settings.rate ? 'check' : 'tune']));
@@ -113,7 +116,7 @@ const drawPills = () => {
   $('sleep').classList.toggle('on', Boolean(left));
 };
 
-const seek = $('seek');
+const lines = [...document.querySelectorAll('.line')].map((line) => ({ at: line.querySelector('.at'), seek: line.querySelector('.seek'), len: line.querySelector('.len') }));
 let dragging = false;
 const fill = (input) => {
   const share = `${((input.value - input.min) / (input.max - input.min || 1)) * 100}%`;
@@ -123,17 +126,21 @@ const fill = (input) => {
 
 const drawTime = () => {
   const total = Math.floor(player.duration);
-  seek.disabled = !player.song || !total;
-  $('len').textContent = clock(total);
-  if (dragging) return;
-  seek.max = total || 100;
-  seek.value = player.position;
-  seek.setAttribute('aria-valuetext', `${clock(player.position)} of ${clock(total)}`);
-  $('at').textContent = clock(player.position);
-  fill(seek);
+  for (const { at, seek, len } of lines) {
+    seek.disabled = !player.song || !total;
+    len.textContent = clock(total);
+    if (dragging) continue;
+    seek.max = total || 100;
+    seek.value = player.position;
+    seek.setAttribute('aria-valuetext', `${clock(player.position)} of ${clock(total)}`);
+    at.textContent = clock(player.position);
+    fill(seek);
+  }
 };
-seek.addEventListener('input', () => { dragging = true; $('at').textContent = clock(seek.value); fill(seek); });
-seek.addEventListener('change', () => { dragging = false; player.seek(Number(seek.value)); });
+for (const { at, seek } of lines) {
+  seek.addEventListener('input', () => { dragging = true; at.textContent = clock(seek.value); fill(seek); });
+  seek.addEventListener('change', () => { dragging = false; player.seek(Number(seek.value)); });
+}
 
 const volume = $('volume');
 const drawVolume = () => {
