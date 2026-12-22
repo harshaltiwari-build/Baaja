@@ -61,6 +61,7 @@ class Player extends EventTarget {
   playing = false;
   loading = false;
   shuffle = false;
+  smart = false; // shuffled, with similar songs in between
   repeat = 'off';
   position = 0;
   duration = 0;
@@ -394,7 +395,7 @@ class Player extends EventTarget {
     this.queue = songs.map(entry);
     this.index = at;
     this.#straightOrder = null;
-    this.shuffle = false;
+    this.shuffle = this.smart = false;
     if (shuffle) {
       if (at < 0) this.index = Math.floor(Math.random() * songs.length);
       const first = this.song;
@@ -504,6 +505,35 @@ class Player extends EventTarget {
       this.#straightOrder = null;
     }
     this.#queueChanged();
+  }
+
+  /** Off, shuffled, shuffled with similar songs in between, and off again. */
+  async cycleShuffle() {
+    if (!this.shuffle || !this.song || this.smart) {
+      const ahead = this.queue.slice(this.index + 1);
+      if (this.smart) this.queue = [...this.queue.slice(0, this.index + 1), ...ahead.filter((s) => !s.mixed)];
+      this.smart = false;
+      return this.toggleShuffle();
+    }
+    if (this.#blocked()) return;
+    this.smart = true;
+    this.#tell('state');
+    const seed = this.song;
+    const { similar: like } = await import('./similar.js');
+    const items = await like(seed).catch(() => []);
+    if (!this.smart || !this.queue.includes(seed)) return;
+    const have = new Set(this.queue.map((s) => s.id));
+    const fresh = store.allowed(items).filter((s) => !have.has(s.id));
+    const done = this.queue.slice(0, this.index + 1);
+    const ahead = this.queue.slice(this.index + 1);
+    const out = [];
+    for (let i = 0; i < Math.max(ahead.length, 1); i++) {
+      if (ahead[i]) out.push(ahead[i]);
+      if ((i % 3 === 2 || i === ahead.length - 1 || !ahead.length) && fresh.length) out.push(entry({ ...fresh.shift(), mixed: true }));
+    }
+    this.queue = [...done, ...out];
+    this.#queueChanged();
+    this.#say(out.some((s) => s.mixed) ? 'Similar songs are mixed in' : 'No similar songs found right now');
   }
 
   cycleRepeat() {

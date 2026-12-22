@@ -62,6 +62,17 @@ const PATHS = {
   podcast: 'M12 9a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM10.500 17h3l-.700 4h-1.600zM7 15.500a6.500 6.500 0 1 1 10 0M4.500 18a10 10 0 1 1 15 0',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',
   back: 'M15 5l-7 7 7 7',
+  folder: 'M3 6h6l2 2.500h10V19H3z',
+  open: 'M7 9.500l5 5 5-5',
+  rows: 'M4 6h16M4 10h16M4 14h16M4 18h16',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  side: 'M4 5h16v14H4zM9.500 5v14',
+  spark: 'M11 4l1.900 5.100L18 11l-5.100 1.900L11 18l-1.900-5.100L4 11l5.100-1.900zM19 16v5M16.500 18.500h5',
+  mini: 'M3 5h18v14H3zM12 12h6v4h-6z',
+  keys: 'M3 7h18v10H3zM7 10.500h.01M10.500 10.500h.01M14 10.500h.01M17 10.500h.01M8 14h8',
+  photo: 'M4 5h16v14H4zM8.500 9.500h.01M4 16l5-4 4 3 3-2 4 3',
+  out: 'M10 4H4v16h6M15 8l4 4-4 4M9 12h10',
+  sort: 'M7 5v14m0 0-3-3m3 3 3-3M13 6h7M13 11h5M13 16h3',
   tune: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5',
 };
 
@@ -98,6 +109,7 @@ export const toast = (message, undo) => {
 
 const menu = document.getElementById('menu');
 let menuOwner = null;
+let point = null; // where the mouse was, when a menu opens by right-clicking
 
 export const closeMenu = (refocus = false) => {
   if (menu.hidden) return;
@@ -117,13 +129,25 @@ export const openMenu = (owner, entries) => {
       h('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenu(true); action(); } }, icon(glyph), label)),
   );
   menu.hidden = false;
-  const at = owner.getBoundingClientRect();
+  const at = point ? { right: point.x + menu.offsetWidth, top: point.y, bottom: point.y - 6 } : owner.getBoundingClientRect();
   menu.style.left = `${Math.max(8, Math.min(at.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
   const below = at.bottom + 6;
   menu.style.top = `${below + menu.offsetHeight > innerHeight - 8 ? Math.max(8, at.top - menu.offsetHeight - 6) : below}px`;
   menu.firstElementChild?.focus();
 };
 
+// Right-clicking a song, card or library item opens its ••• menu there. With Shift held it's the browser's own menu.
+document.addEventListener('contextmenu', (e) => {
+  if (menu.contains(e.target)) return e.preventDefault();
+  if (e.shiftKey || !(e.target instanceof Element)) return;
+  const owner = e.target.closest('.row, .card, .lib')?.querySelector('[aria-haspopup="menu"]');
+  if (!owner) return;
+  e.preventDefault();
+  closeMenu();
+  point = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
+  owner.click();
+  point = null;
+});
 document.addEventListener('pointerdown', (e) => {
   if (!menu.contains(e.target) && !menuOwner?.contains(e.target)) closeMenu();
 });

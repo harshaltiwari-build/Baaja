@@ -7,7 +7,8 @@ import { getLyrics, lineAt } from './lyrics.js';
 import { isVideo } from './versions.js';
 import { needsRomanizing, romanize } from './romanize.js';
 import { onSleepChange, sleepDialog, sleeping } from './timers.js';
-import { button, like, likeButton, markCurrent, menuButton, newPlaylist, people, picture, share, songActions } from './kit.js';
+import { button, like, likeButton, markCurrent, menuButton, newPlaylist, people, picture, pickPlaylist, share, songActions } from './kit.js';
+import { canMini, toggleMini } from './mini.js';
 import { clock, h, icon, openDialog, openMenu, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,8 +28,8 @@ const drawSong = () => {
   now.classList.toggle('square', Boolean(song) && !isVideo(song));
   now.classList.toggle('none', !song);
   $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
-  const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.title), h('span', {}, people(song)));
-  $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song)] : []));
+  const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.type === 'episode' ? song.title : h('a', { href: `/song/${song.id}` }, song.title)), h('span', {}, people(song)));
+  $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song), round('plus', 'Add to playlist', () => pickPlaylist(song))] : []));
   $('big').replaceChildren(...(song ? [words(), h('div', { class: 'acts' }, likePill(song), button('Share', () => share(song), { glyph: 'share', kind: 'small' }))] : []));
   drawNext();
   drawForm();
@@ -76,7 +77,7 @@ const drawKeys = () => {
   const focused = [...keys.children].indexOf(document.activeElement);
   keys.replaceChildren(
     round('previous', 'Previous song', () => player.previous()),
-    round('shuffle', 'Shuffle', () => player.toggleShuffle(), { 'aria-pressed': String(player.shuffle) }),
+    round(player.smart ? 'spark' : 'shuffle', player.smart ? 'Shuffling with similar songs' : player.shuffle ? 'Shuffle is on. Press again to mix in similar songs' : 'Shuffle is off', () => player.cycleShuffle(), { 'aria-pressed': String(player.shuffle) }),
     round(player.playing || player.loading ? 'pause' : 'play', player.playing || player.loading ? 'Pause' : 'Play', () => player.toggle(), { class: `big-play${player.loading ? ' busy' : ''}`, disabled: !player.song }),
     round('repeat', { off: 'Repeat is off', all: 'Repeating all', one: 'Repeating this song' }[player.repeat], () => player.cycleRepeat(), { 'aria-pressed': String(player.repeat !== 'off'), class: `plain${player.repeat === 'one' ? ' one' : ''}` }),
     round('next', 'Next song', () => player.next()),
@@ -89,7 +90,7 @@ const rates = () => openMenu($('extra').firstElementChild, [0.5, 0.75, 1, 1.25, 
 
 const drawPills = () => {
   const left = sleeping();
-  const pill = (name, label, glyph) => round(glyph, label, () => showPanel(open === name ? null : name), { 'aria-pressed': String(open === name) });
+  const pill = (name, label, glyph) => round(glyph, label, () => togglePanel(name), { 'aria-pressed': String(open === name) });
   $('lyrics-pill').replaceChildren(pill('lyrics', 'Lyrics', 'lyrics'));
   $('queue-pill').replaceChildren(pill('queue', 'Queue', 'list'));
   $('sleep').replaceChildren(left || left === 0 ? (left === 'song' ? '1 song' : clock(left)) : icon('moon'));
@@ -153,7 +154,7 @@ const drawQueue = () => {
         const to = i + (e.key === 'ArrowUp' ? -1 : 1);
         player.move(song.key, to);
         panel.querySelectorAll('.pick')[Math.max(0, to)]?.focus();
-      } }, picture(song), h('span', { class: 'words' }, h('b', {}, song.title), h('span', {}, song.artists?.map((a) => a.name).join(', ') ?? ''))),
+      } }, picture(song), h('span', { class: 'words' }, h('b', {}, song.title), h('span', {}, song.mixed && icon('spark'), song.artists?.map((a) => a.name).join(', ') ?? ''))),
       h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${song.title} from queue`, onclick: () => player.remove(song.key) }, icon('close')));
     row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', String(song.key)); e.dataTransfer.effectAllowed = 'move'; });
     row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('over'); });
@@ -294,6 +295,7 @@ export const leaveFull = () => {
   if (document.body.classList.contains('full')) setFull(false);
   else if (open && matchMedia('(max-width: 1000px)').matches) showPanel(null);
 };
+export const togglePanel = (name) => showPanel(open === name ? null : name);
 export const toggleFull = () => setFull(!document.body.classList.contains('full'));
 
 // YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it, so it only gets the mouse
@@ -309,6 +311,9 @@ export const startNowPlaying = () => {
   calmScreen();
   $('info').append(icon('info'));
   $('info').addEventListener('click', () => { leaveFull(); go(`/song/${player.song.id}`); });
+  $('small').append(icon('mini'));
+  $('small').hidden = !canMini;
+  $('small').addEventListener('click', toggleMini);
   $('grow').addEventListener('click', toggleFull);
   $('peek').addEventListener('click', () => showPanel('lyrics'));
   $('sleep').addEventListener('click', sleepDialog);

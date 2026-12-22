@@ -3,30 +3,38 @@ import { api, player } from './player.js';
 import { stats, store } from './store.js';
 import { headline, recapCard } from './cards.js';
 import { browsePath, go, refresh } from './nav.js';
-import { button, card, chips, empty, heading, isTrack, menuButton, names, newPlaylist, picture, playButtons, songRow, songTable } from './kit.js';
+import { button, card, chips, empty, heading, isTrack, menuButton, names, newPlaylist, picture, playlistArt, playButtons, songRow, songTable } from './kit.js';
 import { readHistory } from './takeout.js';
-import { askName, clock, confirm, h, icon, pickFile, saveFile, toast } from './ui.js';
+import { clock, confirm, h, icon, pickFile, toast } from './ui.js';
+
+import { playlistActions } from './playlists.js';
 
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const tile = (href, color, glyph, title, text) => h('a', { class: 'card', href }, h('span', { class: `art tile ${color}` }, icon(glyph, glyph === 'heart')), h('b', {}, title), h('span', {}, text));
+
+const listCard = (p) => h('div', { class: 'card' }, h('a', { href: `/playlist/${p.id}` }, playlistArt(p), h('b', {}, p.name), h('span', {}, count(p.songs.length, 'song'))),
+  p.songs.length > 0 && h('button', { type: 'button', class: 'quick', 'aria-label': `Play ${p.name}`, onclick: () => player.play(p.songs, 0, { from: p.name }) }, icon('play')), menuButton(`More for ${p.name}`, () => playlistActions(p)));
 
 const SHOWS = [['', 'All'], ['playlists', 'Playlists'], ['albums', 'Albums'], ['artists', 'Artists'], ['podcasts', 'Podcasts']];
 
 export const libraryPage = (params) => {
   const show = params.get('show') ?? '';
-  const saved = (type) => store.saved.filter((s) => s.type === type);
+  const folders = new Set(show ? [] : store.folders.map((f) => f.id));
+  const loose = (item) => !folders.has(item.folder);
+  const saved = (type) => store.saved.filter((s) => s.type === type && loose(s));
   const has = (part) => !show || show === part;
   const shelf = (title, items) => items.length > 0 && h('section', {}, heading(title), h('div', { class: 'shelf' }, items));
   const groups = [
     has('playlists') && h('section', {}, h('div', { class: 'shelf' },
       tile('/liked', 'pink', 'heart', 'Liked songs', count(store.liked.length, 'song')),
       tile('/top', 'yellow', 'chart', 'My Top 50', 'Songs you play most'),
-      store.playlists.map((p) => h('a', { class: 'card', href: `/playlist/${p.id}` }, p.songs[0]?.thumb ? picture(p.songs[0]) : h('span', { class: 'art tile mint' }, icon('list')), h('b', {}, p.name), h('span', {}, count(p.songs.length, 'song')))),
+      store.playlists.filter(loose).map(listCard),
       h('button', { type: 'button', class: 'card', onclick: () => newPlaylist() }, h('span', { class: 'art tile blue' }, icon('plus')), h('b', {}, 'New playlist'), h('span', {}, 'Saved in this browser')),
       tile('/import', 'mint', 'download', 'Import', 'Playlists and YouTube history'))),
+    ...(show ? [] : store.folders.map((f) => shelf(f.name, [...store.playlists.filter((p) => p.folder === f.id).map(listCard), ...[...store.saved, ...store.artists].filter((i) => i.folder === f.id).map(card)]))),
     has('playlists') && shelf('Saved playlists', saved('playlist').map(card)),
     has('albums') && shelf('Albums', saved('album').map(card)),
-    has('artists') && shelf('Artists', store.artists.map(card)),
+    has('artists') && shelf('Artists', store.artists.filter(loose).map(card)),
     has('podcasts') && shelf('Your shows', saved('podcast').map(card)),
     has('podcasts') && store.episodes.length > 0 && h('section', {}, heading('Episodes for later'), songTable(store.episodes, { from: 'Episodes for later', remove: (songs) => { songs.forEach((s) => store.toggleEpisode(s)); refresh(); } })),
   ].filter(Boolean);
@@ -41,50 +49,13 @@ export const libraryPage = (params) => {
 export const likedPage = () => {
   const songs = store.liked;
   if (!songs.length) return [h('h1', {}, 'Liked songs'), empty('No liked songs yet', 'Tap the heart on any song and it’s kept here.')];
-  return [h('h1', {}, 'Liked songs'), h('div', { class: 'tools' }, ...playButtons(() => songs, 'Liked songs')), songTable(songs, { from: 'Liked songs', removeLabel: 'Unlike', remove: (picked) => picked.forEach((s) => store.toggleLike(s)) })];
+  return [h('h1', {}, 'Liked songs'), h('div', { class: 'tools' }, ...playButtons(() => songs, 'Liked songs')), songTable(songs, { from: 'Liked songs', dated: true, removeLabel: 'Unlike', remove: (picked) => picked.forEach((s) => store.toggleLike(s)) })];
 };
 
 export const topPage = () => {
   const songs = stats('all').songs.slice(0, 50).map((s) => s.item);
   if (!songs.length) return [h('h1', {}, 'My Top 50'), empty('Nothing here yet', 'Play some music and the songs you play most show up here.')];
   return [h('h1', {}, 'My Top 50'), h('div', { class: 'tools' }, ...playButtons(() => songs, 'My Top 50')), songTable(songs, { number: true, from: 'My Top 50' })];
-};
-
-// ---------- Playlists ----------
-
-const fileName = (name) => name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'playlist';
-const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-
-const exportCsv = ({ name, songs }) => saveFile(`${fileName(name)}.csv`, [['Title', 'Artist', 'Album', 'URL'], ...songs.map((s) => [s.title, names(s), s.album?.name, `https://music.youtube.com/watch?v=${s.id}`])].map((row) => row.map(cell).join(',')).join('\n'), 'text/csv');
-const exportM3u = ({ name, songs }) => saveFile(`${fileName(name)}.m3u`, ['#EXTM3U', ...songs.flatMap((s) => [`#EXTINF:${s.duration ?? -1},${names(s)} - ${s.title}`, `https://music.youtube.com/watch?v=${s.id}`])].join('\n'), 'audio/x-mpegurl');
-
-export const playlistPage = (id) => {
-  const playlist = store.playlist(id);
-  if (!playlist) return [empty('Playlist not found', 'It may have been deleted, or made in another browser.')];
-  const { name, songs } = playlist;
-  const without = (ids) => store.editPlaylist(id, (p) => ({ songs: p.songs.filter((s) => !ids.includes(s.id)) }));
-  const move = (song, by) => store.editPlaylist(id, (p) => {
-    const next = p.songs.filter((s) => s.id !== song.id);
-    next.splice(Math.max(0, p.songs.findIndex((s) => s.id === song.id) + by), 0, song);
-    return { songs: next };
-  });
-  const total = songs.reduce((sum, s) => sum + (s.duration ?? 0), 0);
-  return [
-    h('h1', {}, name),
-    h('p', { class: 'lead' }, count(songs.length, 'song'), total > 0 && ` • ${clock(total)}`),
-    h('div', { class: 'tools' }, ...(songs.length ? playButtons(() => songs, name) : []),
-      menuButton('More for this playlist', () => [
-        ['Rename', async () => { const renamed = await askName('Rename playlist', 'Save', name); if (renamed) store.editPlaylist(id, () => ({ name: renamed })); }, 'edit'],
-        songs.length && ['Add all to queue', () => { player.add(...songs); toast('Added to queue'); }, 'list'],
-        songs.length && ['Export as CSV', () => exportCsv(playlist), 'download'],
-        songs.length && ['Export as M3U', () => exportM3u(playlist), 'download'],
-        ['Delete playlist', async () => { if (await confirm(`Delete “${name}”?`, 'This can’t be undone. Songs you liked stay in your liked songs.', 'Delete playlist')) { store.deletePlaylist(id); go('/library'); } }, 'trash'],
-      ])),
-    songs.length
-      ? songTable(songs, { from: name, remove: (picked) => without(picked.map((s) => s.id)), extra: (song) => [
-        ['Move up', () => move(song, -1), 'upload'], ['Move down', () => move(song, 1), 'download'], ['Remove from playlist', () => without([song.id]), 'trash']] })
-      : empty('This playlist is empty', 'Use the ••• button on any song to add it here.'),
-  ];
 };
 
 // ---------- Importing ----------

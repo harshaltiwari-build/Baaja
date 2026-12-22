@@ -4,15 +4,20 @@ import { onStore, store } from './store.js';
 import { accountPage, privacyPage } from './account.js';
 import { startSync } from './sync.js';
 import { antakshariPage } from './antakshari.js';
-import { empty, like, markCurrent, newPlaylist, picture } from './kit.js';
-import { historyPage, importPage, libraryPage, likedPage, playlistPage, recapPage, statsPage, topPage } from './library.js';
+import { drawRows, empty, like, markCurrent, picture } from './kit.js';
+import { historyPage, importPage, libraryPage, likedPage, recapPage, statsPage, topPage } from './library.js';
 import { heardPage, listenPage } from './listen.js';
-import { browsePath, go, onShow, refresh } from './nav.js';
-import { drawLike, leaveFull, onSong, startNowPlaying, toggleFull } from './nowplaying.js';
-import { browsePage, explorePage, homePage, moodsPage, searchPage, songPage, welcomePage } from './pages.js';
+import { drawLibrary, drawSide, markPage } from './mine.js';
+import { toggleMini } from './mini.js';
+import { go, onShow, refresh } from './nav.js';
+import { drawLike, leaveFull, onSong, startNowPlaying, toggleFull, togglePanel } from './nowplaying.js';
+import { browsePage, explorePage, homePage, moodsPage, newPage, podcastsPage, searchPage, songPage, welcomePage } from './pages.js';
+import { playlistPage, sharedPage } from './playlists.js';
 import { settingsPage } from './settings.js';
 import { resumeRoom, togetherPage } from './together.js';
-import { closeMenu, h, icon, toast } from './ui.js';
+import { signedIn, signOut } from './google.js';
+import { showShortcuts } from './shortcuts.js';
+import { closeMenu, h, icon, openMenu, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -52,6 +57,9 @@ const PAGES = {
   '': ['Home', homePage],
   explore: ['Explore', explorePage],
   moods: ['Moods and genres', moodsPage],
+  podcasts: ['Podcasts', podcastsPage],
+  new: ['New for you', newPage],
+  shared: ['', sharedPage],
   search: ['Search', (_, query) => searchPage(query)],
   library: ['Library', (_, query) => libraryPage(query)],
   liked: ['Liked songs', likedPage],
@@ -91,6 +99,8 @@ const show = async ({ keepScroll = false } = {}) => {
   const top = main.scrollTop;
   closeMenu();
   drawNav();
+  const opened = location.pathname.match(/^\/(?:playlist|browse)\/(.+)$/)?.[1];
+  if (opened && !keepScroll && [...store.playlists, ...store.saved, ...store.artists].some((i) => i.id === decoded(opened))) store.opening(decoded(opened));
   const slow = setTimeout(() => mine === visit && !keepScroll && main.replaceChildren(loading()), 120);
   let content;
   try {
@@ -132,38 +142,7 @@ $('nav').replaceChildren(...LINKS.map(([href, label, glyph, kind]) => h('a', { h
 
 const drawNav = () => {
   $('install').hidden = installed();
-  for (const a of document.querySelectorAll('.side a, .corner a, #home')) {
-    if (a.getAttribute('href') === location.pathname) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  }
-};
-
-// ---------- Your library, beside every page ----------
-
-const KINDS = { playlist: 'Playlist', album: 'Album', artist: 'Artist', podcast: 'Podcast' };
-let kind = null;
-
-const drawLibrary = () => {
-  const line = (href, art, title, text) => h('li', {}, h('a', { href, title }, art, h('span', { class: 'words' }, h('b', {}, title), h('span', {}, text))));
-  const songs = (n) => `${n} song${n === 1 ? '' : 's'}`;
-  const things = [
-    ...store.playlists.map((p) => ({ type: 'playlist', at: p.at, href: `/playlist/${p.id}`, title: p.name, text: `Playlist • ${songs(p.songs.length)}`, art: p.songs[0]?.thumb ? picture(p.songs[0]) : h('span', { class: 'art tile mint' }, icon('list')) })),
-    ...[...store.saved, ...store.artists].map((i) => ({ type: i.type, at: i.at, href: browsePath(i.id), title: i.title, text: KINDS[i.type] ?? '', art: picture(i) })),
-  ].filter((t) => !kind || t.type === kind).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)).slice(0, 200);
-  $('mine').replaceChildren(
-    h('div', { class: 'head' }, h('a', { href: '/library', title: 'Your library' }, icon('library'), h('h2', {}, 'Your library')),
-      h('a', { class: 'plain', href: '/history', 'aria-label': 'History', title: 'History' }, icon('clock')),
-      h('button', { type: 'button', class: 'plain', 'aria-label': 'New playlist', title: 'New playlist', onclick: () => newPlaylist() }, icon('plus'))),
-    h('div', { class: 'chips', role: 'group', 'aria-label': 'Show' }, [['playlist', 'Playlists'], ['artist', 'Artists'], ['album', 'Albums']].map(([value, label]) =>
-      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === value), onclick: (e) => {
-        const at = [...e.currentTarget.parentElement.children].indexOf(e.currentTarget);
-        kind = kind === value ? null : value;
-        drawLibrary();
-        $('mine').querySelectorAll('.chip')[at].focus();
-      } }, label))),
-    h('ul', {}, (!kind || kind === 'playlist') && line('/liked', h('span', { class: 'art tile pink' }, icon('heart', true)), 'Liked songs', `Playlist • ${songs(store.liked.length)}`), things.map((t) => line(t.href, t.art, t.title, t.text)),
-      !things.length && h('li', { class: 'quiet' }, kind === 'artist' ? 'Follow an artist to see them here.' : kind === 'album' ? 'Save an album to see it here.' : 'Press + to make your first playlist.')));
-  drawNav();
+  markPage();
 };
 
 // ---------- Search box ----------
@@ -191,18 +170,25 @@ const runSearch = (q) => {
   go(`/search?${new URLSearchParams({ q: q.trim() })}`);
 };
 
+const offer = (words, glyph) => {
+  picked = -1;
+  list.replaceChildren(...words.map((s, i) => h('li', { role: 'option', id: `s${i}`, 'aria-selected': 'false', onpointerdown: (e) => { e.preventDefault(); box.value = s; runSearch(s); } }, icon(glyph), h('span', {}, s))));
+  list.hidden = !words.length;
+  box.setAttribute('aria-expanded', String(!list.hidden));
+};
+// What was searched before, while the box is still empty.
+const showRecent = () => offer(store.searches.slice(0, 7), 'clock');
+box.addEventListener('focus', () => { if (!box.value.trim()) showRecent(); });
+
 box.addEventListener('input', () => {
   clearTimeout(typing);
   const q = box.value.trim();
-  if (!q) return hideSuggestions();
+  if (!q) { hideSuggestions(); return showRecent(); }
   const mine = ++asked;
   typing = setTimeout(async () => {
     const { suggestions = [] } = await api('suggest', { q }).catch(() => ({}));
     if (mine !== asked || document.activeElement !== box) return;
-    picked = -1;
-    list.replaceChildren(...suggestions.map((s, i) => h('li', { role: 'option', id: `s${i}`, 'aria-selected': 'false', onpointerdown: (e) => { e.preventDefault(); box.value = s; runSearch(s); } }, s)));
-    list.hidden = !suggestions.length;
-    box.setAttribute('aria-expanded', String(!list.hidden));
+    offer(suggestions, 'search');
   }, 180);
 });
 box.addEventListener('keydown', (e) => {
@@ -221,13 +207,24 @@ $('search').addEventListener('submit', (e) => { e.preventDefault(); runSearch(bo
 $('mic').append(icon('mic'));
 $('home').append(icon('home'));
 $('gear').append(icon('tune'));
+$('bell').append(icon('bell'));
 const drawAccount = () => {
   const who = store.account;
   $('account').replaceChildren(who ? picture({ type: 'artist', title: who.name, thumb: who.thumb }) : icon('person'));
-  $('account').title = who ? who.name : 'Sign in with Google';
-  $('account').setAttribute('aria-label', who ? `Google account: ${who.name}` : 'Sign in with Google');
+  $('account').title = who ? who.name : 'You';
+  $('account').setAttribute('aria-label', who ? `Menu for ${who.name}` : 'Your menu');
 };
-api('config').then(({ google }) => { $('account').hidden = !google; }, () => {});
+let google = false;
+api('config').then((config) => { google = config.google; }, () => {});
+$('account').addEventListener('click', () => openMenu($('account'), [
+  google && [store.account ? 'Google account' : 'Sign in with Google', () => go('/account'), 'person'],
+  ['Recently played', () => go('/history'), 'clock'],
+  ['Statistics', () => go('/stats'), 'chart'],
+  ['Your taste', () => go('/welcome'), 'heart'],
+  ['Keyboard shortcuts', showShortcuts, 'keys'],
+  ['Settings', () => go('/settings'), 'gear'],
+  signedIn() && ['Sign out', async () => { await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, 'out'],
+]));
 drawAccount();
 $('install').append(icon('install'), 'Install app');
 
@@ -258,6 +255,10 @@ document.addEventListener('keydown', (e) => {
     return box.select();
   }
   if (typingHere) return;
+  if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    return player.setVolume(store.settings.volume + (e.key === 'ArrowUp' ? 10 : -10));
+  }
   const onControl = e.target.closest('button, a, summary, input');
   const step = store.settings.seekStep;
   const actions = {
@@ -269,6 +270,12 @@ document.addEventListener('keydown', (e) => {
     m: () => player.toggleMute(),
     l: () => player.song && like(player.song),
     f: toggleFull,
+    s: () => player.cycleShuffle(),
+    r: () => player.cycleRepeat(),
+    q: () => togglePanel('queue'),
+    t: () => togglePanel('lyrics'),
+    i: toggleMini,
+    '?': showShortcuts,
     Escape: leaveFull,
   };
   const action = actions[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -290,12 +297,13 @@ onStore((what) => {
     drawLike();
   }
   if (what === 'account') drawAccount();
-  if (['liked', 'playlists', 'saved', 'artists'].includes(what)) drawLibrary();
+  if (['liked', 'playlists', 'saved', 'artists', 'folders', 'opened'].includes(what)) drawLibrary();
+  if (what === 'settings') { drawRows(); drawSide(); }
   if (what === 'full' && !warned) {
     warned = true;
     toast('This browser’s storage is full. New changes won’t be kept.');
   }
-  if (['liked', 'playlists', 'saved', 'artists', 'episodes'].includes(what) && LISTS.test(location.pathname)) refresh();
+  if (['liked', 'playlists', 'saved', 'artists', 'episodes', 'folders'].includes(what) && LISTS.test(location.pathname)) refresh();
 });
 
 addEventListener('beforeinstallprompt', (e) => {
@@ -312,6 +320,8 @@ drawTheme();
 startSync();
 startNowPlaying();
 player.start();
+drawRows();
+drawSide();
 drawLibrary();
 show();
 resumeRoom();

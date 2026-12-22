@@ -28,6 +28,14 @@ export const picture = (item, extra = '') => {
   return box;
 };
 
+/** A playlist's own picture, or its first four covers. */
+export const playlistArt = (p, extra = '') => {
+  if (p.cover) return picture({ thumb: p.cover }, extra);
+  const thumbs = [...new Map(p.songs.slice(0, 40).filter((s) => s.thumb).map((s) => [s.album?.id ?? s.thumb, s])).values()];
+  if (thumbs.length >= 4) return h('span', { class: `art mosaic ${extra}` }, thumbs.slice(0, 4).map((s) => h('img', { src: cover(s), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })));
+  return thumbs.length ? picture(thumbs[0], extra) : h('span', { class: `art tile mint ${extra}` }, icon('list'));
+};
+
 export const names = (song) => (song.artists ?? []).map((a) => a.name).join(', ');
 
 export const people = (song) => {
@@ -57,9 +65,12 @@ export const newPlaylist = async (songs = []) => {
 
 export const pickPlaylist = (...songs) => {
   if (!store.playlists.length) return newPlaylist(songs);
-  const close = openDialog('Add to playlist', h('div', { class: 'choices' },
+  const close = openDialog('Add to playlist', store.playlists.length > 7 && h('input', { type: 'search', placeholder: 'Find a playlist', 'aria-label': 'Find a playlist', oninput: (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const b of document.querySelectorAll('#dialog [data-name]')) b.hidden = !b.dataset.name.includes(q);
+  } }), h('div', { class: 'choices' },
     h('button', { type: 'button', onclick: () => { close(); newPlaylist(songs); } }, icon('plus'), 'New playlist'),
-    store.playlists.map((p) => h('button', { type: 'button', onclick: () => {
+    store.playlists.map((p) => h('button', { data: { name: p.name.toLowerCase() }, type: 'button', onclick: () => {
       toast(store.addTo(p.id, ...songs) ? `Added to ${p.name}` : `Already in ${p.name}`);
       close();
     } }, icon('list'), p.name))));
@@ -74,7 +85,7 @@ export const radio = async (song) => {
   }
 };
 
-const copy = (text, message) => navigator.clipboard.writeText(text).then(() => toast(message), () => toast('Copying is blocked in this browser'));
+export const copy = (text, message) => navigator.clipboard.writeText(text).then(() => toast(message), () => toast('Copying is blocked in this browser'));
 
 export const share = (song) => {
   const here = `${location.origin}/song/${song.id}`;
@@ -100,22 +111,29 @@ export const hide = (item) => {
   refresh();
 };
 
+const pickArtist = (artists) => {
+  const close = openDialog('Go to artist', h('div', { class: 'choices' }, artists.map((a) => h('button', { type: 'button', onclick: () => { close(); go(browsePath(a.id)); } }, icon('person'), a.name))));
+};
+
 export const songActions = (song, extra = []) => {
-  const artist = song.artists?.find((a) => a.id);
+  const artists = song.artists?.filter((a) => a.id) ?? [];
+  const artist = artists[0];
   const isEpisode = song.type === 'episode';
   return [
     room.suggest && ['Suggest to host', () => room.suggest(song), 'people'],
     !room.suggest && ['Play next', () => { player.playNext(song); toast('Plays next'); }, 'next'],
     !room.suggest && ['Add to queue', () => { player.add(song); toast('Added to queue'); }, 'list'],
     ['Add to playlist', () => pickPlaylist(song), 'plus'],
+    !isEpisode && [store.isLiked(song.id) ? 'Remove from liked songs' : 'Add to liked songs', () => like(song), 'heart'],
     !isEpisode && ['Start radio', () => radio(song), 'radio'],
     isEpisode && [store.isEpisodeSaved(song.id) ? 'Remove from saved' : 'Save for later', () => toast(store.toggleEpisode(song) ? 'Saved for later' : 'Removed from saved'), 'clock'],
     [store.isPinned(song.id) ? 'Unpin from speed dial' : 'Pin to speed dial', () => toast(store.togglePin(song) ? 'Pinned to speed dial' : 'Unpinned'), 'pin'],
-    artist && [isEpisode ? 'View podcast' : 'Go to artist', () => go(browsePath(artist.id)), isEpisode ? 'podcast' : 'person'],
+    artist && [isEpisode ? 'View podcast' : 'Go to artist', () => (artists.length > 1 && !isEpisode ? pickArtist(artists) : go(browsePath(artist.id))), isEpisode ? 'podcast' : 'person'],
     song.album?.id && ['Go to album', () => go(browsePath(song.album.id)), 'library'],
     !isEpisode && ['Behind the song', () => go(`/song/${song.id}`), 'info'],
     ['Share', () => share(song), 'share'],
     artist && !isEpisode && [`Block ${artist.name}`, () => block(artist), 'block'],
+    !isEpisode && [store.isAside(song.id) ? 'Use for suggestions again' : 'Leave out of suggestions', () => toast(store.toggleAside(song) ? 'This song won’t steer what Baaja suggests' : 'Back in your suggestions', () => store.toggleAside(song)), 'spark'],
     ['Not interested', () => hide(song), 'hide'],
     ...extra,
   ].filter(Boolean);
@@ -126,12 +144,15 @@ export const menuButton = (label, entries) => {
   return owner;
 };
 
+/** The kind of a dragged song. */
+export const DRAG = 'application/x-baaja-song';
+
 // Playing a row starts the whole list there, or pauses it when it is already on.
 const playRow = (songs, at, from) => (player.song?.id === songs[at].id ? player.toggle() : player.play(songs, at, { from }));
 
 export const songRow = (songs, at, { number, extra, from, onpick } = {}) => {
   const song = songs[at];
-  return h('li', { class: 'row', data: { song: song.id }, ondblclick: (e) => { if (!e.target.closest('button,a,label')) playRow(songs, at, from); } },
+  return h('li', { class: 'row', data: { song: song.id }, draggable: 'true', ondragstart: (e) => { e.dataTransfer.setData(DRAG, JSON.stringify(song)); e.dataTransfer.effectAllowed = 'copy'; }, ondblclick: (e) => { if (!e.target.closest('button,a,label')) playRow(songs, at, from); } },
     onpick
       ? h('label', { class: 'cover' }, h('input', { type: 'checkbox', 'aria-label': `Select ${song.title}`, onchange: (e) => onpick(song, e.target.checked) }), picture(song))
       : h('button', { type: 'button', class: 'cover', 'aria-label': `Play ${song.title}`, onclick: () => playRow(songs, at, from) },
@@ -140,6 +161,7 @@ export const songRow = (songs, at, { number, extra, from, onpick } = {}) => {
       h('b', {}, song.title, song.explicit && h('abbr', { title: 'Explicit' }, 'E')),
       h('span', {}, people(song))),
     h('span', { class: 'album' }, song.album?.id ? h('a', { href: browsePath(song.album.id) }, song.album.name) : song.album?.name ?? ''),
+    h('span', { class: 'added' }, song.at ? new Date(song.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''),
     likeButton(song),
     h('span', { class: 'time' }, song.duration ? clock(song.duration) : ''),
     menuButton(`More for ${song.title}`, () => songActions(song, extra?.(song))));
@@ -148,19 +170,27 @@ export const songRow = (songs, at, { number, extra, from, onpick } = {}) => {
 export const songList = (songs, options = {}) =>
   h('ol', { class: `songs${options.compact ? ' compact' : ''}` }, songs.slice(0, options.limit).map((_, i) => songRow(songs, i, options)));
 
+/** Switches every list of songs between rows with covers and thin rows. */
+const rowsButton = () => {
+  const el = h('button', { type: 'button', class: 'plain', 'aria-label': 'Thin rows', title: 'Thin rows', 'aria-pressed': String(store.settings.slimRows), onclick: () => { store.set({ slimRows: !store.settings.slimRows }); el.setAttribute('aria-pressed', String(store.settings.slimRows)); drawRows(); } }, icon('rows'));
+  return el;
+};
+export const drawRows = () => document.body.classList.toggle('slim-rows', store.settings.slimRows);
+
 let kept = null;
 /** A list with search, sorting and picking several songs at once. [remove] adds "Remove" for the picked ones. */
-export const songTable = (all, { sorts = true, remove, removeLabel = 'Remove', ...options } = {}) => {
+export const songTable = (all, { sorts = true, dated = false, remove, removeLabel = 'Remove', ...options } = {}) => {
   // Redrawing the same page, after a like for example, keeps what was typed and sorted.
   const same = kept?.path === location.pathname && kept.holder.isConnected;
-  let { query, order } = same ? kept : { query: '', order: 'added' };
+  let { query, order, down } = same ? kept : { query: '', order: 'added', down: false };
   let shown = all;
   let picking = false;
   const picked = new Map();
-  const holder = h('div');
-  const remember = () => { kept = { path: location.pathname, holder, query, order }; };
+  const holder = h('div', { class: dated ? 'dated' : '' });
+  const remember = () => { kept = { path: location.pathname, holder, query, order, down }; };
   const bar = h('div', { class: 'picked', hidden: true });
-  const compare = { title: (a, b) => a.title.localeCompare(b.title), artist: (a, b) => names(a).localeCompare(names(b)), length: (a, b) => (a.duration ?? 0) - (b.duration ?? 0) };
+  const compare = { title: (a, b) => a.title.localeCompare(b.title), artist: (a, b) => names(a).localeCompare(names(b)), length: (a, b) => (a.duration ?? 0) - (b.duration ?? 0),
+    album: (a, b) => (a.album?.name ?? '\uffff').localeCompare(b.album?.name ?? '\uffff'), newest: (a, b) => (b.at ?? 0) - (a.at ?? 0) };
 
   const drawBar = () => {
     const songs = [...picked.values()];
@@ -176,43 +206,71 @@ export const songTable = (all, { sorts = true, remove, removeLabel = 'Remove', .
     const wanted = query.toLowerCase();
     let songs = wanted ? all.filter((s) => `${s.title} ${names(s)} ${s.album?.name ?? ''}`.toLowerCase().includes(wanted)) : [...all];
     if (compare[order]) songs.sort(compare[order]);
-    if (order === 'reverse') songs = songs.reverse();
+    if (order === 'reverse' || down) songs = songs.reverse();
     shown = songs;
     remember();
-    holder.replaceChildren(songs.length ? songList(songs, { ...options, onpick: picking && ((song, on) => { on ? picked.set(song.id, song) : picked.delete(song.id); drawBar(); }) }) : h('p', { class: 'quiet' }, 'No songs match that.'));
+    holder.replaceChildren(sorts && all.length > 2 ? columns() : '', songs.length ? songList(songs, { ...options, onpick: picking && ((song, on) => { on ? picked.set(song.id, song) : picked.delete(song.id); drawBar(); }) }) : h('p', { class: 'quiet' }, 'No songs match that.'));
     for (const [i, input] of [...holder.querySelectorAll('input[type="checkbox"]')].entries()) input.checked = picked.has(songs[i].id);
     drawBar();
     markCurrent();
   };
+  const sortBy = (value) => { down = order === value && !down; order = value; draw(); const pick = tools.querySelector('select'); if (pick) pick.value = value; holder.querySelector(`[data-by="${value}"]`)?.focus(); };
+  const columns = () => h('div', { class: 'row columns' }, h('span'), ...[['title', 'Title', ''], ['album', 'Album', 'album'], ['newest', 'Added', 'added'], null, ['length', 'Length', 'time']].map((c) => (c
+    ? h('button', { type: 'button', class: c[2], data: { by: c[0] }, 'aria-label': `Sort by ${c[1].toLowerCase()}`, onclick: () => sortBy(c[0]) }, c[0] === 'length' ? icon('clock') : c[1], order === c[0] && h('i', { class: down ? 'up' : '' }, icon('open')))
+    : h('span'))));
   const setPicking = (on) => { picking = on; picked.clear(); draw(); };
-  const tools = h('div', { class: 'filterbar' },
+  const tools = h('div', { class: 'filterbar' });
+  tools.append(...[
     all.length > 8 && h('input', { type: 'search', placeholder: 'Find in this list', 'aria-label': 'Find in this list', value: query, oninput: (e) => { query = e.target.value; draw(); } }),
-    sorts && all.length > 2 && h('select', { 'aria-label': 'Sort by', onchange: (e) => { order = e.target.value; draw(); } },
-      [['added', 'Default order'], ['reverse', 'Reversed'], ['title', 'Title'], ['artist', 'Artist'], ['length', 'Length']].map(([value, label]) => h('option', { value, selected: value === order }, label))),
-    button('Select', () => setPicking(!picking), { glyph: 'check', kind: 'small' }));
+    sorts && all.length > 2 && h('select', { 'aria-label': 'Sort by', onchange: (e) => { order = e.target.value; down = false; draw(); } },
+      [['added', 'Default order'], ['reverse', 'Reversed'], ['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['length', 'Length'], ...(dated ? [['newest', 'Recently added']] : [])].map(([value, label]) => h('option', { value, selected: value === order }, label))),
+    button('Select', () => setPicking(!picking), { glyph: 'check', kind: 'small' }), rowsButton()].filter(Boolean));
   draw();
-  return h('div', {}, tools, bar, holder);
+  return h('div', { class: 'table' }, tools, bar, holder);
 };
 
-const cardMenu = (item) => menuButton(`More for ${item.title}`, () => [
+/** Pin and folder, for things in the library. */
+export const placeActions = (item) => [
+  [item.pinned ? 'Unpin from the top' : 'Pin to the top of your library', () => { store.edit(item.id, { pinned: item.pinned ? undefined : true }); toast(item.pinned ? 'Unpinned' : 'Pinned to the top of your library'); }, 'pin'],
+  ['Move to folder', () => pickFolder(item), 'folder'],
+];
+
+const pickFolder = (item) => {
+  const move = (folder) => { store.edit(item.id, { folder: folder?.id }); toast(folder ? `Moved to ${folder.name}` : 'Moved out of the folder'); close(); };
+  const close = openDialog('Move to folder', h('div', { class: 'choices' },
+    h('button', { type: 'button', onclick: async () => { close(); const name = await askName('New folder', 'Create', '', 'Folder name'); if (name) move(store.createFolder(name)); } }, icon('plus'), 'New folder'),
+    item.folder && h('button', { type: 'button', onclick: () => move(null) }, icon('out'), 'Out of its folder'),
+    store.folders.filter((f) => f.id !== item.folder).map((f) => h('button', { type: 'button', onclick: () => move(f) }, icon('folder'), f.name))));
+};
+
+export const itemActions = (item) => [
   item.type !== 'artist' && ['Play', () => playPage(item), 'play'],
+  item.type !== 'artist' && ['Add to queue', async () => { const songs = await pageSongs(item); if (songs?.length) { player.add(...songs); toast('Added to queue'); } }, 'list'],
+  ...(store.isSaved(item.id) || store.isFollowed(item.id) ? placeActions([...store.saved, ...store.artists].find((i) => i.id === item.id)) : []),
   [store.isPinned(item.id) ? 'Unpin from speed dial' : 'Pin to speed dial', () => toast(store.togglePin(item) ? 'Pinned to speed dial' : 'Unpinned'), 'pin'],
   item.type === 'artist'
     ? [store.isFollowed(item.id) ? 'Unfollow' : 'Follow', () => toast(store.toggleFollow(item) ? `Following ${item.title}` : `Unfollowed ${item.title}`), 'person']
     : [store.isSaved(item.id) ? 'Remove from library' : 'Save to library', () => toast(store.toggleSaved(item) ? 'Saved to library' : 'Removed from library'), 'library'],
+  ['Copy link', () => copy(`${location.origin}${browsePath(item.id)}`, 'Link copied'), 'share'],
   item.type === 'artist' && [`Block ${item.title}`, () => block(item), 'block'],
   ['Hide from Home', () => hide(item), 'hide'],
-]);
+];
+const cardMenu = (item) => menuButton(`More for ${item.title}`, () => itemActions(item));
 
-/** Plays an album, playlist or podcast without opening it. */
-export const playPage = async (item, shuffle = false) => {
+const pageSongs = async (item) => {
   try {
     const songs = (await api('browse', { id: item.id })).sections.flatMap((s) => s.items).filter(isTrack);
-    if (songs.length) player.play(songs, shuffle ? -1 : 0, { shuffle, from: item.title });
-    else toast('Nothing to play there');
+    if (!songs.length) toast('Nothing to play there');
+    return songs;
   } catch (error) {
     toast(error.message);
   }
+};
+
+/** Plays an album, playlist or podcast without opening it. */
+export const playPage = async (item, shuffle = false) => {
+  const songs = await pageSongs(item);
+  if (songs?.length) player.play(songs, shuffle ? -1 : 0, { shuffle, from: item.title });
 };
 
 export const card = (item) => h('div', { class: 'card' }, h('a', { href: browsePath(item.id) }, picture(item), h('b', {}, item.title), h('span', {}, item.subtitle ?? '')), h('button', { type: 'button', class: 'quick', 'aria-label': `Play ${item.title}`, onclick: () => playPage(item) }, icon('play')), cardMenu(item));
@@ -244,8 +302,8 @@ export const playButtons = (songs, from) => [
   button('Shuffle', () => player.play(songs(), -1, { shuffle: true, from }), { glyph: 'shuffle' }),
 ];
 
-export const hero = ({ title, subtitle, description, thumb, type }, ...tools) =>
-  h('header', { class: 'hero' }, picture({ thumb, type }, 'big'),
+export const hero = ({ title, subtitle, description, thumb, type, art }, ...tools) =>
+  h('header', { class: 'hero' }, art ?? picture({ thumb, type }, 'big'),
     h('div', {}, h('h1', {}, title), subtitle && h('p', {}, subtitle),
       description && h('details', {}, h('summary', {}, 'About'), h('p', {}, description)),
       h('div', { class: 'tools' }, ...tools)));

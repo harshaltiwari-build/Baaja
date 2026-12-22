@@ -27,7 +27,7 @@ const greeting = () => {
 };
 
 const surprise = async () => {
-  const known = [...store.liked, ...store.recent];
+  const known = store.tasted([...store.liked, ...store.recent]);
   const pool = known.length > 5 ? known : (await quiet(api('home', { language: store.settings.language })))?.sections[0]?.items ?? [];
   const song = any(store.allowed(pool).filter(isTrack));
   if (song) radio(song);
@@ -52,12 +52,47 @@ const moodChips = async () => {
 const moodPath = ({ params }) => browsePath('FEmusic_moods_and_genres_category', params);
 
 const because = async () => {
-  const song = any(store.recent.filter((s) => s.type === 'song').slice(0, 8));
+  const song = any(store.tasted(store.recent.filter((s) => s.type === 'song')).slice(0, 8));
+  if (!song) return null;
   return (await related(song)).slice(0, 2).map((s, i) => section({ ...s, title: i ? `More for fans of ${song.title}` : `Because you listened to ${song.title}`, limit: 12 }));
 };
 
 const artistMixes = () => h('section', {}, heading('Artist mixes'), h('div', { class: 'shelf' }, store.artists.slice(0, 8).map((a) =>
   h('button', { type: 'button', class: 'card', onclick: () => playPage(a, true) }, h('span', { class: 'mixed' }, picture({ thumb: a.thumb }), h('i', {}, icon('radio'))), h('b', {}, `${a.title} Mix`), h('span', {}, 'Songs like theirs')))));
+
+const KINDS = [['/', 'Music'], ['/podcasts', 'Podcasts'], ['/new', 'New for you']];
+const kindChips = (path) => chips(KINDS, path, go, 'Kind');
+
+const TOPICS = ['', 'stories', 'comedy', 'news', 'business', 'health', 'history'];
+export const podcastsPage = async () => {
+  if (!store.settings.podcasts) return [h('h1', {}, 'Podcasts'), kindChips('/podcasts'), empty('Podcasts are hidden', 'You can show them again in Settings, under Filters and blocks.', h('a', { class: 'pill primary', href: '/settings' }, 'Open settings'))];
+  const { language } = store.settings;
+  const seen = new Set(store.saved.map((s) => s.id));
+  const found = await Promise.all(TOPICS.map((t) => quiet(api('search', { q: `${language} ${t} podcast`.replace('  ', ' '), filter: 'podcasts' }))));
+  const shelves = found.map((r, i) => ({ title: TOPICS[i] ? TOPICS[i][0].toUpperCase() + TOPICS[i].slice(1) : `Popular in ${language}`, items: (r?.sections.flatMap((s) => s.items) ?? []).filter((p) => p.type === 'podcast' && !seen.has(p.id) && seen.add(p.id)).slice(0, 8) })).map(section).filter(Boolean);
+  return [h('h1', {}, 'Podcasts'), kindChips('/podcasts'),
+    section({ title: 'Your shows', items: store.saved.filter((s) => s.type === 'podcast') }),
+    store.episodes.length > 0 && section({ title: 'Episodes for later', items: store.episodes.slice(0, 6) }),
+    ...(shelves.length ? shelves : [empty('Podcasts aren’t loading', 'YouTube Music isn’t answering right now. Try again in a minute.')])];
+};
+
+/** The latest from artists the person follows. */
+export const newPage = async () => {
+  const top = [h('h1', {}, 'New for you'), kindChips('/new')];
+  const all = h('a', { class: 'pill', href: browsePath('FEmusic_new_releases_albums') }, 'All new releases');
+  if (!store.artists.length) return [...top, empty('Follow artists to fill this page', 'Their newest albums and singles show up here.', h('a', { class: 'pill primary', href: '/welcome' }, 'Pick artists'))];
+  // Early in the year, last year's releases still count as new.
+  const now = new Date();
+  const since = now.getFullYear() - (now.getMonth() < 3 ? 1 : 0);
+  const pages = await Promise.all(store.artists.slice(0, 15).map((a) => quiet(api('browse', { id: a.id })).then((page) => ({ a, page }))));
+  const seen = new Set();
+  const pick = (what) => pages.flatMap(({ a, page }) => (page?.sections.find((s) => what.test(s.title))?.items ?? [])
+    .filter((i) => i.type === 'album' && Number(i.subtitle?.match(/\b20\d\d\b/)?.[0]) >= since && !seen.has(i.id) && seen.add(i.id)).slice(0, 3).map((i, at) => ({ at, item: { ...i, subtitle: `${a.title} • ${i.subtitle}` } })))
+    .sort((x, y) => x.at - y.at).map(({ item }) => item);
+  const singles = pick(/single/i);
+  const albums = pick(/^albums/i);
+  return [...top, ...(singles.length || albums.length ? [section({ title: 'Singles', items: singles }), section({ title: 'Albums', items: albums })] : [empty('Nothing new right now', `The artists you follow have no releases from ${since} yet.`)]), h('div', { class: 'links' }, all)];
+};
 
 export const homePage = async () => {
   const { language, languages, homeOff, name } = store.settings;
@@ -69,6 +104,7 @@ export const homePage = async () => {
   const rest = own.length === 2 ? shelves : data.sections.filter((s) => !own.includes(s));
   return [
     h('div', { class: 'head hello' }, h('h1', {}, greeting(), name && `, ${name}`), h('a', { class: 'pill small', href: '/recap' }, icon('chart'), 'Recap')),
+    kindChips('/'),
     on('moods') && later(moodChips),
     !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
     on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
@@ -153,7 +189,7 @@ export const explorePage = async () => {
     h('div', { class: 'features' },
       feature('Top charts', 'What India is playing now', 'Charts', browsePath('FEmusic_charts'), thumbs(charts)),
       feature('New releases', 'Albums and singles out this week', 'New', browsePath('FEmusic_new_releases_albums'), thumbs(fresh)),
-      feature('Podcasts', 'Popular shows and episodes', 'Listen', browsePath('FEmusic_podcasts'), []),
+      feature('Podcasts', 'Popular shows and episodes', 'Listen', '/podcasts', []),
       feature('Antakshari', 'The song game, for two or more teams', 'Play', '/antakshari', [])),
     ...moods.groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods))),
   ];

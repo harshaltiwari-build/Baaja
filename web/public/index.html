@@ -34,8 +34,9 @@
   <div class="corner">
     <a id="install" class="pill small" href="/install"></a>
     <button id="theme" class="plain" type="button" aria-label="Switch between light and dark" title="Light or dark"></button>
+    <a id="bell" class="plain" href="/new" aria-label="New for you" title="New for you"></a>
     <a id="gear" class="plain" href="/settings" aria-label="Settings" title="Settings"></a>
-    <a id="account" class="plain" href="/account" hidden></a>
+    <button id="account" class="plain" type="button" aria-haspopup="menu"></button>
   </div>
 </header>
 <div class="side">
@@ -61,7 +62,7 @@
     <div class="keys" id="keys"></div>
     <div class="line"><span id="at">0:00</span><div class="slide"><i class="wave"></i><input id="seek" type="range" min="0" max="100" value="0" step="1" aria-label="Position in song" disabled></div><span id="len">0:00</span></div>
   </div>
-  <div class="extras"><span id="form-pill" hidden></span><span id="lyrics-pill"></span><span id="queue-pill"></span><button id="sleep" class="plain" type="button" aria-label="Sleep timer" title="Sleep timer"></button><button id="mute" class="plain" type="button"></button><input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume"><button id="grow" class="plain" type="button"></button></div>
+  <div class="extras"><span id="form-pill" hidden></span><span id="lyrics-pill"></span><span id="queue-pill"></span><button id="sleep" class="plain" type="button" aria-label="Sleep timer" title="Sleep timer"></button><button id="mute" class="plain" type="button"></button><input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume"><button id="small" class="plain" type="button" aria-label="Mini player" title="Mini player"></button><button id="grow" class="plain" type="button"></button></div>
 </footer>
 <div id="menu" role="menu" hidden></div>
 <dialog id="dialog"></dialog>

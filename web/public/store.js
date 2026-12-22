@@ -2,6 +2,8 @@
 const KEYS = {
   liked: [], playlists: [], recent: [], session: null, plays: [], songs: {}, artists: [], saved: [], pins: [], episodes: [],
   blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {}, account: null,
+  folders: [], opened: {}, // library item → when it was last opened
+  aside: [], // songs left out of suggestions
   copied: {}, // YouTube playlist id (or 'liked') → the video ids already brought over
 };
 const DEFAULTS = {
@@ -10,6 +12,7 @@ const DEFAULTS = {
   form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
+  libSort: 'recent', libView: 'list', slimSide: false, slimRows: false,
 };
 const withDefaults = (saved) => ({ ...DEFAULTS, ...saved, form: saved.form || DEFAULTS.form });
 const MAX_PLAYS = 6000;
@@ -54,6 +57,7 @@ globalThis.addEventListener?.('storage', ({ key }) => {
 const slim = ({ type, id, title, subtitle, artists, album, duration, thumb, explicit, video, playId }) => ({
   type: type === 'episode' ? 'episode' : 'song', id, title, artists: artists ?? [], album, duration, thumb, explicit, video, playId, ...(type === 'episode' && { subtitle }),
 });
+const dated = (songs) => songs.map((s) => ({ ...slim(s), at: s.at ?? Date.now() }));
 const brief = ({ type, id, title, subtitle, thumb }) => ({ type, id, title, subtitle, thumb });
 
 // Adds to the front of a list, or takes it out. Returns whether it is in the list now.
@@ -84,6 +88,30 @@ export const store = {
   isBlocked: (id) => has('blocked', id),
   toggleBlocked: (artist) => flip('blocked', { ...artist, type: 'artist' }),
   toggleHidden: (item) => flip('hidden', item),
+
+  /** Changes a playlist, or a saved album, artist or podcast. */
+  edit(id, changes) {
+    for (const key of ['playlists', 'saved', 'artists']) if (has(key, id)) write(key, data[key].map((i) => (i.id === id ? { ...i, ...changes } : i)));
+  },
+  createFolder(name) {
+    const folder = { id: crypto.randomUUID(), name, at: Date.now() };
+    write('folders', [folder, ...data.folders]);
+    return folder;
+  },
+  renameFolder: (id, name) => write('folders', data.folders.map((f) => (f.id === id ? { ...f, name } : f))),
+  /** What was inside goes back to the library. */
+  deleteFolder(id) {
+    for (const key of ['playlists', 'saved', 'artists']) if (data[key].some((i) => i.folder === id)) write(key, data[key].map((i) => (i.folder === id ? { ...i, folder: undefined } : i)));
+    write('folders', data.folders.filter((f) => f.id !== id));
+  },
+  opening: (id) => write('opened', Object.fromEntries([[id, Date.now()], ...Object.entries(data.opened).filter(([other]) => other !== id)].slice(0, 300))),
+  isAside: (id) => has('aside', id),
+  toggleAside: (song) => flip('aside', song),
+  /** Songs that may steer suggestions: not the ones left out, and not those that are only in a playlist left out. */
+  tasted(songs) {
+    const quiet = new Set(data.playlists.filter((p) => p.quiet).flatMap((p) => p.songs.map((s) => s.id)));
+    return songs.filter((s) => !has('aside', s.id) && (!quiet.has(s.id) || has('liked', s.id)));
+  },
 
   /** What the person allows to be suggested: filters, blocked artists and hidden items applied. */
   allowed(items) {
@@ -133,7 +161,7 @@ export const store = {
 
   playlist: (id) => data.playlists.find((p) => p.id === id),
   createPlaylist(name, songs = []) {
-    const playlist = { id: crypto.randomUUID(), name, songs: songs.map(slim), at: Date.now() };
+    const playlist = { id: crypto.randomUUID(), name, songs: dated(songs.map(({ at, ...s }) => s)), at: Date.now() };
     write('playlists', [playlist, ...data.playlists]);
     return playlist;
   },
@@ -143,7 +171,7 @@ export const store = {
   addTo(id, ...songs) {
     const have = new Set(this.playlist(id)?.songs.map((s) => s.id));
     const fresh = songs.filter((s) => !have.has(s.id));
-    if (fresh.length) this.editPlaylist(id, (p) => ({ songs: [...p.songs, ...fresh.map(slim)] }));
+    if (fresh.length) this.editPlaylist(id, (p) => ({ songs: [...p.songs, ...dated(fresh)] }));
     return fresh.length;
   },
 
@@ -173,7 +201,7 @@ export const store = {
       const gone = new Set(whole ? (seen ?? []).filter((id) => !there.has(id)) : []);
       if (mine.songs.some((s) => gone.has(s.id))) this.editPlaylist(mine.id, (p) => ({ songs: p.songs.filter((s) => !gone.has(s.id)) }));
       added = this.addTo(mine.id, ...songs.filter((s) => !old.has(s.id)));
-    } else write('playlists', [{ id: crypto.randomUUID(), name: title, songs: songs.map(slim), at: Date.now(), youtube }, ...data.playlists]);
+    } else write('playlists', [{ id: crypto.randomUUID(), name: title, songs: dated(songs), at: Date.now(), youtube }, ...data.playlists]);
     const ids = [...new Set([...(whole ? [] : seen ?? []), ...there])];
     if (ids.join() !== seen?.join()) write('copied', { ...data.copied, [youtube]: ids });
     return added;

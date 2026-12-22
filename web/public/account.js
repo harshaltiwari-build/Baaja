@@ -85,7 +85,7 @@ export const accountPage = async () => {
   if (!signedIn()) {
     found = null;
     return [title,
-      h('p', { class: 'lead' }, who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube likes and playlists come in by themselves. Your library stays the same on every device you sign in on.'),
+      h('p', { class: 'lead' }, who && who.on === undefined ? 'Baaja was updated. Sign in once more to turn on sync. Everything here is still safe.' : who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube likes and playlists come in by themselves. Your library stays the same on every device you sign in on.'),
       h('a', { class: 'pill primary large', href: '/auth/google' }, icon('person'), who ? 'Sign in again' : 'Sign in with Google'),
       problem && h('p', { class: 'problem', role: 'status' }, problem),
       h('ul', { class: 'steps' }, h('li', {}, 'Baaja can only look at YouTube. It can’t change, post or delete anything there.'), h('li', {}, 'You sign in on Google’s own page, so Baaja never sees your password.'), h('li', {}, 'Your library is saved in Baaja’s own hidden folder in your Google Drive. Baaja can’t see your other files. ', h('a', { href: '/privacy' }, 'Privacy'))),

@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { refresh } from './nav.js';
 import { button, heading, picture } from './kit.js';
 import { HOME_PARTS } from './pages.js';
+import { showShortcuts } from './shortcuts.js';
 import { confirm, h, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
 
 const RELEASES = 'https://github.com/harshaltiwari-build/Baaja/releases/latest';
@@ -99,6 +100,7 @@ export const settingsPage = () => {
     group('Filters and blocks',
       flag('explicit', 'Hide explicit songs', '', { invert: true }), flag('videos', 'Hide video songs', 'Keeps album versions only', { invert: true }),
       flag('podcasts', 'Hide podcasts', '', { invert: true }), flag('short', 'Hide short songs', 'Previews and clips under a minute', { invert: true }),
+      h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Left out of suggestions'), h('span', {}, store.aside.length ? `${store.aside.length} song${store.aside.length === 1 ? '' : 's'}` : 'No songs. Use ••• on a song to leave it out')), store.aside.length > 0 && button('Use all again', () => { store.put('aside', []); refresh(); }, { kind: 'small' })),
       listOf('blocked', 'Blocked artists', 'None. Use ••• on a song or artist to block them.'), listOf('hidden', 'Hidden from Home', 'Nothing hidden.')),
     group('Listen Together', row('Your name', 'Friends in a room see this', name), row('Server', 'Leave empty to use this website’s own rooms', server)),
     group('Privacy',
@@ -112,7 +114,7 @@ export const settingsPage = () => {
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Privacy'), h('span', {}, 'What stays in your browser, and what doesn’t')), h('a', { class: 'pill small', href: '/privacy' }, 'Read')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Baaja for the web'), h('span', {}, 'Free and open source, GPL-3.0. Not made by or connected to YouTube or Google')), h('a', { class: 'pill small', href: 'https://github.com/harshaltiwari-build/Baaja', target: '_blank', rel: 'noopener' }, 'GitHub')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Android app'), h('span', {}, 'Adds downloads, equalizer and offline play')), h('a', { class: 'pill small', href: RELEASES, target: '_blank', rel: 'noopener' }, 'Get it')),
-      h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Keyboard'), h('span', {}, 'Space play or pause • N next • P previous • ← → seek • M mute • L like • F full player • / search')))),
+      h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Keyboard shortcuts'), h('span', {}, 'Press ? on any page to see them')), button('Show', showShortcuts, { kind: 'small' }))),
   ];
   const search = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', oninput: () => {
     const q = search.value.trim().toLowerCase();

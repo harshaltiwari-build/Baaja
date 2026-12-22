@@ -107,4 +107,4 @@ export const readArtists = async () => (await everything('subscriptions', { part
 /** The songs of one of their playlists, without private and deleted videos. */
 export const readPlaylist = async (id) => (await everything('playlistItems', { part: 'snippet', playlistId: id }))
   .filter(({ snippet: s }) => s.videoOwnerChannelTitle)
-  .map(({ snippet: s }) => toSong(s.resourceId.videoId, s, s.videoOwnerChannelTitle, s.videoOwnerChannelId));
+  .map(({ snippet: s }) => ({ ...toSong(s.resourceId.videoId, s, s.videoOwnerChannelTitle, s.videoOwnerChannelId), ...(s.publishedAt && { at: Date.parse(s.publishedAt) }) }));
