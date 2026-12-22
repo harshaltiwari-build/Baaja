@@ -298,11 +298,20 @@ export const leaveFull = () => {
 export const togglePanel = (name) => showPanel(open === name ? null : name);
 export const toggleFull = () => setFull(!document.body.classList.contains('full'));
 
-// YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it, so it only gets the mouse
-// after a click. Nothing of it is covered, and "Skip ad" stays in reach.
+// YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it. So a click pauses or plays
+// here, and YouTube only gets the mouse when the song isn't moving, which is when "Skip ad" may be waiting, or from the menu.
+const screen = document.querySelector('.screen');
+const handOver = () => screen.classList.add('hands-on');
 const calmScreen = () => {
-  const screen = document.querySelector('.screen');
-  screen.addEventListener('click', () => screen.classList.add('hands-on'));
+  let position = 0;
+  let movedAt = 0;
+  player.addEventListener('time', () => { if (player.position !== position) { position = player.position; movedAt = Date.now(); } });
+  screen.addEventListener('click', () => {
+    if (!player.song || screen.classList.contains('hands-on')) return;
+    const stuck = player.loading || (player.playing && Date.now() - movedAt > 2500);
+    if (player.started && (stuck || store.settings.quality === 'choose')) handOver();
+    else player.toggle();
+  });
   screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') screen.classList.remove('hands-on'); });
   document.addEventListener('pointerdown', (e) => { if (!screen.contains(e.target)) screen.classList.remove('hands-on'); });
 };
@@ -320,6 +329,7 @@ export const startNowPlaying = () => {
   $('extra').append(menuButton('More for this song', () => [
     ...(player.song ? songActions(player.song) : []),
     [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
+    player.started && ['Use YouTube’s controls', () => { handOver(); toast('Move the mouse onto the picture'); }, 'video'],
   ]));
   onSleepChange(drawPills);
   player.addEventListener('song', drawSong);
