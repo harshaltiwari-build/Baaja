@@ -235,6 +235,7 @@ export const importPage = () => {
     h('h1', {}, 'Import'),
     h('h2', { class: 'part' }, 'A playlist'),
     h('p', { class: 'lead' }, 'Works with public playlists from YouTube, YouTube Music, Spotify, Apple Music and Deezer. You get your own copy; changes there won’t follow.'),
+    h('p', { class: 'note' }, 'Is your YouTube playlist private? On YouTube, set it to Unlisted, import it here, then make it private again.'),
     h('form', { class: 'filterbar', onsubmit: (e) => { e.preventDefault(); fromLink(input.value.trim()); } }, input, h('button', { type: 'submit', class: 'pill primary' }, 'Import')),
     h('p', { class: 'note' }, 'Or from a file on your computer:'),
     button('Choose a CSV or M3U file', async () => {
