@@ -42,7 +42,7 @@ export const pickVersion = (song, found, video) => {
     .sort((a, b) => score(a) - score(b))[0] ?? null;
 };
 
-/** The other version of a song, as { id, video, duration }, or null when there is none. */
+/** The other version of a song, as { id, video, duration, thumb }, or null when there is none. */
 export const findVersion = async (song, video, api) => {
   const plain = song.title.replace(/[([].*?[)\]]/g, ' ');
   const query = (...words) => words.join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -55,7 +55,7 @@ export const findVersion = async (song, video, api) => {
   for (const round of rounds) {
     const pages = await Promise.all(round.filter(Boolean).map((search) => api('search', search)));
     const best = pickVersion(song, pages.flatMap((p) => p.sections).flatMap((s) => s.items), video);
-    if (best) return { id: best.id, video, duration: best.duration ?? null };
+    if (best) return { id: best.id, video, duration: best.duration ?? null, thumb: best.thumb };
   }
   return null;
 };

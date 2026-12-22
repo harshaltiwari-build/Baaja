@@ -14,6 +14,7 @@ import { clock, h, icon, openDialog, openMenu, toast } from './ui.js';
 const $ = (id) => document.getElementById(id);
 const now = $('now');
 const panel = $('panel');
+const screen = document.querySelector('.screen');
 let open = null; // 'queue', 'lyrics' or null
 let onTitle = () => {};
 export const onSong = (listener) => { onTitle = listener; };
@@ -63,12 +64,26 @@ const likePill = (song) => {
   return h('button', { type: 'button', class: `pill small likes${liked ? ' on' : ''}`, 'aria-pressed': String(liked), onclick: () => like(song) }, icon('heart', liked), liked ? 'Liked' : 'Like');
 };
 
-// Until you press play, Baaja shows the cover itself.
+// The cover of what plays. YouTube's small thumbnails have a sharper one, though not for every song.
+const bigCover = (song) => {
+  const src = song.using?.thumb ?? song.thumb;
+  const img = h('img', { src: src?.replace('/mqdefault.', '/hq720.'), alt: '', referrerpolicy: 'no-referrer', data: { of: src } });
+  const small = () => { if (img.src !== src) img.src = src; };
+  img.addEventListener('error', small, { once: true });
+  img.addEventListener('load', () => { if (img.naturalWidth <= 120) small(); }, { once: true });
+  return img;
+};
+
+// While nothing plays, Baaja shows the cover itself and puts YouTube's player away: paused, that keeps its title and logo
+// on the picture. A paused video stays, and so does the player while its own controls are in use.
 const drawIdle = () => {
   const song = player.song;
-  $('idle').hidden = Boolean(song) && player.started;
+  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !isVideo(song) && !screen.classList.contains('hands-on');
+  const own = !song || !player.started || resting;
+  screen.classList.toggle('resting', resting);
+  $('idle').hidden = !own;
   if (!song) $('idle').replaceChildren('Pick a song and it plays here');
-  else if (!player.started) $('idle').replaceChildren(h('img', { src: song.thumb, alt: '', referrerpolicy: 'no-referrer' }));
+  else if (own && $('idle').firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) $('idle').replaceChildren(bigCover(song));
 };
 
 const drawKeys = () => {
@@ -300,8 +315,7 @@ export const toggleFull = () => setFull(!document.body.classList.contains('full'
 
 // YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it. So a click pauses or plays
 // here, and YouTube only gets the mouse when the song isn't moving, which is when "Skip ad" may be waiting, or from the menu.
-const screen = document.querySelector('.screen');
-const handOver = () => screen.classList.add('hands-on');
+const handOver = (on = true) => { screen.classList.toggle('hands-on', on); drawIdle(); };
 const calmScreen = () => {
   let position = 0;
   let movedAt = 0;
@@ -312,8 +326,8 @@ const calmScreen = () => {
     if (player.started && (stuck || store.settings.quality === 'choose')) handOver();
     else player.toggle();
   });
-  screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') screen.classList.remove('hands-on'); });
-  document.addEventListener('pointerdown', (e) => { if (!screen.contains(e.target)) screen.classList.remove('hands-on'); });
+  screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') handOver(false); });
+  document.addEventListener('pointerdown', (e) => { if (!screen.contains(e.target)) handOver(false); });
 };
 
 export const startNowPlaying = () => {
