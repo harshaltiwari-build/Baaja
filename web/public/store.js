@@ -6,10 +6,11 @@ const KEYS = {
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
   explicit: true, videos: true, podcasts: true, short: true,
-  form: '', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
+  form: 'music', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
 };
+const withDefaults = (saved) => ({ ...DEFAULTS, ...saved, form: saved.form || DEFAULTS.form });
 const MAX_PLAYS = 6000;
 
 const read = (key, fallback) => {
@@ -24,7 +25,7 @@ const events = new EventTarget();
 export const onStore = (listener) => events.addEventListener('change', (e) => listener(e.detail));
 
 const data = Object.fromEntries(Object.entries(KEYS).map(([key, empty]) => [key, read(key, empty)]));
-data.settings = { ...DEFAULTS, ...data.settings };
+data.settings = withDefaults(data.settings);
 
 const write = (key, value) => {
   data[key] = value;
@@ -43,7 +44,7 @@ globalThis.addEventListener?.('storage', ({ key }) => {
   for (const name of names) {
     if (!Object.hasOwn(KEYS, name) || name === 'session') continue;
     data[name] = read(name, KEYS[name]);
-    if (name === 'settings') data.settings = { ...DEFAULTS, ...data.settings };
+    if (name === 'settings') data.settings = withDefaults(data.settings);
     events.dispatchEvent(new CustomEvent('change', { detail: name }));
   }
   dispatchEvent(new Event('baaja-theme'));

@@ -119,7 +119,15 @@ class Player extends EventTarget {
       this.index = Math.min(Math.max(saved.index, 0), this.queue.length - 1);
       this.duration = this.song.duration ?? 0;
       this.from = saved.from ?? '';
-      this.#ready.then(() => { if (!this.playing && !this.loading) this.#yt.cueVideoById(source(this.song)); }, () => {});
+      const { song } = this;
+      const cue = () => { if (this.song === song && !this.playing && !this.loading) this.#yt.cueVideoById(source(song)); };
+      this.#ready.then(async () => {
+        cue();
+        const using = await this.#preferred(song);
+        if (using === undefined || this.song !== song || this.#asked) return;
+        this.#use(song, using);
+        cue();
+      }).catch(() => {});
       this.#tell('song');
       this.#tell('state');
       this.#tell('queue');
@@ -281,7 +289,7 @@ class Player extends EventTarget {
     } catch (error) {
       return this.#stop(error.message);
     }
-    const using = await Promise.race([this.#preferred(song), wait(3000)]).catch(() => undefined);
+    const using = await Promise.race([this.#preferred(song), wait(5000)]).catch(() => undefined);
     if (this.song !== song) return;
     if (using !== undefined) this.#use(song, using);
     this.#findSkips(song);
@@ -306,7 +314,7 @@ class Player extends EventTarget {
   // The same for the choice made in the player, or undefined when the song already fits it.
   async #preferred(song) {
     const { form } = store.settings;
-    if (!form || this.guest || song.type === 'episode' || isVideo(song) === (form === 'video')) return undefined;
+    if (form === 'listed' || this.guest || song.type === 'episode' || isVideo(song) === (form === 'video')) return undefined;
     return this.#version(song, form === 'video');
   }
 

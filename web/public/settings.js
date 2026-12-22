@@ -82,7 +82,7 @@ export const settingsPage = () => {
       flag('skipBroken', 'Skip songs that won’t play', 'Move on when a song is blocked'),
       flag('sponsor', 'Skip non-music parts', 'Jumps over intros, talk and sponsor messages in videos, using the SponsorBlock community list')),
     group('Queue and radio',
-      pick('form', 'Music or video', 'Plays every song this way when it exists', [['', 'As listed'], ['music', 'Music'], ['video', 'Video']]),
+      pick('form', 'Music or video', 'Plays every song this way when it exists', [['music', 'Music'], ['video', 'Video'], ['listed', 'As listed']]),
       flag('similar', 'Keep playing similar songs', 'When the queue ends, songs like it follow'),
       flag('noDuplicates', 'No duplicates in the queue', 'Adding a song again moves it'),
       flag('keepQueue', 'Remember the queue', 'Your last song and queue come back when you open Baaja')),
