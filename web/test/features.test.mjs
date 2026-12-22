@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { parseLink } from '../importer.mjs';
 import { fingerprint } from '../public/shazam.js';
 import { readHistory } from '../public/takeout.js';
+import { findVersion, pickVersion } from '../public/versions.js';
 import { needsRomanizing, romanize } from '../public/romanize.js';
 
 test('playlist links are recognised and anything else is refused', () => {
@@ -40,4 +41,28 @@ test('a Google Takeout history file gives music plays, without ads and removed v
   assert.equal(music[0].song.title, 'Song aaaaaaaaaaa');
   assert.deepEqual(music[0].song.artists, [{ name: 'Arijit Singh', id: 'UCDxKh1gFWeYsqePvgVzmPoQ' }]);
   for (const wrong of ['<html>', 'PK\u0003', '{}', 'hello']) assert.throws(() => readHistory(wrong), /Takeout|zip/);
+});
+
+const made = (id, title, artist, duration, video) => ({ type: 'song', id, title, artists: artist.split(', ').map((name) => ({ name })), duration, video });
+
+test('the music video of a song is found, but never a cover, remix or live version', () => {
+  const lights = made('a', 'Blinding Lights', 'The Weeknd', 202, false);
+  const found = [
+    made('cover', 'The Weeknd - Blinding Lights (IMY2 Cover)', 'IMY2', 201, true),
+    made('live', 'Blinding Lights (Live On The 2020 MTV VMAs)', 'The Weeknd', 199, true),
+    made('lyric', 'Blinding Lights (Official Lyric Video)', 'The Weeknd', 202, true),
+    made('other', 'Save Your Tears', 'The Weeknd', 249, true),
+    made('right', 'Blinding Lights (Official Video)', 'The Weeknd', 263, true),
+    made('music', 'Blinding Lights', 'The Weeknd', 202, false),
+  ];
+  assert.equal(pickVersion(lights, found, true).id, 'right');
+  assert.equal(pickVersion(lights, found.slice(0, 2), true), null);
+  assert.equal(pickVersion(found[4], found, false).id, 'music');
+  assert.equal(pickVersion(made('b', 'Papa Kahte Hain', 'Udit Narayan', 354, false), [made('c', 'Papa Kehte Hain', 'Udit Narayan', 367, true)], true).id, 'c');
+  assert.equal(pickVersion(made('d', 'Excuses', 'AP Dhillon, Intense', 177, false), [made('e', 'Excuses (Official Video) | AP Dhillon | Gurinder Gill', 'Intense', 177, true)], true).id, 'e');
+  assert.equal(pickVersion(made('f', 'तुम ही हो', 'Arijit Singh', 262, false), [made('g', 'तुम भी हो ना', 'Arijit Singh', 262, true)], true), null);
+});
+
+test('no version is a plain answer, not an error', async () => {
+  assert.equal(await findVersion(made('a', 'Nothing', 'Nobody', 100, false), true, async () => ({ sections: [] })), null);
 });

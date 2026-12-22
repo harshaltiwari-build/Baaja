@@ -1,5 +1,6 @@
 // The queue and YouTube's official player behind one small interface.
 import { store } from './store.js';
+import { findVersion, isVideo } from './versions.js';
 
 const PLAYING = 1;
 const PAUSED = 2;
@@ -36,6 +37,11 @@ const silence = () => {
   audio.loop = true;
   return audio;
 };
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+// What YouTube is asked to play for a song: the version picked, a working upload, or the song itself.
+const source = (song) => song.using?.id ?? song.playId ?? song.id;
+const lengthOf = (song) => (song.using ? song.using.duration : null) ?? song.duration ?? 0;
 
 let nextKey = 1;
 const entry = (song) => ({ ...song, key: nextKey++ });
@@ -113,7 +119,7 @@ class Player extends EventTarget {
       this.index = Math.min(Math.max(saved.index, 0), this.queue.length - 1);
       this.duration = this.song.duration ?? 0;
       this.from = saved.from ?? '';
-      this.#ready.then(() => { if (!this.playing && !this.loading) this.#yt.cueVideoById(this.song.playId ?? this.song.id); }, () => {});
+      this.#ready.then(() => { if (!this.playing && !this.loading) this.#yt.cueVideoById(source(this.song)); }, () => {});
       this.#tell('song');
       this.#tell('state');
       this.#tell('queue');
@@ -184,6 +190,13 @@ class Player extends EventTarget {
       this.#lastTick = Date.now();
       if (this.#yt.getPlaybackRate() !== store.settings.rate) this.#yt.setPlaybackRate(store.settings.rate);
       this.#tick();
+      const { using } = this.song ?? {};
+      if (using && !using.duration && this.duration) {
+        using.duration = this.duration;
+        this.#tell('song'); // lyrics depend on the length
+      }
+      const after = this.queue[this.index + 1];
+      if (after) this.#preferred(after).catch(() => {});
     }
     // A new song passes through "not started" for a moment; staying there means the browser held it back.
     if (state === UNSTARTED) setTimeout(() => { if (!this.playing && !this.loading) this.#tell('state'); }, 1500);
@@ -216,6 +229,11 @@ class Player extends EventTarget {
     if (!failed) return;
     if (code === 153) return this.#stop('YouTube refused to play here. Open Baaja from its normal web address.');
     if (++this.#failures > MAX_FAILURES) return this.#stop('Several songs in a row would not play. Try something else.');
+    if (failed.using) {
+      (failed.versions ??= {})[failed.using.video] = Promise.resolve(null);
+      failed.using = null;
+      return this.#swap(this.position);
+    }
     if (!this.#tried.has(failed.key)) {
       this.#tried.add(failed.key);
       const query = `${failed.title} ${failed.artists?.[0]?.name ?? ''}`.trim();
@@ -250,7 +268,7 @@ class Player extends EventTarget {
     this.#listen = { song, at: Date.now(), seconds: 0, saved: 0 };
     this.#skips = [];
     this.position = at;
-    this.duration = song.duration ?? 0;
+    this.duration = lengthOf(song);
     this.loading = true;
     this.playing = false;
     this.#tell('song');
@@ -258,15 +276,80 @@ class Player extends EventTarget {
     this.#tell('queue');
     store.played(song);
     this.#save();
-    if (store.settings.sponsor && (song.video || song.type === 'episode')) skippable(song.id).then((s) => { if (this.song === song) this.#skips = s; }, () => {});
     try {
       await this.#ready;
     } catch (error) {
       return this.#stop(error.message);
     }
+    const using = await Promise.race([this.#preferred(song), wait(3000)]).catch(() => undefined);
     if (this.song !== song) return;
-    this.#yt.loadVideoById(song.playId ?? song.id, at);
+    if (using !== undefined) this.#use(song, using);
+    this.#findSkips(song);
+    this.#yt.loadVideoById(source(song), at);
     if (this.index >= this.queue.length - 1 && this.repeat === 'off') this.#keepGoing();
+  }
+
+  #findSkips(song) {
+    this.#skips = [];
+    const id = source(song);
+    if (store.settings.sponsor && isVideo(song)) skippable(id).then((s) => { if (this.song === song && source(song) === id) this.#skips = s; }, () => {});
+  }
+
+  // The version to play for this song as music or video: null is the song itself, undefined means there is none.
+  async #version(song, video) {
+    if (isVideo({ ...song, using: null }) === video) return null;
+    song.versions ??= {};
+    song.versions[video] ??= findVersion(song, video, api).catch((error) => { delete song.versions[video]; throw error; });
+    return (await song.versions[video]) ?? undefined;
+  }
+
+  // The same for the choice made in the player, or undefined when the song already fits it.
+  async #preferred(song) {
+    const { form } = store.settings;
+    if (!form || this.guest || song.type === 'episode' || isVideo(song) === (form === 'video')) return undefined;
+    return this.#version(song, form === 'video');
+  }
+
+  #use(song, using) {
+    song.using = using;
+    song.key = nextKey++; // to a room this is a different song
+    this.duration = lengthOf(song);
+    this.#tell('song');
+    this.#tell('queue');
+  }
+
+  // Carries on with another version of the current song.
+  #swap(at) {
+    const { song } = this;
+    const on = this.playing || this.loading;
+    this.#use(song, song.using);
+    this.position = this.duration && at > this.duration - 5 ? 0 : at;
+    this.#findSkips(song);
+    if (!on) return this.#yt.cueVideoById(source(song), this.position);
+    this.loading = true;
+    this.playing = false;
+    this.#tell('state');
+    this.#yt.loadVideoById(source(song), this.position);
+  }
+
+  /** Plays this song, and the ones after it, as 'music' or 'video'. */
+  async setForm(form) {
+    const { song } = this;
+    if (!song || !this.#yt?.loadVideoById || this.#blocked()) return;
+    const video = form === 'video';
+    if (isVideo(song) !== video) {
+      let using;
+      try {
+        using = await this.#version(song, video);
+      } catch (error) {
+        return this.#say(error.message);
+      }
+      if (this.song !== song) return;
+      if (using === undefined) return this.#say(video ? 'No music video found for this song' : 'No music-only version found for this video');
+      song.using = using;
+      this.#swap(this.position);
+    }
+    store.set({ form });
   }
 
   #save() { store.saveSession(this.queue, this.index, this.from); }

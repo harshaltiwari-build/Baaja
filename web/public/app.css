@@ -271,6 +271,8 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 /* YouTube asks for its player to stay visible and at least 200px each way. */
 .screen { position: relative; box-sizing: content-box; width: calc(100% - 6px); aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; border: 3px solid var(--line); border-radius: 22px; background: #000; }
 .square .screen, .none .screen { aspect-ratio: 1; }
+.form { display: flex; align-self: center; padding: 3px; border: 2.5px solid var(--line); border-radius: 99px; background: var(--page); } .form[hidden], #form-pill { display: none; }
+.form button { min-width: 84px; height: 30px; padding: 0 16px; border: 0; border-radius: 99px; background: none; color: inherit; font-size: 14px; font-weight: 600; } .form button:hover { background: var(--tint); } .form [aria-pressed="true"], .form [aria-pressed="true"]:hover { background: var(--purple); color: var(--on-purple); } .form.busy button { animation: breathe .5s ease-in-out infinite alternate; }
 .screen iframe { display: block; width: 100%; height: 100%; border: 0; }
 #idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--tint); font-weight: 600; text-align: center; }
 #idle:has(img) { padding: 0; } #idle img { width: 100%; height: 100%; object-fit: cover; }
@@ -312,7 +314,7 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 
 /* The full player */
 .full .now { position: fixed; inset: 0 0 92px; z-index: 5; display: grid; grid-template: "head head" auto "cover panel" auto "words panel" minmax(0, 1fr) / minmax(280px, 440px) minmax(0, 1fr); gap: 14px clamp(32px, 5vw, 80px); padding: 18px clamp(24px, 4vw, 64px); border-width: 0 0 2.5px; border-radius: 0; background: var(--cream); overflow: hidden; }
-.full .now-top { grid-area: head; margin: 0; } .full .screen { grid-area: cover; } .full #big { grid-area: words; } .full .square .screen, .full .none .screen { width: min(100% - 6px, 100vh - 330px); }
+.full .now-top { grid-area: head; margin: 0; } .full .form { grid-area: head; place-self: center; } .full .screen { grid-area: cover; } .full #big { grid-area: words; } .full .square .screen, .full .none .screen { width: min(100% - 6px, 100vh - 330px); }
 .full #panel { grid-area: panel; margin: 0; min-height: 0; } .full #panel .head { background: var(--cream); } .full .lyrics { font-size: calc(clamp(22px, 2.4vw, 34px) * var(--size, 1)); gap: 14px; max-width: 820px; margin-inline: auto; }
 .full .side, .full .top, .full main { visibility: hidden; }
 input[type="range"] { appearance: none; -webkit-appearance: none; flex: 1; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer; }
@@ -348,11 +350,12 @@ dialog::backdrop { background: rgb(18 16 22 / .6); }
   #nav a span, #mine h2, #mine .chips, #mine .words, #mine li.quiet { display: none; } #mine .head { flex-direction: column; padding: 8px 0 4px; } #mine .head > :first-child { flex: none; height: 40px; }
   #mine li a { justify-content: center; padding: 5px 0; } #mine ul { scrollbar-width: none; }
   #volume { max-width: 80px; } .bar { gap: 12px; }
+  .top { grid-template-columns: auto minmax(0, 580px) auto; justify-content: space-between; }
 }
 @media (max-width: 1000px) {
   /* The parts of "now playing" join the page grid: video beside the controls, lyrics and queue over the page. */
   body { grid-template: "top top top" 62px "side main main" minmax(0, 1fr) "side screen bar" auto / 76px auto minmax(0, 1fr); padding-bottom: 10px; }
-  .now { display: contents; } .now-top, #big, #peek, #upnext { display: none !important; }
+  .now { display: contents; } .now-top, #form, #big, #peek, #upnext { display: none !important; } #form-pill:not([hidden]) { display: inline; }
   .top { grid-template-columns: auto minmax(0, 1fr) auto; } .brand span, #install { display: none; }
   .screen, .open .screen { grid-area: screen; display: block !important; width: 350px; height: 200px; min-height: 0; margin-top: 10px; } .square .screen { width: 200px; } .none .screen { position: fixed; width: 200px; visibility: hidden; }
   .bar { grid-area: bar; margin-top: 10px; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: center; } body:has(.none) .bar { grid-column: 2 / -1; }
@@ -368,7 +371,7 @@ dialog::backdrop { background: rgb(18 16 22 / .6); }
   main { padding: 16px 16px 32px; }
   body:has(.none) .bar { grid-column: 1 / -1; }
   body:has(.now:not(.square, .none)) { grid-template: "top" 62px "main" minmax(0, 1fr) "screen" auto "bar" auto "side" auto / minmax(0, 1fr); } .now:not(.square, .none) .screen { width: min(350px, 100vw - 30px); margin-inline: auto; } body:has(.now:not(.square, .none)) #who { display: none; }
-  .bar { padding: 0; } .keys { gap: 0; } .keys .plain { flex: 1; min-width: 0; max-width: 44px; } .big-play { width: 44px; height: 44px; } #volume, #mute { display: none; } .line { gap: 6px; } .line > span { min-width: 0; font-size: 12px; } #who .plain { display: none; } .extras { justify-content: space-evenly; } .extras .plain { width: 34px; }
+  .bar { padding: 0; } .keys { gap: 0; } .keys .plain { flex: 1; min-width: 0; max-width: 44px; } .big-play { width: 44px; height: 44px; } #volume, #mute { display: none; } .line { gap: 6px; } .line > span { min-width: 0; font-size: 12px; } #who .plain { display: none; } .extras { justify-content: space-evenly; } .extras .plain { width: 30px; }
   .hero { flex-direction: column; align-items: flex-start; } .big { width: 150px; }
   .songs.compact { grid-template-columns: minmax(0, 1fr); }
   .shelf { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } .dials { grid-template-columns: 1fr 1fr; gap: 8px; } .dial { height: 54px; gap: 8px; padding-right: 8px; } .dial > span:last-child:not(.art) { font-size: 13px; }

@@ -115,7 +115,8 @@ const parseQueueRow = (row) => ({
 const parseCard = (card) => {
   const endpoint = card.title?.runs?.[0]?.navigationEndpoint;
   const base = { title: text(card.title), subtitle: text(card.subtitle), thumb: thumb(card.thumbnail), explicit: isExplicit(card.subtitleBadges) };
-  if (endpoint?.watchEndpoint?.videoId) return { ...base, type: 'song', id: endpoint.watchEndpoint.videoId, ...readRuns(card.subtitle?.runs) };
+  const videoType = endpoint?.watchEndpoint?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType;
+  if (endpoint?.watchEndpoint?.videoId) return { ...base, type: 'song', id: endpoint.watchEndpoint.videoId, ...readRuns(card.subtitle?.runs), ...(videoType && { video: isVideo(videoType) }) };
   const kind = kindOf(endpoint?.browseEndpoint);
   return kind ? { ...base, type: kind, id: endpoint.browseEndpoint.browseId } : null;
 };

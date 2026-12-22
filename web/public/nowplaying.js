@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { lyricCard } from './cards.js';
 import { go } from './nav.js';
 import { getLyrics, lineAt } from './lyrics.js';
+import { isVideo } from './versions.js';
 import { needsRomanizing, romanize } from './romanize.js';
 import { onSleepChange, sleepDialog, sleeping } from './timers.js';
 import { button, like, likeButton, markCurrent, menuButton, newPlaylist, people, picture, share, songActions } from './kit.js';
@@ -16,28 +17,44 @@ let open = null; // 'queue', 'lyrics' or null
 let onTitle = () => {};
 export const onSong = (listener) => { onTitle = listener; };
 
-// Album songs are a square cover with sound; real videos are wide. YouTube fills whatever is left with black,
-// so the box takes the song's own shape.
-const isWide = (song) => Boolean(song.playId) || (song.video ?? /\.ytimg\.com\//.test(song.thumb ?? '')) || song.type === 'episode';
-
 // ---------- Song ----------
 
 const round = (name, label, action, props = {}) => h('button', { type: 'button', class: 'plain', 'aria-label': label, title: label, onclick: action, ...props }, icon(name));
 
 const drawSong = () => {
   const song = player.song;
-  now.classList.toggle('square', Boolean(song) && !isWide(song));
+  // YouTube fills whatever is left with black, so the box takes the shape of what plays: square covers, wide videos.
+  now.classList.toggle('square', Boolean(song) && !isVideo(song));
   now.classList.toggle('none', !song);
   $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
   const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.title), h('span', {}, people(song)));
   $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song)] : []));
   $('big').replaceChildren(...(song ? [words(), h('div', { class: 'acts' }, likePill(song), button('Share', () => share(song), { glyph: 'share', kind: 'small' }))] : []));
   drawNext();
+  drawForm();
   $('info').hidden = !song || song.type === 'episode';
   drawIdle();
   markCurrent();
   drawTime();
   loadLyrics();
+};
+
+// Music or video, like in YouTube Music.
+const pickForm = async (form) => {
+  $('form').classList.add('busy');
+  await player.setForm(form);
+  $('form').classList.remove('busy');
+};
+const drawForm = () => {
+  const { song } = player;
+  const none = !song || song.type === 'episode' || player.guest;
+  $('form').hidden = $('form-pill').hidden = none;
+  if (none) return;
+  const video = isVideo(song);
+  const focused = [...$('form').children].indexOf(document.activeElement);
+  $('form').replaceChildren(...[['music', 'Music', !video], ['video', 'Video', video]].map(([form, label, on]) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => pickForm(form) }, label)));
+  if (focused >= 0) $('form').children[focused].focus();
+  $('form-pill').replaceChildren(round(video ? 'music' : 'video', video ? 'Play as music' : 'Play the music video', () => pickForm(video ? 'music' : 'video')));
 };
 
 const likePill = (song) => {
@@ -291,7 +308,7 @@ export const startNowPlaying = () => {
   ]));
   onSleepChange(drawPills);
   player.addEventListener('song', drawSong);
-  player.addEventListener('state', () => { drawKeys(); markCurrent(); onTitle(); });
+  player.addEventListener('state', () => { drawKeys(); if (player.guest !== $('form').hidden) drawForm(); markCurrent(); onTitle(); });
   player.addEventListener('time', () => { drawTime(); followLyrics(); });
   player.addEventListener('volume', drawVolume);
   player.addEventListener('queue', () => { drawNext(); if (open === 'queue') drawQueue(); });

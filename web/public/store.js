@@ -6,7 +6,7 @@ const KEYS = {
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
   explicit: true, videos: true, podcasts: true, short: true,
-  similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
+  form: '', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
 };

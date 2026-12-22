@@ -21,7 +21,8 @@ const draw = () => { if (location.pathname === '/together') refresh(); };
 const send = (type, value) => { if (socket?.readyState === WebSocket.OPEN) socket.send(encode(type, value)); };
 const serverNow = () => (offset === null ? null : Date.now() + offset);
 
-const toTrack = (song) => ({ id: song.id, title: song.title, artist: names(song), album: song.album?.name ?? '', duration: (song.duration || 180) * 1000, thumbnail: song.thumb ?? '' });
+const idOf = (song) => song.using?.id ?? song.id; // guests hear the version the host picked
+const toTrack = (song) => ({ id: idOf(song), title: song.title, artist: names(song), album: song.album?.name ?? '', duration: (song.using?.duration || song.duration || 180) * 1000, thumbnail: song.using?.video ? `https://i.ytimg.com/vi/${song.using.id}/mqdefault.jpg` : song.thumb ?? '' });
 const toSong = (t) => ({ type: 'song', id: t.id, title: t.title, artists: t.artist ? [{ name: t.artist, id: null }] : [], album: t.album ? { name: t.album, id: null } : null, duration: Math.round(t.duration / 1000) || null, thumb: t.thumbnail || null });
 
 const ping = () => send('ping', { clientTime: Date.now(), sequence: Date.now() % 1e6 });
@@ -37,7 +38,7 @@ const onPong = ({ clientTime, receivedAt, sentAt }) => {
 // ---------- Host ----------
 
 const act = (action, more = {}) => send('playback_action', { action, ...more });
-const timed = (action) => act(action, { trackId: player.song.id, position: Math.round(player.position * 1000), capturedAt: serverNow() ?? 0 });
+const timed = (action) => act(action, { trackId: idOf(player.song), position: Math.round(player.position * 1000), capturedAt: serverNow() ?? 0 });
 const ahead = () => player.queue.slice(player.index + 1, player.index + 51).map(toTrack);
 
 const tellSong = () => {

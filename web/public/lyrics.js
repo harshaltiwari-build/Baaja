@@ -49,12 +49,13 @@ const find = async (song, duration) => {
 };
 
 export const getLyrics = (song, duration) => {
-  if (!cache.has(song.id)) {
+  const key = `${song.id} ${song.using?.id ?? ''} ${song.using?.duration ?? ''}`;
+  if (!cache.has(key)) {
     const job = find(song, duration);
-    cache.set(song.id, job);
-    job.catch(() => cache.delete(song.id));
+    cache.set(key, job);
+    job.catch(() => cache.delete(key));
   }
-  return cache.get(song.id);
+  return cache.get(key);
 };
 
 /** The line being sung at [time], or -1 before the first. */
