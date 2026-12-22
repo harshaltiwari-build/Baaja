@@ -1,5 +1,5 @@
 // Pictures to share: a few lines of lyrics, or a recap of what you played.
-import { h, openDialog, saveFile, toast } from './ui.js';
+import { h, openDialog, saveFile, toast, whenClosed } from './ui.js';
 
 const INK = '#17151f';
 const FONT = '"Space Grotesk", sans-serif';
@@ -81,7 +81,7 @@ const showCard = async (el, title, name) => {
     button('Save picture', () => { saveFile(file.name, blob); toast('Saved to your downloads'); }, true),
     navigator.clipboard?.write && button('Copy', () => navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => toast('Picture copied'), () => toast('This browser can’t copy pictures'))),
     navigator.canShare?.({ files: [file] }) && button('Share', () => navigator.share({ files: [file] }).catch(() => {}))));
-  document.getElementById('dialog').addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+  whenClosed(() => URL.revokeObjectURL(url));
 };
 
 export const lyricCard = async (song, lines, background = '#fff6d6') => {

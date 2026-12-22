@@ -6,7 +6,7 @@ import { go } from './nav.js';
 import { getLyrics, lineAt } from './lyrics.js';
 import { needsRomanizing, romanize } from './romanize.js';
 import { onSleepChange, sleepDialog, sleeping } from './timers.js';
-import { button, like, markCurrent, menuButton, newPlaylist, people, picture, share, songActions } from './kit.js';
+import { button, like, likeButton, markCurrent, menuButton, newPlaylist, people, picture, share, songActions } from './kit.js';
 import { clock, h, icon, openDialog, openMenu, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,11 +29,11 @@ const drawSong = () => {
   now.classList.toggle('square', Boolean(song) && !isWide(song));
   now.classList.toggle('none', !song);
   $('art').replaceChildren(...(song?.thumb ? [h('img', { src: song.thumb, alt: '', referrerpolicy: 'no-referrer' })] : []));
-  $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : '';
-  $('who').replaceChildren(...(song ? [
-    h('div', { class: 'words' }, h('b', { title: song.title }, song.title), h('span', {}, people(song))),
-    h('div', { class: 'acts' }, button('Share', () => share(song), { glyph: 'share', kind: 'small' }), likePill(song)),
-  ] : []));
+  $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
+  const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.title), h('span', {}, people(song)));
+  $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song)] : []));
+  $('big').replaceChildren(...(song ? [words(), h('div', { class: 'acts' }, likePill(song), button('Share', () => share(song), { glyph: 'share', kind: 'small' }))] : []));
+  drawNext();
   $('info').hidden = !song || song.type === 'episode';
   drawIdle();
   markCurrent();
@@ -62,19 +62,19 @@ const drawKeys = () => {
   keys.replaceChildren(
     round('previous', 'Previous song', () => player.previous()),
     round('shuffle', 'Shuffle', () => player.toggleShuffle(), { 'aria-pressed': String(player.shuffle) }),
-    round(player.playing ? 'pause' : 'play', player.playing ? 'Pause' : 'Play', () => player.toggle(), { class: `big-play${player.loading ? ' busy' : ''}`, disabled: !player.song }),
+    round(player.playing || player.loading ? 'pause' : 'play', player.playing || player.loading ? 'Pause' : 'Play', () => player.toggle(), { class: `big-play${player.loading ? ' busy' : ''}`, disabled: !player.song }),
     round('repeat', { off: 'Repeat is off', all: 'Repeating all', one: 'Repeating this song' }[player.repeat], () => player.cycleRepeat(), { 'aria-pressed': String(player.repeat !== 'off'), class: `plain${player.repeat === 'one' ? ' one' : ''}` }),
     round('next', 'Next song', () => player.next()),
   );
   if (focused >= 0) keys.children[focused].focus();
-  now.classList.toggle('playing', player.playing);
+  document.body.classList.toggle('playing', player.playing);
 };
 
 const rates = () => openMenu($('extra').firstElementChild, [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => [`${r}×`, () => player.setRate(r), r === store.settings.rate ? 'check' : 'tune']));
 
 const drawPills = () => {
   const left = sleeping();
-  const pill = (name, label, glyph) => h('button', { type: 'button', class: 'pill small', 'aria-pressed': String(open === name), onclick: () => showPanel(open === name ? null : name) }, icon(glyph), label);
+  const pill = (name, label, glyph) => round(glyph, label, () => showPanel(open === name ? null : name), { 'aria-pressed': String(open === name) });
   $('lyrics-pill').replaceChildren(pill('lyrics', 'Lyrics', 'lyrics'));
   $('queue-pill').replaceChildren(pill('queue', 'Queue', 'list'));
   $('sleep').replaceChildren(left || left === 0 ? (left === 'song' ? '1 song' : clock(left)) : icon('moon'));
@@ -108,12 +108,22 @@ const drawVolume = () => {
   volume.value = player.muted ? 0 : store.settings.volume;
   fill(volume);
   $('mute').replaceChildren(icon(player.muted || !store.settings.volume ? 'muted' : 'volume'));
-  $('mute').setAttribute('aria-label', player.muted ? 'Unmute' : 'Mute');
+  $('mute').title = player.muted ? 'Unmute' : 'Mute';
+  $('mute').setAttribute('aria-label', $('mute').title);
 };
 volume.addEventListener('input', () => player.setVolume(Number(volume.value)));
 $('mute').addEventListener('click', () => player.toggleMute());
 
 // ---------- Queue ----------
+
+// The song after this one, under the cover.
+const drawNext = () => {
+  const song = player.queue[player.index + 1];
+  $('upnext').hidden = !song || open !== null;
+  if (!song) return;
+  $('upnext').replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Next in queue'), h('button', { type: 'button', class: 'more', onclick: () => showPanel('queue') }, 'Open queue')),
+    h('button', { type: 'button', class: 'pick', 'aria-label': `Play ${song.title}`, onclick: () => player.next() }, picture(song), h('span', { class: 'words' }, h('b', {}, song.title), h('span', {}, song.artists?.map((a) => a.name).join(', ') ?? ''))));
+};
 
 const saveQueue = () => newPlaylist(player.queue);
 
@@ -179,7 +189,7 @@ const drawPeek = () => {
   peek.hidden = !words?.synced || open !== null;
   if (peek.hidden) return;
   const line = words.lines[Math.max(0, at)]?.words;
-  peek.replaceChildren(h('b', {}, line || '♪'), h('span', {}, words.lines[Math.max(0, at) + 1]?.words ?? ''));
+  peek.replaceChildren(h('small', {}, 'Lyrics'), h('b', {}, line || '♪'), h('span', {}, words.lines[Math.max(0, at) + 1]?.words ?? ''));
 };
 
 const shiftLyrics = (by) => {
@@ -201,7 +211,7 @@ const pickLines = () => {
     } }, line))),
     h('div', { class: 'tools' },
       button('Make picture', () => { if (!chosen.size) return; close(); lyricCard(song, [...chosen].sort((a, b) => a - b).map((i) => lines[i])); }, { kind: 'primary' }),
-      button('Copy text', () => { if (!chosen.size) return; navigator.clipboard.writeText([...chosen].sort((a, b) => a - b).map((i) => lines[i]).join('\n')).then(() => toast('Lyrics copied')); close(); })));
+      button('Copy text', () => { if (!chosen.size) return; navigator.clipboard.writeText([...chosen].sort((a, b) => a - b).map((i) => lines[i]).join('\n')).then(() => toast('Lyrics copied'), () => toast('Copying is blocked in this browser')); close(); })));
 };
 
 const drawLyrics = () => {
@@ -251,6 +261,7 @@ const showPanel = (name) => {
   panel.hidden = !name;
   drawPills();
   drawPeek();
+  drawNext();
   if (name === 'queue') { drawQueue(); panel.scrollTop = 0; }
   if (name === 'lyrics') drawLyrics();
 };
@@ -258,11 +269,16 @@ const showPanel = (name) => {
 const setFull = (on) => {
   document.body.classList.toggle('full', on);
   $('grow').replaceChildren(icon(on ? 'shrink' : 'expand'));
-  $('grow').setAttribute('aria-label', on ? 'Make the player smaller' : 'Open the full player');
+  $('grow').title = on ? 'Make the player smaller' : 'Open the full player';
+  $('grow').setAttribute('aria-label', $('grow').title);
   if (on && !open) showPanel(words ? 'lyrics' : 'queue');
   if (!on) showPanel(null);
 };
-export const leaveFull = () => document.body.classList.contains('full') && setFull(false);
+// Before moving to a page: on narrow windows lyrics and queue cover it, so they close too.
+export const leaveFull = () => {
+  if (document.body.classList.contains('full')) setFull(false);
+  else if (open && matchMedia('(max-width: 1000px)').matches) showPanel(null);
+};
 export const toggleFull = () => setFull(!document.body.classList.contains('full'));
 
 export const startNowPlaying = () => {
@@ -280,7 +296,7 @@ export const startNowPlaying = () => {
   player.addEventListener('state', () => { drawKeys(); markCurrent(); onTitle(); });
   player.addEventListener('time', () => { drawTime(); followLyrics(); });
   player.addEventListener('volume', drawVolume);
-  player.addEventListener('queue', () => { if (open === 'queue') drawQueue(); });
+  player.addEventListener('queue', () => { drawNext(); if (open === 'queue') drawQueue(); });
   player.addEventListener('slept', drawPills);
   player.addEventListener('say', (e) => toast(e.detail));
   setFull(false);
@@ -289,4 +305,4 @@ export const startNowPlaying = () => {
   drawVolume();
 };
 
-export const drawLike = () => { if (player.song) $('who').querySelector('.likes')?.replaceWith(likePill(player.song)); };
+export const drawLike = () => { if (player.song) $('big').querySelector('.likes')?.replaceWith(likePill(player.song)); };

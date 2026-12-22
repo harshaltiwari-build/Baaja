@@ -5,10 +5,11 @@ const PLAYING = 1;
 const PAUSED = 2;
 const ENDED = 0;
 const BUFFERING = 3;
+const UNSTARTED = -1;
 const MAX_FAILURES = 3;
 
 export const api = async (path, params = {}) => {
-  const response = await fetch(`/api/${path}?${new URLSearchParams(params)}`);
+  const response = await fetch(`/api/${path}?${new URLSearchParams(params)}`).catch(() => { throw new Error('No connection. Check your internet and try again.'); });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error ?? 'Something went wrong');
   return body;
@@ -184,6 +185,8 @@ class Player extends EventTarget {
       if (this.#yt.getPlaybackRate() !== store.settings.rate) this.#yt.setPlaybackRate(store.settings.rate);
       this.#tick();
     }
+    // A new song passes through "not started" for a moment; staying there means the browser held it back.
+    if (state === UNSTARTED) setTimeout(() => { if (!this.playing && !this.loading) this.#tell('state'); }, 1500);
     if (state === PLAYING || state === PAUSED || state === BUFFERING) {
       this.#announce();
       this.#tell('state');
@@ -280,7 +283,9 @@ class Player extends EventTarget {
     const { items = [] } = await api('radio', { id: seed.playId ?? seed.id }).catch(() => ({}));
     if (!this.queue.includes(seed)) return;
     const have = new Set(this.queue.map((s) => s.id));
-    this.queue.push(...store.allowed(items).filter((s) => !have.has(s.id)).map(entry));
+    const similar = store.allowed(items).filter((s) => !have.has(s.id)).map(entry);
+    this.queue.push(...similar);
+    if (this.#straightOrder) this.#straightOrder = [...this.#straightOrder, ...similar];
     this.#save();
     this.#tell('queue');
   }
@@ -347,7 +352,7 @@ class Player extends EventTarget {
   }
 
   /** Plays or pauses; [on] picks which, otherwise it switches. */
-  toggle(on = !this.playing) {
+  toggle(on = !this.playing && !this.loading) {
     if (!this.song || !this.#yt?.playVideo) return;
     this.#asked = true;
     this.#listen ??= { song: this.song, at: Date.now(), seconds: 0, saved: 0 };
@@ -396,8 +401,14 @@ class Player extends EventTarget {
       this.#straightOrder = this.queue;
       this.queue = [...done, ...mixed(ahead)];
     } else if (this.#straightOrder) {
-      const place = new Map(this.#straightOrder.map((s, i) => [s, i]));
-      this.queue = [...done, ...ahead.sort((a, b) => (place.get(a) ?? Infinity) - (place.get(b) ?? Infinity) || 0)];
+      // Back to the list as it was, without songs removed since; songs added since stay right after this one.
+      const { song } = this;
+      const here = new Set(this.queue);
+      const before = new Set(this.#straightOrder);
+      const straight = this.#straightOrder.filter((s) => here.has(s));
+      if (!before.has(song)) straight.unshift(song);
+      this.index = straight.indexOf(song);
+      this.queue = straight.toSpliced(this.index + 1, 0, ...ahead.filter((s) => !before.has(s)));
       this.#straightOrder = null;
     }
     this.#queueChanged();

@@ -134,6 +134,9 @@ export const importPage = () => {
   let stop = false;
   const say = (...nodes) => status.replaceChildren(...nodes);
 
+  // Someone who moved on to another page meanwhile stays there.
+  const finish = (id) => status.isConnected && go(`/playlist/${id}`);
+
   const match = async (name, tracks) => {
     stop = false;
     const bar = h('progress', { max: tracks.length, value: 0 });
@@ -164,7 +167,7 @@ export const importPage = () => {
     if (!songs.length) return say(h('p', {}, 'None of those songs were found on YouTube Music.'));
     const { id } = store.createPlaylist(name, songs);
     toast(`Imported ${songs.length} of ${count(tracks.length, 'song')}`);
-    go(`/playlist/${id}`);
+    finish(id);
   };
 
   const fromLink = async (link) => {
@@ -183,7 +186,7 @@ export const importPage = () => {
         if (!songs.length) throw new Error('No songs found there. The playlist may be private.');
         const { id } = store.createPlaylist(page.title || 'YouTube playlist', songs);
         toast(`Imported ${count(songs.length, 'song')}`);
-        return go(`/playlist/${id}`);
+        return finish(id);
       }
       const { title, tracks } = await api('import', { url: link });
       await match(title, tracks);

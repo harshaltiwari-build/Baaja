@@ -2,10 +2,10 @@
 import { api, player } from './player.js';
 import { onStore, store } from './store.js';
 import { antakshariPage } from './antakshari.js';
-import { empty, like, markCurrent } from './kit.js';
+import { empty, like, markCurrent, newPlaylist, picture } from './kit.js';
 import { historyPage, importPage, libraryPage, likedPage, playlistPage, recapPage, statsPage, topPage } from './library.js';
 import { heardPage, listenPage } from './listen.js';
-import { go, onShow, refresh } from './nav.js';
+import { browsePath, go, onShow, refresh } from './nav.js';
 import { drawLike, leaveFull, onSong, startNowPlaying, toggleFull } from './nowplaying.js';
 import { browsePage, explorePage, homePage, moodsPage, searchPage, songPage, welcomePage } from './pages.js';
 import { settingsPage } from './settings.js';
@@ -68,10 +68,12 @@ const PAGES = {
 };
 const WITH_ID = { browse: browsePage, song: songPage, playlist: playlistPage };
 
+const decoded = (part) => { try { return decodeURIComponent(part); } catch { return part; } };
+
 const route = () => {
   const { pathname, searchParams } = new URL(location.href);
   const [, page, id] = pathname.split('/');
-  if (id && Object.hasOwn(WITH_ID, page)) return ['', () => WITH_ID[page](decodeURIComponent(id), searchParams)];
+  if (id && Object.hasOwn(WITH_ID, page)) return ['', () => WITH_ID[page](decoded(id), searchParams)];
   if (!id && Object.hasOwn(PAGES, page)) return [PAGES[page][0], () => PAGES[page][1](null, searchParams)];
   return ['Not found', () => [empty('Page not found', 'That address doesn’t lead anywhere.', h('a', { class: 'pill primary', href: '/' }, 'Go home'))]];
 };
@@ -97,10 +99,13 @@ const show = async ({ keepScroll = false } = {}) => {
   clearTimeout(slow);
   if (mine !== visit) return;
   main.replaceChildren(...content.flat().filter(Boolean));
+  if (!main.querySelector('h1')) main.querySelector('h2')?.setAttribute('aria-level', '1');
   main.scrollTop = keepScroll ? top : 0;
-  pageTitle = title || main.querySelector('h1')?.textContent || 'Baaja';
+  pageTitle = title || main.querySelector('h1, h2')?.textContent || 'Baaja';
   drawTitle();
   markCurrent();
+  // The clicked link may be gone by now, so the keyboard continues from the new page.
+  if (!keepScroll && mine > 1 && document.activeElement === document.body) main.focus({ preventScroll: true });
 };
 onShow(show);
 
@@ -111,20 +116,50 @@ document.addEventListener('click', (e) => {
   leaveFull();
   go(link.getAttribute('href'));
 });
-addEventListener('popstate', () => show());
+addEventListener('popstate', () => { $('dialog').close(); show(); });
 
 const drawTitle = () => {
   const song = player.song;
   document.title = song && player.playing ? `${song.title} • ${song.artists?.[0]?.name ?? 'Baaja'}` : `${pageTitle} • Baaja`;
 };
 
+const LINKS = [['/', 'Home', 'home', 'phone-only'], ['/explore', 'Explore', 'explore'], ['/together', 'Together', 'people'], ['/library', 'Library', 'library', 'phone-only'], ['/antakshari', 'Antakshari', 'game', 'minor'], ['/stats', 'Statistics', 'chart', 'minor']];
+$('nav').replaceChildren(...LINKS.map(([href, label, glyph, kind]) => h('a', { href, title: label, class: kind }, icon(glyph), h('span', {}, label))));
+
 const drawNav = () => {
-  const links = [['/', 'Home', 'home'], ['/explore', 'Explore', 'explore'], ['/together', 'Together', 'people'], ['/library', 'Library', 'library'], null,
-    ['/liked', 'Liked songs', 'heart'], ['/history', 'History', 'clock'], ['/stats', 'Statistics', 'chart'], ['/antakshari', 'Antakshari', 'game'], ['/settings', 'Settings', 'gear'], !installed() && ['/install', 'Install app', 'install']];
-  $('nav').replaceChildren(
-    ...links.filter((l) => l !== false).map((l, i) => (l ? h('a', { href: l[0], title: l[1], class: i > 4 ? 'minor' : '', 'aria-current': location.pathname === l[0] ? 'page' : null }, icon(l[2]), h('span', {}, l[1])) : h('hr'))),
-    h('div', { class: 'mine' }, store.playlists.slice(0, 30).map((p) => h('a', { href: `/playlist/${p.id}`, 'aria-current': location.pathname === `/playlist/${p.id}` ? 'page' : null }, h('span', {}, p.name)))),
-  );
+  $('install').hidden = installed();
+  for (const a of document.querySelectorAll('.side a, .corner a, #home')) {
+    if (a.getAttribute('href') === location.pathname) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+};
+
+// ---------- Your library, beside every page ----------
+
+const KINDS = { playlist: 'Playlist', album: 'Album', artist: 'Artist', podcast: 'Podcast' };
+let kind = null;
+
+const drawLibrary = () => {
+  const line = (href, art, title, text) => h('li', {}, h('a', { href, title }, art, h('span', { class: 'words' }, h('b', {}, title), h('span', {}, text))));
+  const songs = (n) => `${n} song${n === 1 ? '' : 's'}`;
+  const things = [
+    ...store.playlists.map((p) => ({ type: 'playlist', at: p.at, href: `/playlist/${p.id}`, title: p.name, text: `Playlist • ${songs(p.songs.length)}`, art: p.songs[0]?.thumb ? picture(p.songs[0]) : h('span', { class: 'art tile mint' }, icon('list')) })),
+    ...[...store.saved, ...store.artists].map((i) => ({ type: i.type, at: i.at, href: browsePath(i.id), title: i.title, text: KINDS[i.type] ?? '', art: picture(i) })),
+  ].filter((t) => !kind || t.type === kind).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)).slice(0, 200);
+  $('mine').replaceChildren(
+    h('div', { class: 'head' }, h('a', { href: '/library', title: 'Your library' }, icon('library'), h('h2', {}, 'Your library')),
+      h('a', { class: 'plain', href: '/history', 'aria-label': 'History', title: 'History' }, icon('clock')),
+      h('button', { type: 'button', class: 'plain', 'aria-label': 'New playlist', title: 'New playlist', onclick: () => newPlaylist() }, icon('plus'))),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Show' }, [['playlist', 'Playlists'], ['artist', 'Artists'], ['album', 'Albums']].map(([value, label]) =>
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === value), onclick: (e) => {
+        const at = [...e.currentTarget.parentElement.children].indexOf(e.currentTarget);
+        kind = kind === value ? null : value;
+        drawLibrary();
+        $('mine').querySelectorAll('.chip')[at].focus();
+      } }, label))),
+    h('ul', {}, (!kind || kind === 'playlist') && line('/liked', h('span', { class: 'art tile pink' }, icon('heart', true)), 'Liked songs', `Playlist • ${songs(store.liked.length)}`), things.map((t) => line(t.href, t.art, t.title, t.text)),
+      !things.length && h('li', { class: 'quiet' }, kind === 'artist' ? 'Follow an artist to see them here.' : kind === 'album' ? 'Save an album to see it here.' : 'Press + to make your first playlist.')));
+  drawNav();
 };
 
 // ---------- Search box ----------
@@ -180,6 +215,9 @@ box.addEventListener('blur', hideSuggestions);
 $('search').addEventListener('submit', (e) => { e.preventDefault(); runSearch(box.value); });
 
 $('mic').append(icon('mic'));
+$('home').append(icon('home'));
+$('gear').append(icon('tune'));
+$('install').append(icon('install'), 'Install app');
 
 // ---------- Theme, keyboard, changes ----------
 
@@ -221,12 +259,14 @@ document.addEventListener('keydown', (e) => {
     f: toggleFull,
     Escape: leaveFull,
   };
-  if (!actions[e.key]) return;
+  const action = actions[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (!action) return;
   e.preventDefault();
-  actions[e.key]();
+  action();
 });
 
 const LISTS = /^\/(library|liked|playlist\/)/;
+let warned = false;
 onStore((what) => {
   if (what === 'liked') {
     for (const b of document.querySelectorAll('[data-like]')) {
@@ -237,7 +277,11 @@ onStore((what) => {
     }
     drawLike();
   }
-  if (what === 'playlists') drawNav();
+  if (['liked', 'playlists', 'saved', 'artists'].includes(what)) drawLibrary();
+  if (what === 'full' && !warned) {
+    warned = true;
+    toast('This browser’s storage is full. New changes won’t be kept.');
+  }
   if (['liked', 'playlists', 'saved', 'artists', 'episodes'].includes(what) && LISTS.test(location.pathname)) refresh();
 });
 
@@ -254,5 +298,6 @@ onSong(drawTitle);
 drawTheme();
 startNowPlaying();
 player.start();
+drawLibrary();
 show();
 resumeRoom();

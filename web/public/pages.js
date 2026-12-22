@@ -162,7 +162,7 @@ export const explorePage = async () => {
 export const moodsPage = async () => [h('h1', {}, 'Moods and genres'), ...(await api('moods')).groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods)))];
 
 export const searchPage = async (params) => {
-  const q = params.get('q')?.trim() ?? '';
+  const q = params.get('q')?.trim().slice(0, 120) ?? '';
   const filter = params.get('filter') ?? '';
   document.getElementById('q').value = q;
   if (!q) return explorePage();

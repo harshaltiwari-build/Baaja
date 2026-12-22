@@ -32,9 +32,22 @@ const write = (key, value) => {
     localStorage.setItem(`baaja.${key}`, JSON.stringify(value));
   } catch {
     // Storage is full or blocked: the change still holds until the page closes.
+    events.dispatchEvent(new CustomEvent('change', { detail: 'full' }));
   }
   events.dispatchEvent(new CustomEvent('change', { detail: key }));
 };
+
+// Another tab changed something: take it over, or this tab would write its old copy back.
+globalThis.addEventListener?.('storage', ({ key }) => {
+  const names = key ? [key.replace('baaja.', '')] : Object.keys(KEYS);
+  for (const name of names) {
+    if (!Object.hasOwn(KEYS, name) || name === 'session') continue;
+    data[name] = read(name, KEYS[name]);
+    if (name === 'settings') data.settings = { ...DEFAULTS, ...data.settings };
+    events.dispatchEvent(new CustomEvent('change', { detail: name }));
+  }
+  dispatchEvent(new Event('baaja-theme'));
+});
 
 const slim = ({ type, id, title, subtitle, artists, album, duration, thumb, explicit, video, playId }) => ({
   type: type === 'episode' ? 'episode' : 'song', id, title, artists: artists ?? [], album, duration, thumb, explicit, video, playId, ...(type === 'episode' && { subtitle }),
@@ -85,7 +98,12 @@ export const store = {
     const last = data.plays.at(-1);
     const entry = [song.id, at, Math.round(seconds)];
     if (last?.[1] === at) return write('plays', [...data.plays.slice(0, -1), entry]);
-    write('plays', [...data.plays, entry].slice(-MAX_PLAYS));
+    const plays = [...data.plays, entry].slice(-MAX_PLAYS);
+    if (plays.length <= data.plays.length) {
+      const kept = new Set(plays.map((p) => p[0]));
+      write('songs', Object.fromEntries(Object.entries(data.songs).filter(([id]) => kept.has(id))));
+    }
+    write('plays', plays);
   },
   forget(at) { write('plays', data.plays.filter((p) => p[1] !== at)); },
   clearHistory() { write('plays', []); write('songs', {}); write('recent', []); },
@@ -116,7 +134,8 @@ export const store = {
     for (const [key, empty] of Object.entries(KEYS)) {
       const value = file.data[key];
       if (key === 'session' || value === undefined || value === null || Array.isArray(value) !== Array.isArray(empty) || typeof value !== 'object') continue;
-      write(key, key === 'settings' ? { ...DEFAULTS, ...value } : value);
+      const good = (item) => (key === 'searches' ? typeof item === 'string' : item && typeof item === 'object' && (key !== 'playlists' || Array.isArray(item.songs)) && (key !== 'alarms' || Array.isArray(item.days)));
+      write(key, key === 'settings' ? { ...DEFAULTS, ...value } : Array.isArray(value) ? value.filter(good) : value);
     }
   },
 };

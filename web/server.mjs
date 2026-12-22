@@ -54,6 +54,8 @@ const overLimit = (req) => {
   return count > LIMIT;
 };
 
+const readable = (path) => { try { return decodeURIComponent(path); } catch { return '/index.html'; } };
+
 const readBody = async (req) => {
   let body = '';
   for await (const part of req) {
@@ -84,9 +86,9 @@ const server = createServer(async (req, res) => {
       return res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, HEADERS).end();
-    await sendFile(res, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname), req.method === 'HEAD');
+    await sendFile(res, readable(url.pathname === '/' ? '/index.html' : url.pathname), req.method === 'HEAD');
   } catch (error) {
-    if (!(error instanceof URIError) && error.code !== 'ERR_INVALID_URL') console.error(error);
+    if (error.code !== 'ERR_INVALID_URL') console.error(error);
     if (!res.headersSent) res.writeHead(400, HEADERS);
     res.end();
   }

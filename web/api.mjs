@@ -20,7 +20,7 @@ const clientVersion = () => `1.${new Date(Date.now() - 864e5).toISOString().slic
 class BadRequest extends Error {}
 
 const need = (value, pattern, name) => {
-  if (!value || !pattern.test(value)) throw new BadRequest(`Missing or wrong "${name}"`);
+  if (!value || !pattern.test(value)) throw new BadRequest(`This link or search is not valid (${name})`);
   return value;
 };
 
@@ -118,7 +118,7 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN' } = {}) => {
       try {
         const { signature, ms } = await request.json().catch(() => ({}));
         need(signature, /^data:audio\/vnd\.shazam\.sig;base64,[\w+/=]{60,60000}$/, 'signature');
-        if (!Number.isInteger(ms) || ms < 1000 || ms > 20_000) throw new BadRequest('Missing or wrong "ms"');
+        if (!Number.isInteger(ms) || ms < 1000 || ms > 20_000) throw new BadRequest('This recording is not valid');
         return json({ match: await recognize(signature, ms, fetch) }, 200);
       } catch (error) {
         if (error instanceof BadRequest) return json({ error: error.message }, 400);
@@ -139,7 +139,7 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN' } = {}) => {
     } catch (error) {
       if (error instanceof BadRequest) return json({ error: error.message }, 400);
       console.error(`${name}:`, error.message);
-      return json({ error: 'YouTube Music is not answering right now' }, 502);
+      return json({ error: name === 'import' ? 'That playlist could not be read. Check that it is public and try again.' : 'YouTube Music is not answering right now' }, 502);
     }
   };
 };

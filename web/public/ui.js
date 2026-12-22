@@ -105,6 +105,9 @@ export const closeMenu = (refocus = false) => {
 };
 
 export const openMenu = (owner, entries) => {
+  const again = !menu.hidden && menuOwner === owner;
+  closeMenu(again);
+  if (again) return;
   menuOwner = owner;
   owner.setAttribute('aria-expanded', 'true');
   menu.replaceChildren(
@@ -138,6 +141,16 @@ addEventListener('resize', () => closeMenu());
 const dialog = document.getElementById('dialog');
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
+// A close event arrives late, so one from the dialog shown before this one is ignored.
+export const whenClosed = (done) => {
+  const check = () => {
+    if (dialog.open) return;
+    dialog.removeEventListener('close', check);
+    done();
+  };
+  dialog.addEventListener('close', check);
+};
+
 export const openDialog = (title, ...content) => {
   dialog.setAttribute('aria-label', title);
   dialog.replaceChildren(
@@ -152,8 +165,8 @@ export const openDialog = (title, ...content) => {
 /** A yes/no question in the app's own dialog. */
 export const confirm = (title, body, action) =>
   new Promise((resolve) => {
-    const close = openDialog(title, h('p', { class: 'quiet' }, body), h('button', { type: 'button', class: 'pill danger', onclick: () => { resolve(true); close(); } }, action));
-    dialog.addEventListener('close', () => resolve(false), { once: true });
+    const close = openDialog(title, h('p', { class: 'quiet' }, body), h('div', { class: 'tools' }, h('button', { type: 'button', class: 'pill danger', onclick: () => { resolve(true); close(); } }, action), h('button', { type: 'button', class: 'pill', onclick: () => close() }, 'Cancel')));
+    whenClosed(() => resolve(false));
   });
 
 /** Saves text or an image as a file on the person's computer. */
@@ -181,5 +194,5 @@ export const askName = (title, action, value = '', label = 'Playlist name') =>
       close();
     } }, input, h('button', { type: 'submit', class: 'pill primary' }, action)));
     input.select();
-    dialog.addEventListener('close', () => resolve(null), { once: true });
+    whenClosed(() => resolve(null));
   });

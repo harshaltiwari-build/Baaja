@@ -73,7 +73,7 @@ export const settingsPage = () => {
   } });
   const groups = [
     group('Appearance',
-      pick('theme', 'Theme', '', [[null, 'Match my computer'], ['light', 'Light'], ['dark', 'Dark']], retheme),
+      pick('theme', 'Theme', '', [[null, 'Same as computer'], ['light', 'Light'], ['dark', 'Dark']], retheme),
       flag('black', 'Pure black', 'Makes the dark theme fully black', { after: retheme }),
       flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme })),
     group('Playback',

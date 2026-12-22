@@ -147,13 +147,17 @@ export const songRow = (songs, at, { number, extra, from, onpick } = {}) => {
 export const songList = (songs, options = {}) =>
   h('ol', { class: `songs${options.compact ? ' compact' : ''}` }, songs.slice(0, options.limit).map((_, i) => songRow(songs, i, options)));
 
+let kept = null;
 /** A list with search, sorting and picking several songs at once. [remove] adds "Remove" for the picked ones. */
 export const songTable = (all, { sorts = true, remove, removeLabel = 'Remove', ...options } = {}) => {
-  let query = '';
-  let order = 'added';
+  // Redrawing the same page, after a like for example, keeps what was typed and sorted.
+  const same = kept?.path === location.pathname && kept.holder.isConnected;
+  let { query, order } = same ? kept : { query: '', order: 'added' };
+  let shown = all;
   let picking = false;
   const picked = new Map();
   const holder = h('div');
+  const remember = () => { kept = { path: location.pathname, holder, query, order }; };
   const bar = h('div', { class: 'picked', hidden: true });
   const compare = { title: (a, b) => a.title.localeCompare(b.title), artist: (a, b) => names(a).localeCompare(names(b)), length: (a, b) => (a.duration ?? 0) - (b.duration ?? 0) };
 
@@ -162,7 +166,7 @@ export const songTable = (all, { sorts = true, remove, removeLabel = 'Remove', .
     bar.hidden = !picking;
     const act = (label, glyph, action) => button(label, () => { action(songs); setPicking(false); }, { glyph, kind: 'small', disabled: !songs.length });
     bar.replaceChildren(h('b', {}, `${songs.length} selected`),
-      button(songs.length === all.length ? 'Select none' : 'Select all', () => { const every = songs.length < all.length; picked.clear(); if (every) all.forEach((s) => picked.set(s.id, s)); draw(); }, { kind: 'small' }),
+      button(shown.every((s) => picked.has(s.id)) ? 'Select none' : 'Select all', () => { const every = !shown.every((s) => picked.has(s.id)); picked.clear(); if (every) shown.forEach((s) => picked.set(s.id, s)); draw(); }, { kind: 'small' }),
       act('Play', 'play', (s) => player.play(s, 0, { shuffle: false })), act('Play next', 'next', (s) => { player.playNext(...s); toast('Plays next'); }), act('Queue', 'list', (s) => { player.add(...s); toast('Added to queue'); }),
       act('Playlist', 'plus', (s) => pickPlaylist(...s)), act('Like', 'heart', (s) => { s.filter((x) => !store.isLiked(x.id)).forEach((x) => store.toggleLike(x)); toast('Added to liked songs'); }),
       ...(remove ? [act(removeLabel, 'trash', remove)] : []), button('Done', () => setPicking(false), { kind: 'small' }));
@@ -172,6 +176,8 @@ export const songTable = (all, { sorts = true, remove, removeLabel = 'Remove', .
     let songs = wanted ? all.filter((s) => `${s.title} ${names(s)} ${s.album?.name ?? ''}`.toLowerCase().includes(wanted)) : [...all];
     if (compare[order]) songs.sort(compare[order]);
     if (order === 'reverse') songs = songs.reverse();
+    shown = songs;
+    remember();
     holder.replaceChildren(songs.length ? songList(songs, { ...options, onpick: picking && ((song, on) => { on ? picked.set(song.id, song) : picked.delete(song.id); drawBar(); }) }) : h('p', { class: 'quiet' }, 'No songs match that.'));
     for (const [i, input] of [...holder.querySelectorAll('input[type="checkbox"]')].entries()) input.checked = picked.has(songs[i].id);
     drawBar();
@@ -179,9 +185,9 @@ export const songTable = (all, { sorts = true, remove, removeLabel = 'Remove', .
   };
   const setPicking = (on) => { picking = on; picked.clear(); draw(); };
   const tools = h('div', { class: 'filterbar' },
-    all.length > 8 && h('input', { type: 'search', placeholder: 'Find in this list', 'aria-label': 'Find in this list', oninput: (e) => { query = e.target.value; draw(); } }),
+    all.length > 8 && h('input', { type: 'search', placeholder: 'Find in this list', 'aria-label': 'Find in this list', value: query, oninput: (e) => { query = e.target.value; draw(); } }),
     sorts && all.length > 2 && h('select', { 'aria-label': 'Sort by', onchange: (e) => { order = e.target.value; draw(); } },
-      [['added', 'Default order'], ['reverse', 'Reversed'], ['title', 'Title'], ['artist', 'Artist'], ['length', 'Length']].map(([value, label]) => h('option', { value }, label))),
+      [['added', 'Default order'], ['reverse', 'Reversed'], ['title', 'Title'], ['artist', 'Artist'], ['length', 'Length']].map(([value, label]) => h('option', { value, selected: value === order }, label))),
     button('Select', () => setPicking(!picking), { glyph: 'check', kind: 'small' }));
   draw();
   return h('div', {}, tools, bar, holder);
@@ -208,7 +214,7 @@ export const playPage = async (item, shuffle = false) => {
   }
 };
 
-export const card = (item) => h('div', { class: 'card' }, h('a', { href: browsePath(item.id) }, picture(item), h('b', {}, item.title), h('span', {}, item.subtitle ?? '')), cardMenu(item));
+export const card = (item) => h('div', { class: 'card' }, h('a', { href: browsePath(item.id) }, picture(item), h('b', {}, item.title), h('span', {}, item.subtitle ?? '')), h('button', { type: 'button', class: 'quick', 'aria-label': `Play ${item.title}`, onclick: () => playPage(item) }, icon('play')), cardMenu(item));
 
 export const heading = (title, ...tools) => h('div', { class: 'head' }, h('h2', {}, title), ...tools);
 
