@@ -1,7 +1,7 @@
 // Keeps a copy of the app itself so it opens without internet. Music and search always need the network.
-const CACHE = 'baaja-18';
+const CACHE = 'baaja-19';
 const SHELL = ['/', '/app.css', '/wave.svg', '/manifest.webmanifest', '/icons/icon-192.png',
-  ...['account', 'antakshari', 'app', 'cards', 'google', 'kit', 'library', 'listen', 'lyrics', 'nav', 'nowplaying', 'pages', 'player', 'proto', 'romanize', 'settings', 'shazam', 'similar', 'store', 'takeout', 'timers', 'together', 'ui', 'versions'].map((name) => `/${name}.js`)];
+  ...['account', 'antakshari', 'app', 'cards', 'google', 'kit', 'library', 'listen', 'lyrics', 'merge', 'nav', 'nowplaying', 'pages', 'player', 'proto', 'romanize', 'settings', 'shazam', 'similar', 'store', 'sync', 'takeout', 'timers', 'together', 'ui', 'versions'].map((name) => `/${name}.js`)];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -13,7 +13,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || /^\/(api|auth)\//.test(url.pathname)) return;
   const key = e.request.mode === 'navigate' ? '/' : e.request;
   // Network first, so an update shows on the next open instead of an old copy.
   e.respondWith(

@@ -24,7 +24,7 @@ const need = (value, pattern, name) => {
   return value;
 };
 
-export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = null } = {}) => {
+export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = false } = {}) => {
   const cache = new Map();
   let refusedUntil = 0; // YouTube refuses 'next' to some servers; asking again and again only makes people wait
 

@@ -4,14 +4,16 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApi } from './api.mjs';
+import { createAuth } from './auth.mjs';
 import { serveRooms } from './rooms.mjs';
 
 const ROOT = fileURLToPath(new URL('./public', import.meta.url));
 const PORT = Number(process.env.PORT ?? 4173);
 // Behind a proxy every visitor shares its address; set TRUST_PROXY=1 there to read the address it passes on.
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
-// The public ID of a Google sign-in setup, from Google Cloud. Without it the site has no sign-in.
-const GOOGLE = /^[\w-]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID ?? '') ? process.env.GOOGLE_CLIENT_ID : null;
+// A Google sign-in setup from Google Cloud. Without both the site has no sign-in.
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+const GOOGLE = /^[\w-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_CLIENT_ID?.trim() ?? '') && Boolean(GOOGLE_CLIENT_SECRET?.trim());
 const LIMIT = 120; // API calls per visitor per minute
 
 const TYPES = {
@@ -27,12 +29,12 @@ const TYPES = {
 const HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",
-    `script-src 'self' https://www.youtube.com${GOOGLE ? ' https://accounts.google.com/gsi/client' : ''}`,
-    `frame-src https://www.youtube-nocookie.com https://www.youtube.com${GOOGLE ? ' https://accounts.google.com/gsi/' : ''}`,
+    "script-src 'self' https://www.youtube.com",
+    'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
     "style-src 'self' https://fonts.googleapis.com",
     'font-src https://fonts.gstatic.com',
     "img-src 'self' data: blob: https:",
-    `connect-src 'self' https://lrclib.net https://sponsor.ajay.app wss:${GOOGLE ? ' https://www.googleapis.com https://accounts.google.com/gsi/' : ''}`,
+    `connect-src 'self' https://lrclib.net https://sponsor.ajay.app wss:${GOOGLE ? ' https://www.googleapis.com' : ''}`,
     "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
@@ -44,11 +46,13 @@ const HEADERS = {
 };
 
 const api = createApi({ region: process.env.REGION ?? 'IN', google: GOOGLE });
+const auth = GOOGLE ? createAuth({ id: GOOGLE_CLIENT_ID.trim(), secret: GOOGLE_CLIENT_SECRET.trim() }) : null;
 const calls = new Map();
 setInterval(() => calls.clear(), 60_000).unref();
 
 // Cloudflare sets its own header and drops any copy a visitor sends, so prefer it.
 const addressOf = (req) => (TRUST_PROXY && (req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for']?.split(',')[0].trim())) || req.socket.remoteAddress;
+const originOf = (req) => `${(TRUST_PROXY && req.headers['x-forwarded-proto']?.split(',')[0].trim()) || 'http'}://${req.headers.host}`;
 const overLimit = (req) => {
   const who = addressOf(req);
   const count = (calls.get(who) ?? 0) + 1;
@@ -80,12 +84,16 @@ const sendFile = async (res, path, head) => {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname.startsWith('/api/')) {
+    const isAuth = auth && url.pathname.startsWith('/auth/');
+    if (isAuth || url.pathname.startsWith('/api/')) {
       if (overLimit(req)) return res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': '60' }).end('{"error":"Too many requests, try again in a minute"}');
       const body = req.method === 'POST' ? await readBody(req) : undefined;
       if (body === null) return res.writeHead(413, HEADERS).end();
-      const answer = await api(new Request(url, { method: req.method, body }));
-      return res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+      const answer = isAuth
+        ? await auth(new Request(url, { method: req.method, headers: { cookie: req.headers.cookie ?? '', origin: req.headers.origin ?? '' } }), originOf(req))
+        : await api(new Request(url, { method: req.method, body }));
+      const cookies = answer.headers.getSetCookie();
+      return res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(cookies.length && { 'set-cookie': cookies }) }).end(await answer.text());
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, HEADERS).end();
     await sendFile(res, readable(url.pathname === '/' ? '/index.html' : url.pathname), req.method === 'HEAD');

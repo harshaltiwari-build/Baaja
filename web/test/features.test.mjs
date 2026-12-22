@@ -89,6 +89,9 @@ test('playlists from YouTube come over once, and what was removed stays away', a
   store.deletePlaylist(mine().id);
   assert.equal(store.copyPlaylist(list, [song('a'), song('d')]), 0);
   assert.equal(mine(), undefined);
-  assert.equal(store.copyPlaylist(list, [song('a')], true), 1);
-  assert.equal(mine().songs.length, 1);
+  assert.equal(store.copyPlaylist(list, [song('a'), song('b')], { again: true }), 2);
+  store.addTo(mine().id, song('added here'));
+  assert.equal(store.copyPlaylist(list, [song('b')]), 0);
+  assert.deepEqual(mine().songs.map((s) => s.id), ['b', 'added here']);
+  assert.equal(store.copyPlaylist(list, [song('b'), song('a')]), 1);
 });

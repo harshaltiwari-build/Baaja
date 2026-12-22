@@ -15,4 +15,4 @@ services:
         value: "24"
       - key: TRUST_PROXY
         value: "1"
-      # Google sign-in is off until GOOGLE_CLIENT_ID is added under Environment in Render.
+      # Google sign-in is off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added under Environment in Render.

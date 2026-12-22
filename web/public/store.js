@@ -7,7 +7,7 @@ const KEYS = {
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
   explicit: true, videos: true, podcasts: true, short: true,
-  form: 'music', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
+  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
 };
@@ -112,20 +112,24 @@ export const store = {
     const key = (id, at) => `${id} ${at}`;
     const have = new Set(data.plays.map((p) => key(p[0], p[1])));
     const fresh = plays.filter(({ song, at }) => !have.has(key(song.id, at)) && have.add(key(song.id, at)));
-    const all = [...data.plays, ...fresh.map(({ song, at }) => [song.id, at, 0])].sort((a, b) => a[1] - b[1]).slice(-MAX_PLAYS);
-    const known = { ...Object.fromEntries(fresh.map(({ song }) => [song.id, slim(song)])), ...data.songs };
+    this.putPlays([...data.plays, ...fresh.map(({ song, at }) => [song.id, at, 0])], { ...Object.fromEntries(fresh.map(({ song }) => [song.id, slim(song)])), ...data.songs });
+    const kept = new Set(data.plays.map((p) => key(p[0], p[1])));
+    return fresh.filter(({ song, at }) => kept.has(key(song.id, at))).length;
+  },
+  /** Replaces the history. [known]: song id → song. */
+  putPlays(plays, known) {
+    const all = plays.sort((a, b) => a[1] - b[1]).slice(-MAX_PLAYS);
     const songs = Object.fromEntries(all.filter(([id]) => known[id]).map(([id]) => [id, known[id]]));
     write('songs', songs);
     write('plays', all);
-    const newest = [...new Set(all.map((p) => p[0]).reverse())].map((id) => songs[id]).filter(Boolean);
-    write('recent', newest.slice(0, 100));
-    const kept = new Set(all.map((p) => key(p[0], p[1])));
-    return fresh.filter(({ song, at }) => kept.has(key(song.id, at))).length;
+    write('recent', [...new Set(all.map((p) => p[0]).reverse())].map((id) => songs[id]).filter(Boolean).slice(0, 100));
   },
   forget(at) { write('plays', data.plays.filter((p) => p[1] !== at)); },
   clearHistory() { write('plays', []); write('songs', {}); write('recent', []); },
   searched: (q) => data.settings.searchHistory && write('searches', [q, ...data.searches.filter((s) => s.toLowerCase() !== q.toLowerCase())].slice(0, 20)),
   put: write,
+  /** What is really kept in this browser, also when another tab just changed it. Null when there is nothing. */
+  kept: (key) => read(key, null),
 
   playlist: (id) => data.playlists.find((p) => p.id === id),
   createPlaylist(name, songs = []) {
@@ -144,18 +148,23 @@ export const store = {
   },
 
   /**
-   * Brings a YouTube playlist over, or adds what is new to the copy. Playlists and songs that were removed here stay
-   * away, unless [again]. Returns how many songs came in.
+   * Brings a YouTube playlist over, or makes the copy follow it. Songs added here stay, and what was removed here stays
+   * away, unless [again]. [whole]: these are all of its songs. Returns how many songs came in.
    */
-  copyPlaylist({ id: youtube, title }, songs, again = false) {
+  copyPlaylist({ id: youtube, title }, songs, { again = false, whole = true } = {}) {
     const seen = data.copied[youtube];
     const mine = data.playlists.find((p) => p.youtube === youtube);
     if (!songs.length || (seen && !mine && !again)) return 0;
     const old = new Set(again ? [] : seen);
     let added = songs.length;
-    if (mine) added = this.addTo(mine.id, ...songs.filter((s) => !old.has(s.id)));
-    else write('playlists', [{ id: crypto.randomUUID(), name: title, songs: songs.map(slim), at: Date.now(), youtube }, ...data.playlists]);
-    write('copied', { ...data.copied, [youtube]: [...new Set([...(seen ?? []), ...songs.map((s) => s.id)])] });
+    const there = new Set(songs.map((s) => s.id));
+    if (mine) {
+      const gone = new Set(whole ? (seen ?? []).filter((id) => !there.has(id)) : []);
+      if (mine.songs.some((s) => gone.has(s.id))) this.editPlaylist(mine.id, (p) => ({ songs: p.songs.filter((s) => !gone.has(s.id)) }));
+      added = this.addTo(mine.id, ...songs.filter((s) => !old.has(s.id)));
+    } else write('playlists', [{ id: crypto.randomUUID(), name: title, songs: songs.map(slim), at: Date.now(), youtube }, ...data.playlists]);
+    const ids = [...new Set([...(whole ? [] : seen ?? []), ...there])];
+    if (ids.join() !== seen?.join()) write('copied', { ...data.copied, [youtube]: ids });
     return added;
   },
 

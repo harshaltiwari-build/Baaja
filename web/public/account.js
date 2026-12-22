@@ -1,5 +1,7 @@
-// The YouTube account page, and what Baaja does with people's data.
-import { prepare, readAccount, readPlaylist, signedIn, signIn, signOut } from './google.js';
+// The Google account page, and what Baaja does with people's data.
+import { arrive, readPlaylist, readPlaylists, readTastes, signedIn, signOut } from './google.js';
+import { combine, onSync, removed, sync, syncNow } from './sync.js';
+import { api } from './player.js';
 import { store } from './store.js';
 import { refresh } from './nav.js';
 import { button, empty, picture } from './kit.js';
@@ -7,39 +9,22 @@ import { h, icon, toast } from './ui.js';
 
 const count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
 const HISTORY = () => h('p', { class: 'quiet note' }, 'Google doesn’t let any website read your watch history. ', h('a', { class: 'more', href: '/import' }, 'Bring it in from a file instead'), '.');
-
-let found = null; // what the signed-in account has
-const progress = h('p', { role: 'status', class: 'lead' }); // kept, so leaving the page and coming back still shows it
-
-const inLibrary = (p) => store.playlists.some((mine) => mine.youtube === p.id);
-const removed = (p) => store.copied[p.id] && !inLibrary(p);
-
-/** Puts their playlists in the library as soon as they have signed in. */
-const addPlaylists = async (account) => {
-  const wanted = account.playlists.filter((p) => p.count && !removed(p)).reverse(); // new ones go on top, so the first comes last
-  let songs = 0;
-  let lists = 0;
-  try {
-    for (const [i, p] of wanted.entries()) {
-      progress.textContent = `Adding “${p.title}” to your library (${i + 1} of ${wanted.length})…`;
-      const isNew = !inLibrary(p);
-      const list = await readPlaylist(p.id);
-      if (found !== account) return;
-      const added = store.copyPlaylist(p, list);
-      songs += added;
-      if (isNew && added) lists++;
-    }
-    progress.textContent = lists ? `Added ${count(lists, 'playlist')} to your library, with ${count(songs, 'song')}.`
-      : songs ? `Added ${count(songs, 'new song')} to your playlists.`
-        : wanted.length ? 'Your playlists are up to date.' : 'No playlists to add from this account.';
-    if (songs) toast(progress.textContent);
-  } catch (error) {
-    if (found !== account) return;
-    progress.textContent = `${error.message}${lists ? ` ${count(lists, 'playlist')} made it to your library.` : ''}`;
-    toast(progress.textContent);
-    if (!signedIn()) refresh();
-  }
+const WHY = {
+  refused: 'Google didn’t give Baaja permission, so nothing was copied. To sync, choose your account and allow what Google asks.',
+  expired: 'That took too long or started in another window. Try again.',
+  failed: 'Google couldn’t finish the sign-in. Try again in a minute.',
 };
+
+let found = null; // what else the signed-in account has
+
+const status = h('div', { role: 'status', class: 'box sync' });
+const drawStatus = () => {
+  const line = (glyph, text) => text && h('p', {}, icon(glyph), text);
+  status.replaceChildren(...(sync.other
+    ? [h('p', {}, 'This browser has the library of another account. Combine it with this one?'), button('Combine', combine, { kind: 'small' })]
+    : [line('heart', sync.library || 'Syncing your library…'), line('list', sync.playlists || 'Looking for your YouTube playlists…'), button(sync.busy ? 'Syncing…' : 'Sync now', () => syncNow(true), { kind: 'small', disabled: sync.busy })].filter(Boolean)));
+};
+onSync(drawStatus);
 
 const copyOver = async (chosen, say) => {
   const have = new Set(store.liked.map((s) => s.id));
@@ -48,7 +33,7 @@ const copyOver = async (chosen, say) => {
   let songs = 0;
   for (const p of chosen.playlists) {
     say(`Copying “${p.title}”…`);
-    songs += store.copyPlaylist(p, await readPlaylist(p.id), true);
+    songs += store.copyPlaylist(p, await readPlaylist(p.id), { again: true, whole: false });
   }
   const followed = chosen.artists.filter((a) => !store.isFollowed(a.id));
   if (followed.length) store.put('artists', [...followed.map(({ sure, ...a }) => ({ ...a, at: Date.now() })), ...store.artists]);
@@ -83,50 +68,59 @@ const chooser = () => {
 };
 
 export const accountPage = async () => {
-  const title = h('h1', {}, 'Your YouTube account');
-  const clientId = await prepare();
-  if (!clientId) return [title, empty('Sign-in isn’t set up here yet', 'You can still bring in playlists from a link, and your history from a file.', h('a', { class: 'pill primary', href: '/import' }, 'Import'))];
+  const title = h('h1', {}, 'Your Google account');
+  const { google } = await api('config');
+  if (!google) return [title, empty('Sign-in isn’t set up here yet', 'You can still bring in playlists from a link, and your history from a file.', h('a', { class: 'pill primary', href: '/import' }, 'Import'))];
+
+  const result = new URLSearchParams(location.search).get('signin');
+  let problem = WHY[result];
+  if (result) history.replaceState(null, '', '/account');
+  if (result === 'ok') {
+    found = null;
+    await arrive().then(() => { syncNow(true); }, (error) => { problem = signedIn() || store.account ? error.message : 'Your browser didn’t keep the sign-in. Allow cookies for this site and try again.'; });
+  }
 
   const who = store.account;
   if (!signedIn()) {
     found = null;
-    const problem = h('div', { role: 'status' });
-    const start = button(who ? 'Sign in again' : 'Sign in with Google', async () => {
-      start.disabled = true;
-      problem.replaceChildren();
-      try {
-        await signIn(clientId);
-        refresh();
-      } catch (error) {
-        problem.replaceChildren(h('p', { class: 'problem' }, error.message));
-        start.disabled = false;
-      }
-    }, { kind: 'primary large', glyph: 'person' });
     return [title,
-      h('p', { class: 'lead' }, who ? `You were signed in as ${who.name}. Google’s permission lasts an hour, so sign in again to add anything new.` : 'Sign in and your playlists go straight to your library. You can copy your liked songs and artists too.'),
-      start, problem,
-      h('ul', { class: 'steps' }, h('li', {}, 'Baaja can only look. It can’t change, post or delete anything on YouTube.'), h('li', {}, 'You sign in on Google’s own page, so Baaja never sees your password.'), h('li', {}, 'Your songs are copied into this browser, not to a server. ', h('a', { href: '/privacy' }, 'Privacy'))),
-      HISTORY(), who && button('Forget this account', () => { signOut(); refresh(); }, { kind: 'small' })];
+      h('p', { class: 'lead' }, who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube playlists come in by themselves. Your library stays the same on every device you sign in on.'),
+      h('a', { class: 'pill primary large', href: '/auth/google' }, icon('person'), who ? 'Sign in again' : 'Sign in with Google'),
+      problem && h('p', { class: 'problem', role: 'status' }, problem),
+      h('ul', { class: 'steps' }, h('li', {}, 'Baaja can only look at YouTube. It can’t change, post or delete anything there.'), h('li', {}, 'You sign in on Google’s own page, so Baaja never sees your password.'), h('li', {}, 'Your library is saved in Baaja’s own hidden folder in your Google Drive. Baaja can’t see your other files. ', h('a', { href: '/privacy' }, 'Privacy'))),
+      HISTORY(), who && button('Forget this account', async () => { await signOut(); refresh(); }, { kind: 'small' })];
   }
-  if (!found) {
-    found = await readAccount();
-    progress.textContent = '';
-    addPlaylists(found);
-  }
+  drawStatus();
+  const more = h('div', {}, h('p', { class: 'quiet note' }, 'Looking at your liked songs and artists…'));
+  const showMore = async () => {
+    try {
+      if (!found) {
+        const [tastes, playlists] = await Promise.all([readTastes(), readPlaylists()]);
+        found = { ...tastes, playlists };
+      }
+      more.replaceChildren(...chooser().flat().filter(Boolean));
+    } catch (error) {
+      if (!signedIn()) return refresh();
+      more.replaceChildren(h('p', { class: 'problem' }, error.message));
+    }
+  };
+  showMore();
   return [title,
-    h('div', { class: 'head note' }, picture({ type: 'artist', title: who.name, thumb: who.thumb }, 'mini'), h('p', { class: 'lead' }, who.name), button('Sign out', () => { signOut(); found = null; toast('Signed out. What you copied stays in Baaja.'); refresh(); }, { kind: 'small' })),
-    progress, ...chooser(), HISTORY()];
+    h('div', { class: 'head note' }, picture({ type: 'artist', title: who.name, thumb: who.thumb }, 'mini'), h('p', { class: 'lead' }, who.name), button('Sign out', async () => { found = null; await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, { kind: 'small' })),
+    problem && h('p', { class: 'problem' }, problem), status, more, HISTORY()];
 };
 
 export const privacyPage = () => {
   const part = (heading, ...lines) => h('section', {}, h('h2', {}, heading), h('ul', { class: 'steps' }, lines.map((l) => h('li', {}, ...[l].flat()))));
   const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
-  return [h('h1', {}, 'Privacy'), h('p', { class: 'lead' }, 'Baaja has no accounts, ads or tracking. What you like, play and save is kept in your own browser.'),
+  return [h('h1', {}, 'Privacy'), h('p', { class: 'lead' }, 'Baaja has no ads or tracking. What you like, play and save is kept in your own browser, and in your own Google Drive if you sign in.'),
     part('Signing in with Google',
-      'Signing in is optional. Baaja asks to view your YouTube account, and uses that only to show and copy your liked songs, playlists and followed channels.',
-      'That goes straight from Google to your browser. Baaja’s server never receives it, and it isn’t shared or sold.',
-      ['The permission lasts up to an hour and is never saved. Sign out to end it sooner, or remove it any time in ', out('https://myaccount.google.com/connections', 'your Google account'), '.'],
-      'To delete what was copied, remove the songs and playlists in Baaja, or clear this site’s data in your browser.'),
+      'Signing in is optional. Baaja asks to view your YouTube account, and uses that only to show and copy your playlists, liked songs and followed channels.',
+      'It also asks for its own hidden folder in your Google Drive. Your likes, playlists, history and settings are saved there, so your devices stay the same. Baaja can’t see your other files.',
+      'All of that goes straight between Google and your browser. Baaja’s server never receives it, and it isn’t shared or sold.',
+      'To keep you signed in, your browser holds an encrypted cookie. Baaja’s server uses it only to ask Google for new access, and doesn’t store it.',
+      ['Sign out to end the access, or remove it any time in ', out('https://myaccount.google.com/connections', 'your Google account'), '.'],
+      ['To delete the saved library, open ', out('https://drive.google.com/drive/settings', 'Google Drive’s settings'), ', choose Manage apps, and delete Baaja’s hidden app data. To delete the copy here, clear this site’s data in your browser.']),
     part('What leaves your browser',
       'Searches and page requests go through Baaja’s server to YouTube Music. The server counts requests per internet address for a minute to stop misuse.',
       ['Music plays in YouTube’s own player, under the ', out('https://www.youtube.com/t/terms', 'YouTube Terms of Service'), ' and ', out('https://policies.google.com/privacy', 'Google Privacy Policy'), '.'],

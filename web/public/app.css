@@ -379,3 +379,4 @@ dialog::backdrop { background: rgb(18 16 22 / .6); }
   .invite { flex-direction: column; align-items: flex-start; } .setting { gap: 12px; } .setting select { max-width: 46vw; } .setting > input:not([role="switch"]) { width: 44vw; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+.box.sync { display: grid; gap: 10px; margin-top: 18px; background: var(--mint); color: var(--ink); } .sync p { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; } .sync p svg { flex: none; width: 20px; height: 20px; } .sync > .pill { justify-self: start; margin-top: 6px; }

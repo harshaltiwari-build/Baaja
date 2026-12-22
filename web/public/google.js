@@ -1,63 +1,68 @@
-// Signing in with Google, to copy a person's liked songs, playlists and artists from YouTube.
-// The access Google gives lasts an hour, stays in this page's memory and only ever goes to Google.
-import { api } from './player.js';
+// The person's Google account: their YouTube likes, playlists and artists, and a private folder in their Drive.
+// auth.mjs keeps the sign-in. This page only gets access for an hour at a time, and uses it with Google directly.
 import { store } from './store.js';
 
-const SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+const SCOPE = 'https://www.googleapis.com/auth/';
 const TOPIC = / - Topic$/;
 const MUSIC = '10'; // YouTube's category for music
 const MAX_PAGES = 40;
+export const MOST = MAX_PAGES * 50; // songs read from one playlist
 
-let token = null;
-let setup = null;
+let access = null; // { token, until, scopes }
+let asking = null;
 
-const loadScript = () => new Promise((resolve, reject) => {
-  if (window.google?.accounts?.oauth2) return resolve();
-  const script = document.createElement('script');
-  script.src = 'https://accounts.google.com/gsi/client';
-  script.onload = () => resolve();
-  script.onerror = () => { script.remove(); reject(new Error('Google’s sign-in could not load. Check your connection or ad blocker.')); };
-  document.head.append(script);
-});
-
-/** Gets sign-in ready, so the click can open Google's window at once. False when this site has no Google setup. */
-export const prepare = () => {
-  setup ??= api('config').then(async ({ google }) => { if (google) await loadScript(); return google; }).catch((error) => { setup = null; throw error; });
-  return setup;
+export const signedIn = () => Boolean(store.account?.on);
+export const allows = (what) => Boolean(access?.scopes.includes(SCOPE + what));
+const offline = () => { throw new Error('No connection. Check your internet and try again.'); };
+const over = () => {
+  access = null;
+  if (store.account?.on) store.put('account', { ...store.account, on: false });
+  throw new Error('Your sign-in has ended. Sign in again.');
 };
-export const signedIn = () => Boolean(token);
 
-export const signIn = async (clientId) => {
-  const answer = await new Promise((resolve, reject) => {
-    window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: SCOPE,
-      callback: resolve,
-      error_callback: ({ type }) => reject(new Error(type === 'popup_failed_to_open' ? 'Your browser blocked Google’s window. Allow pop-ups for this site and try again.' : 'Sign-in was closed before it finished.')),
-    }).requestAccessToken();
-  });
-  if (answer.error || !window.google.accounts.oauth2.hasGrantedAllScopes(answer, SCOPE)) throw new Error('Baaja needs permission to see your YouTube account. Nothing was copied.');
-  token = answer.access_token;
-  const { items: [channel] = [] } = await call('channels', { part: 'snippet', mine: true });
-  store.put('account', { name: channel?.snippet.title ?? 'Your YouTube account', thumb: channel?.snippet.thumbnails?.default?.url ?? null });
+/** Access that works now. */
+export const token = async () => {
+  if (access?.until > Date.now()) return access.token;
+  asking ??= (async () => {
+    const response = await fetch('/auth/token', { method: 'POST' }).catch(offline);
+    if (response.status === 401) over();
+    if (!response.ok) throw new Error('Google is not answering right now. Try again in a minute.');
+    const { token: value, seconds: left, scopes } = await response.json();
+    access = { token: value, until: Date.now() + (left - 60) * 1000, scopes };
+  })().finally(() => { asking = null; });
+  await asking;
+  return access.token;
+};
+
+/** After coming back from Google's page: remembers whose account it is. */
+export const arrive = async () => {
+  access = null;
+  await token();
+  const { items: [channel] = [] } = allows('youtube.readonly') ? await call('channels', { part: 'snippet', mine: true }) : {};
+  // Drive knows who this is even without a YouTube channel, and it is Drive that holds the library.
+  const { user } = allows('drive.appdata') ? await google('drive/v3/about?fields=user(permissionId,displayName)').then((r) => (r.ok ? r.json() : Promise.reject(new Error('Google Drive is not answering right now. Sign in again in a minute.')))) : {};
+  store.put('account', { on: true, id: user?.permissionId ?? channel?.id ?? 'unknown', name: channel?.snippet.title ?? user?.displayName ?? 'Your Google account', thumb: channel?.snippet.thumbnails?.default?.url ?? null });
 };
 
 /** Ends the access, here and at Google. What was copied stays. */
-export const signOut = () => {
-  if (token) window.google?.accounts.oauth2.revoke(token, () => {});
-  token = null;
+export const signOut = async () => {
+  access = null;
   store.put('account', null);
+  await fetch('/auth/signout', { method: 'POST' }).catch(() => {});
+};
+
+/** A request to Google as this person. A sign-in that just ran out is renewed once. */
+export const google = async (path, init = {}, again = true) => {
+  const response = await fetch(`https://www.googleapis.com/${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await token()}` } }).catch((error) => { if (error instanceof TypeError) offline(); throw error; });
+  if (response.status !== 401) return response;
+  access = null;
+  return again ? google(path, init, false) : over();
 };
 
 const call = async (path, params) => {
-  const response = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } })
-    .catch(() => { throw new Error('No connection. Check your internet and try again.'); });
+  const response = await google(`youtube/v3/${path}?${new URLSearchParams(params)}`);
   if (response.ok) return response.json();
   const reason = (await response.json().catch(() => ({}))).error?.errors?.[0]?.reason;
-  if (response.status === 401) {
-    token = null;
-    throw new Error('Your sign-in has ended. Sign in again.');
-  }
   throw new Error(/quota|limit/i.test(reason) ? 'Today’s limit for reading YouTube accounts is used up. Try again tomorrow.' : 'YouTube did not let Baaja read that. Try again later.');
 };
 
@@ -83,16 +88,17 @@ export const toSong = (id, { title, thumbnails }, channel, channelId, duration) 
   thumb: thumbnails?.medium?.url ?? `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, video: !TOPIC.test(channel), duration: seconds(duration),
 });
 
-/** What the account has, before anything is copied. */
-export const readAccount = async () => {
-  const [liked, playlists, channels] = await Promise.all([
+export const readPlaylists = async () => (await everything('playlists', { part: 'snippet,contentDetails', mine: true }))
+  .map((p) => ({ id: p.id, title: p.snippet.title, count: p.contentDetails.itemCount }));
+
+/** Their liked music and the channels they follow. */
+export const readTastes = async () => {
+  const [liked, channels] = await Promise.all([
     everything('videos', { part: 'snippet,contentDetails', myRating: 'like' }),
-    everything('playlists', { part: 'snippet,contentDetails', mine: true }),
     everything('subscriptions', { part: 'snippet', mine: true, order: 'alphabetical' }),
   ]);
   return {
     liked: liked.filter((v) => v.snippet.categoryId === MUSIC).map((v) => toSong(v.id, v.snippet, v.snippet.channelTitle, v.snippet.channelId, v.contentDetails?.duration)),
-    playlists: playlists.map((p) => ({ id: p.id, title: p.snippet.title, count: p.contentDetails.itemCount })),
     artists: channels.map(({ snippet: s }) => ({ type: 'artist', id: s.resourceId.channelId, title: s.title.replace(TOPIC, ''), thumb: s.thumbnails?.medium?.url ?? null, sure: TOPIC.test(s.title) })),
   };
 };

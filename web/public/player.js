@@ -95,7 +95,7 @@ class Player extends EventTarget {
           host: 'https://www.youtube-nocookie.com',
           width: '100%',
           height: '100%',
-          playerVars: { controls: 0, disablekb: 1, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin },
+          playerVars: { controls: store.settings.quality === 'choose' ? 1 : 0, disablekb: 1, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin },
           events: {
             onReady: () => {
               this.#yt.setVolume(store.settings.volume);

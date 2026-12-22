@@ -51,10 +51,10 @@ test('lyrics are read in time order and followed by position', () => {
   assert.equal(plainTitle('Kesariya (From "Brahmastra")'), 'Kesariya');
 });
 
-test('sign-in is only offered when the site has a Google ID', async () => {
+test('sign-in is only offered when the site has a Google setup', async () => {
   const ask = async (options) => (await createApi(options)(new Request('http://localhost/api/config'))).json();
-  assert.deepEqual(await ask({}), { google: null });
-  assert.deepEqual(await ask({ google: 'x.apps.googleusercontent.com' }), { google: 'x.apps.googleusercontent.com' });
+  assert.deepEqual(await ask({}), { google: false });
+  assert.deepEqual(await ask({ google: true }), { google: true });
 });
 
 test('after YouTube refuses similar songs once, it is not asked again for a while', async () => {

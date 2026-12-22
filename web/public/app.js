@@ -2,6 +2,7 @@
 import { api, player } from './player.js';
 import { onStore, store } from './store.js';
 import { accountPage, privacyPage } from './account.js';
+import { startSync } from './sync.js';
 import { antakshariPage } from './antakshari.js';
 import { empty, like, markCurrent, newPlaylist, picture } from './kit.js';
 import { historyPage, importPage, libraryPage, likedPage, playlistPage, recapPage, statsPage, topPage } from './library.js';
@@ -66,7 +67,7 @@ const PAGES = {
   welcome: ['Your taste', welcomePage],
   settings: ['Settings', settingsPage],
   install: ['Install', installPage],
-  account: ['Your YouTube account', accountPage],
+  account: ['Your Google account', accountPage],
   privacy: ['Privacy', privacyPage],
 };
 const WITH_ID = { browse: browsePage, song: songPage, playlist: playlistPage };
@@ -113,7 +114,7 @@ const show = async ({ keepScroll = false } = {}) => {
 onShow(show);
 
 document.addEventListener('click', (e) => {
-  const link = e.target.closest('a[href^="/"]');
+  const link = e.target.closest('a[href^="/"]:not([href^="/auth/"])');
   if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   leaveFull();
@@ -224,7 +225,7 @@ const drawAccount = () => {
   const who = store.account;
   $('account').replaceChildren(who ? picture({ type: 'artist', title: who.name, thumb: who.thumb }) : icon('person'));
   $('account').title = who ? who.name : 'Sign in with Google';
-  $('account').setAttribute('aria-label', who ? `YouTube account: ${who.name}` : 'Sign in with Google');
+  $('account').setAttribute('aria-label', who ? `Google account: ${who.name}` : 'Sign in with Google');
 };
 api('config').then(({ google }) => { $('account').hidden = !google; }, () => {});
 drawAccount();
@@ -308,6 +309,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 
 onSong(drawTitle);
 drawTheme();
+startSync();
 startNowPlaying();
 player.start();
 drawLibrary();
