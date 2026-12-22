@@ -1,0 +1,250 @@
+// Home, explore, search and everything that comes from YouTube Music.
+import { api, player } from './player.js';
+import { store } from './store.js';
+import { browsePath, go, refresh } from './nav.js';
+import { button, card, chips, empty, hero, heading, isTrack, markCurrent, picture, playButtons, playPage, radio, section, share, songList, songRow, songTable } from './kit.js';
+import { clock, h, icon, toast } from './ui.js';
+
+export const LANGUAGES = ['Hindi', 'Punjabi', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Bengali', 'Kannada', 'Bhojpuri', 'Malayalam', 'Urdu', 'English'];
+const FILTERS = [['', 'All'], ['songs', 'Songs'], ['videos', 'Videos'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists'], ['podcasts', 'Podcasts'], ['episodes', 'Episodes']];
+/** Home sections people can switch off in Settings. */
+export const HOME_PARTS = [['moods', 'Moods'], ['dial', 'Speed dial'], ['again', 'Listen again'], ['artists', 'Your artists'], ['because', 'Because you listened to'], ['mix', 'Artist mixes'], ['language', 'Songs in your language'], ['shelves', 'YouTube Music shelves']];
+
+const quiet = (job) => job.catch(() => null);
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+
+// Later parts of a page appear when they are ready instead of holding everything up.
+const later = (job) => {
+  const spot = h('div');
+  quiet(job()).then((nodes) => { spot.replaceWith(...[nodes ?? []].flat().filter(Boolean)); markCurrent(); });
+  return spot;
+};
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+};
+
+const surprise = async () => {
+  const known = [...store.liked, ...store.recent];
+  const pool = known.length > 5 ? known : (await quiet(api('home', { language: store.settings.language })))?.sections[0]?.items ?? [];
+  const song = any(store.allowed(pool).filter(isTrack));
+  if (song) radio(song);
+  else toast('Nothing to pick from yet');
+};
+
+const dialTile = (item) => (item.type === 'song'
+  ? h('button', { type: 'button', class: 'dial', 'aria-label': `Play ${item.title}`, onclick: () => radio(item) }, picture(item), h('span', {}, item.title))
+  : h('a', { class: 'dial', href: browsePath(item.id) }, picture(item), h('span', {}, item.title)));
+
+const speedDial = (extras) => {
+  const seen = new Set();
+  const tiles = [...store.pins, ...store.saved, ...store.recent.slice(0, 4), ...extras].filter((i) => i.type !== 'episode' && i.thumb && !seen.has(i.id) && seen.add(i.id)).slice(0, 11);
+  return h('section', {}, heading('Speed dial'), h('div', { class: 'dials' }, tiles.map(dialTile),
+    h('button', { type: 'button', class: 'dial surprise', onclick: surprise }, icon('dice'), 'Surprise me')));
+};
+
+const moodChips = async () => {
+  const { groups } = await api('moods');
+  return h('div', { class: 'chips' }, groups[0].moods.slice(0, 9).map((m) => h('a', { class: 'pill small', href: moodPath(m) }, m.title)), h('a', { class: 'more', href: '/moods' }, 'See all'));
+};
+const moodPath = ({ params }) => browsePath('FEmusic_moods_and_genres_category', params);
+
+const because = async () => {
+  const song = any(store.recent.filter((s) => s.type === 'song').slice(0, 8));
+  const { sections } = await api('related', { id: song.id });
+  return sections.slice(0, 2).map((s, i) => section({ ...s, title: i ? `More for fans of ${song.title}` : `Because you listened to ${song.title}`, limit: 12 }));
+};
+
+const artistMixes = () => h('section', {}, heading('Artist mixes'), h('div', { class: 'shelf' }, store.artists.slice(0, 8).map((a) =>
+  h('button', { type: 'button', class: 'card', onclick: () => playPage(a, true) }, h('span', { class: 'mixed' }, picture({ thumb: a.thumb }), h('i', {}, icon('radio'))), h('b', {}, `${a.title} Mix`), h('span', {}, 'Songs like theirs')))));
+
+export const homePage = async () => {
+  const { language, languages, homeOff, name } = store.settings;
+  const on = (part) => !homeOff.includes(part);
+  const picks = languages.length ? languages : LANGUAGES;
+  const data = await api('home', { language });
+  const [songs, lists, ...shelves] = data.sections;
+  const own = [songs, lists].filter((s) => s?.title.startsWith(language));
+  const rest = own.length === 2 ? shelves : data.sections.filter((s) => !own.includes(s));
+  return [
+    h('div', { class: 'head hello' }, h('h1', {}, greeting(), name && `, ${name}`), h('a', { class: 'pill small', href: '/recap' }, icon('chart'), 'Recap')),
+    on('moods') && later(moodChips),
+    !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
+    on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
+    on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12) }),
+    on('artists') && store.artists.length > 0 && h('section', {}, heading('Your artists', h('a', { class: 'more', href: '/library?show=artists' }, 'See all')), h('div', { class: 'faces' }, store.artists.slice(0, 12).map((a) => h('a', { href: browsePath(a.id) }, picture(a), a.title)))),
+    on('because') && store.recent.length > 0 && later(because),
+    on('mix') && store.artists.length > 0 && artistMixes(),
+    on('language') && picks.length > 1 && chips(picks.map((l) => [l, l]), language, (l) => { store.set({ language: l }); refresh(); }, 'Music language'),
+    ...(on('language') ? own.map((s) => section({ ...s, limit: 12 })) : []),
+    ...(on('shelves') ? rest.map((s) => section({ ...s, limit: 12 })) : []),
+  ];
+};
+
+// ---------- First visit ----------
+
+export const welcomePage = () => {
+  const languages = new Set(store.settings.languages.length ? store.settings.languages : [store.settings.language]);
+  const chosen = new Map(store.artists.map((a) => [a.id, a]));
+  const shown = new Map(chosen);
+  const faces = h('div', { class: 'faces pickable' });
+  const done = button('Done', () => {
+    store.put('artists', [...chosen.values()]);
+    store.set({ languages: [...languages], language: [...languages][0], welcomed: true });
+    toast('Great taste. Home is ready.');
+    go('/');
+  }, { kind: 'primary large' });
+
+  const draw = () => faces.replaceChildren(...[...shown.values()].map((a) => h('button', { type: 'button', 'aria-pressed': String(chosen.has(a.id)), onclick: () => pick(a) }, picture(a), a.title)));
+  const add = (items) => { for (const a of items ?? []) if (a.type === 'artist' && !shown.has(a.id)) shown.set(a.id, a); draw(); };
+  const find = (q) => quiet(api('search', { q, filter: 'artists' })).then((r) => r?.sections.flatMap((s) => s.items) ?? []);
+  const pick = async (a) => {
+    if (chosen.has(a.id)) { chosen.delete(a.id); return draw(); }
+    chosen.set(a.id, { ...a, at: Date.now() });
+    draw();
+    const page = await quiet(api('browse', { id: a.id }));
+    add(page?.sections.flatMap((s) => s.items).slice(-10));
+  };
+  const load = () => [...languages].slice(0, 4).forEach((l) => find(`top ${l} singers`).then((items) => add(items.slice(0, 12))));
+
+  const tongues = h('div', { class: 'chips', role: 'group', 'aria-label': 'Music languages' }, LANGUAGES.map((l) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(languages.has(l)), onclick: (e) => {
+    if (languages.has(l) && languages.size > 1) languages.delete(l);
+    else languages.add(l);
+    e.currentTarget.setAttribute('aria-pressed', String(languages.has(l)));
+    load();
+  } }, l)));
+  let typing;
+  const search = h('input', { type: 'search', placeholder: 'Search artists', 'aria-label': 'Search artists', oninput: () => {
+    clearTimeout(typing);
+    typing = setTimeout(async () => {
+      if (!search.value.trim()) return;
+      const items = await find(search.value.trim());
+      const old = [...shown];
+      shown.clear();
+      add(items.slice(0, 8));
+      for (const [id, a] of old) if (!shown.has(id)) shown.set(id, a);
+      draw();
+    }, 350);
+  } });
+  draw();
+  load();
+  return [h('h1', {}, 'What do you listen to?'), h('p', { class: 'lead' }, 'Pick your music languages and a few artists. Every pick brings in more like it.'),
+    tongues, h('div', { class: 'filterbar' }, search), faces, h('div', { class: 'sticky' }, done)];
+};
+
+// ---------- Explore ----------
+
+const feature = (title, text, badge, href, thumbs) =>
+  h('a', { class: 'feature', href }, h('span', { class: 'strip' }, thumbs.slice(0, 4).map((thumb) => picture({ thumb }))), h('span', { class: 'badge' }, badge), h('span', { class: 'caption' }, h('b', {}, title), h('span', {}, text)));
+
+const moodTiles = (moods) => h('div', { class: 'moods' }, moods.map((m) => {
+  const tile = h('a', { href: moodPath(m) }, m.title);
+  tile.style.setProperty('--stripe', m.color);
+  return tile;
+}));
+
+export const explorePage = async () => {
+  const [moods, charts, fresh] = await Promise.all([api('moods'), quiet(api('browse', { id: 'FEmusic_charts' })), quiet(api('browse', { id: 'FEmusic_new_releases_albums' }))]);
+  const thumbs = (page) => page?.sections.flatMap((s) => s.items).map((i) => i.thumb).filter(Boolean) ?? [];
+  return [
+    h('h1', {}, 'Explore'),
+    store.searches.length > 0 && h('div', { class: 'chips' }, store.searches.slice(0, 10).map((q) => h('a', { class: 'chip', href: `/search?${new URLSearchParams({ q })}` }, q)), button('Clear', () => { store.put('searches', []); refresh(); }, { kind: 'small' })),
+    h('div', { class: 'features' },
+      feature('Top charts', 'What India is playing now', 'Charts', browsePath('FEmusic_charts'), thumbs(charts)),
+      feature('New releases', 'Albums and singles out this week', 'New', browsePath('FEmusic_new_releases_albums'), thumbs(fresh)),
+      feature('Podcasts', 'Popular shows and episodes', 'Listen', browsePath('FEmusic_podcasts'), []),
+      feature('Antakshari', 'The song game, for two or more teams', 'Play', '/antakshari', [])),
+    ...moods.groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods))),
+  ];
+};
+
+export const moodsPage = async () => [h('h1', {}, 'Moods and genres'), ...(await api('moods')).groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods)))];
+
+export const searchPage = async (params) => {
+  const q = params.get('q')?.trim() ?? '';
+  const filter = params.get('filter') ?? '';
+  document.getElementById('q').value = q;
+  if (!q) return explorePage();
+  store.searched(q);
+  const data = await api('search', { q, ...(filter && { filter }) });
+  const mine = filter ? [] : [...store.liked, ...store.playlists.flatMap((p) => p.songs)].filter((s, i, all) => `${s.title} ${s.artists?.map((a) => a.name).join(' ')}`.toLowerCase().includes(q.toLowerCase()) && all.findIndex((x) => x.id === s.id) === i).slice(0, 6);
+  const found = data.sections.map(section).filter(Boolean);
+  return [
+    h('h1', {}, `Results for “${q}”`),
+    chips(FILTERS, filter, (f) => go(`/search?${new URLSearchParams({ q, ...(f && { filter: f }) })}`), 'Filter results'),
+    mine.length > 0 && section({ title: 'In your library', items: mine }),
+    ...(found.length ? found : [empty('Nothing found', 'Check the spelling, or try fewer words.')]),
+  ];
+};
+
+// ---------- Album, playlist, artist, podcast ----------
+
+const toggle = (on, labels, glyphs, flip) => {
+  const el = button(labels[Number(on)], () => { const next = flip(); el.replaceChildren(icon(glyphs[Number(next)]), labels[Number(next)]); el.setAttribute('aria-pressed', String(next)); }, { glyph: glyphs[Number(on)], 'aria-pressed': String(on) });
+  return el;
+};
+
+const pageShare = (id) => button('Copy link', () => navigator.clipboard.writeText(`${location.origin}${browsePath(id)}`).then(() => toast('Link copied'), () => toast('Copying is blocked in this browser')), { glyph: 'share' });
+
+export const browsePage = async (id, query) => {
+  const params = query.get('params');
+  const data = await api('browse', { id, ...(params && { params }) });
+  if (!data.title && !data.sections.length) return [empty('Not available', 'YouTube Music doesn’t have this page any more.')];
+  const isArtist = id.startsWith('UC');
+  if (id.startsWith('FEmusic') || id.startsWith('MPAD')) return [h('h1', {}, data.title || 'Browse'), ...data.sections.map(section)];
+
+  const first = data.sections.find((s) => s.items.some(isTrack));
+  const songs = first?.items.filter(isTrack) ?? [];
+  const isShow = id.startsWith('MPSP');
+  const item = { type: isArtist ? 'artist' : isShow ? 'podcast' : id.startsWith('MPRE') ? 'album' : 'playlist', id, title: data.title, subtitle: data.subtitle, thumb: data.thumb ?? songs[0]?.thumb };
+  const top = hero({ ...data, thumb: item.thumb, type: item.type }, ...(songs.length ? playButtons(() => songs, data.title) : []),
+    isArtist
+      ? toggle(store.isFollowed(id), ['Follow', 'Following'], ['plus', 'check'], () => store.toggleFollow(item))
+      : toggle(store.isSaved(id), ['Save', 'Saved'], ['plus', 'check'], () => store.toggleSaved(item)),
+    !isArtist && !isShow && songs.length > 0 && button('Copy to my playlists', () => { store.createPlaylist(data.title, songs); toast('Copied to your playlists'); }, { glyph: 'list' }), pageShare(id));
+  if (isArtist) return [top, ...data.sections.map(section)];
+
+  const list = h('ol', { class: 'songs' });
+  const numbered = id.startsWith('MPRE');
+  const addRows = (from) => { for (let i = from; i < songs.length; i++) list.append(songRow(songs, i, { number: numbered, from: data.title })); };
+  addRows(0);
+  let token = first?.more;
+  const more = button('Show more songs', async () => {
+    more.disabled = true;
+    try {
+      const page = await api('more', { token });
+      const from = songs.length;
+      songs.push(...page.items.filter(isTrack));
+      addRows(from);
+      token = page.more;
+      more.hidden = !token;
+      markCurrent();
+    } catch (error) {
+      toast(error.message);
+    }
+    more.disabled = false;
+  }, { hidden: !token });
+  return [top, list, more, ...data.sections.filter((s) => s !== first).map(section)];
+};
+
+// ---------- Behind the song ----------
+
+const fact = (label, value) => value && h('div', { class: 'fact' }, h('b', {}, value), h('span', {}, label));
+
+export const songPage = async (id) => {
+  const known = [player.song, ...store.liked, ...store.recent].find((s) => s?.id === id);
+  const song = known ?? (await api('radio', { id })).items.find((s) => s.id === id);
+  if (!song) return [empty('Song not found', 'YouTube Music doesn’t have this song any more.')];
+  const listens = store.plays.filter((p) => p[0] === id);
+  const day = (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return [
+    hero({ ...song, subtitle: song.artists?.map((a) => a.name).join(', '), type: 'song' },
+      button('Play', () => player.play([song], 0, { from: song.title }), { glyph: 'play', kind: 'primary' }), button('Start radio', () => radio(song), { glyph: 'radio' }), button('Share', () => share(song), { glyph: 'share' })),
+    h('section', {}, heading('Behind the song'), h('div', { class: 'facts' },
+      fact('Album', song.album?.name), fact('Length', song.duration && clock(song.duration)), fact('Times you played it', String(listens.length)),
+      fact('Time you spent on it', listens.length > 0 && `${Math.max(1, Math.round(listens.reduce((sum, p) => sum + p[2], 0) / 60))} min`), fact('First played', listens[0] && day(listens[0][1])), fact('Last played', listens.at(-1) && day(listens.at(-1)[1])))),
+    later(async () => (await api('related', { id })).sections.map((s) => section({ ...s, limit: 12 }))),
+  ];
+};
+

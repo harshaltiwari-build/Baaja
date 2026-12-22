@@ -1,0 +1,459 @@
+// The queue and YouTube's official player behind one small interface.
+import { store } from './store.js';
+
+const PLAYING = 1;
+const PAUSED = 2;
+const ENDED = 0;
+const BUFFERING = 3;
+const MAX_FAILURES = 3;
+
+export const api = async (path, params = {}) => {
+  const response = await fetch(`/api/${path}?${new URLSearchParams(params)}`);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? 'Something went wrong');
+  return body;
+};
+
+// Parts of a video that aren't music, from the SponsorBlock community. Only four letters of a hash are sent,
+// so the service never learns which video is playing.
+const skippable = async (id) => {
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const query = new URLSearchParams({ categories: '["sponsor","selfpromo","interaction","music_offtopic"]', actionTypes: '["skip"]' });
+  const response = await fetch(`https://sponsor.ajay.app/api/skipSegments/${hash.slice(0, 4)}?${query}`);
+  if (!response.ok) return [];
+  return ((await response.json()).find((v) => v.videoID === id)?.segments ?? []).map((s) => s.segment).filter(([from, to]) => to - from >= 1);
+};
+
+// Ten seconds of silence. While it loops, Chrome's media keys and "now playing" box belong to Baaja.
+const silence = () => {
+  const bytes = new Uint8Array(44 + 80_000).fill(128);
+  const view = new DataView(bytes.buffer);
+  [[0, 0x52494646], [8, 0x57415645], [12, 0x666d7420], [36, 0x64617461]].forEach(([at, v]) => view.setUint32(at, v));
+  [[4, 80_036], [16, 16], [24, 8000], [28, 8000], [40, 80_000]].forEach(([at, v]) => view.setUint32(at, v, true));
+  [[20, 1], [22, 1], [32, 1], [34, 8]].forEach(([at, v]) => view.setUint16(at, v, true));
+  const audio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+  audio.loop = true;
+  return audio;
+};
+
+let nextKey = 1;
+const entry = (song) => ({ ...song, key: nextKey++ });
+
+const mixed = (list) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+class Player extends EventTarget {
+  queue = [];
+  index = -1;
+  playing = false;
+  loading = false;
+  shuffle = false;
+  repeat = 'off';
+  position = 0;
+  duration = 0;
+  muted = false;
+  from = '';
+  guest = false; // in someone else's room, where only the host picks songs
+  #yt = null;
+  #ready = null;
+  #failures = 0;
+  #asked = false; // someone pressed play since the page opened
+  #straightOrder = null;
+  #tried = new Set();
+  #filling = null;
+  #skips = [];
+  #listen = null; // the play being counted: { song, at, seconds, saved }
+  #silence = null;
+  #lastTick = 0;
+
+  get song() { return this.queue[this.index] ?? null; }
+
+  stopAfterSong = false;
+  syncing = false;
+
+  #tell(what) { this.dispatchEvent(new CustomEvent(what)); }
+
+  get started() { return this.#asked; }
+
+  start() {
+    this.#ready = new Promise((resolve, reject) => {
+      window.onYouTubeIframeAPIReady = () => {
+        this.#yt = new YT.Player('yt', {
+          host: 'https://www.youtube-nocookie.com',
+          width: '100%',
+          height: '100%',
+          playerVars: { controls: 0, disablekb: 1, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin },
+          events: {
+            onReady: () => {
+              this.#yt.setVolume(store.settings.volume);
+              resolve();
+            },
+            onStateChange: ({ data }) => this.#onState(data),
+            onError: ({ data }) => this.#onError(data),
+          },
+        });
+      };
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.onerror = () => reject(new Error('YouTube\'s player could not load. Check your connection or ad blocker, then reload.'));
+      document.head.append(script);
+    });
+    this.#ready.catch(() => {});
+
+    const saved = store.settings.keepQueue ? store.session : null;
+    if (saved?.queue?.length) {
+      this.queue = saved.queue.map(entry);
+      this.index = Math.min(Math.max(saved.index, 0), this.queue.length - 1);
+      this.duration = this.song.duration ?? 0;
+      this.from = saved.from ?? '';
+      this.#ready.then(() => { if (!this.playing && !this.loading) this.#yt.cueVideoById(this.song.playId ?? this.song.id); }, () => {});
+      this.#tell('song');
+      this.#tell('state');
+      this.#tell('queue');
+    }
+    setInterval(() => this.#tick(), 250);
+    addEventListener('pagehide', () => this.#saveListen());
+    this.#mediaKeys();
+  }
+
+  #tick() {
+    if (!this.playing) return;
+    this.position = this.#yt.getCurrentTime() ?? 0;
+    this.duration = this.#yt.getDuration() || this.song?.duration || 0;
+    // The video has its own mute button; follow it so ours never shows the wrong state.
+    if (this.#yt.isMuted() !== this.muted) {
+      this.muted = !this.muted;
+      this.#tell('volume');
+    }
+    const now = Date.now();
+    if (this.#listen && now - this.#lastTick < 2000) this.#listen.seconds += (now - this.#lastTick) / 1000;
+    this.#lastTick = now;
+    if (this.#listen?.seconds >= this.#listen?.saved + 15) this.#saveListen();
+    const skip = this.#skips.find(([from, to]) => this.position >= from && this.position < to - 0.5);
+    if (skip && !this.guest) {
+      this.#skips = this.#skips.filter((s) => s !== skip);
+      this.seek(skip[1]);
+      this.#say('Skipped a part that isn’t music');
+    }
+    this.#tell('time');
+  }
+
+  // A song counts as played after ten seconds.
+  #saveListen() {
+    const listen = this.#listen;
+    if (!listen || listen.seconds < 10 || listen.seconds === listen.saved) return;
+    listen.saved = listen.seconds;
+    store.listened(listen.song, listen.at, listen.seconds);
+  }
+
+  #mediaKeys() {
+    if (!('mediaSession' in navigator)) return;
+    const on = (name, action) => { try { navigator.mediaSession.setActionHandler(name, action); } catch { /* not offered here */ } };
+    on('play', () => this.toggle(true));
+    on('pause', () => this.toggle(false));
+    on('nexttrack', () => this.next());
+    on('previoustrack', () => this.previous());
+    on('seekto', (e) => this.seek(e.seekTime));
+    on('seekforward', () => this.seek(this.position + store.settings.seekStep));
+    on('seekbackward', () => this.seek(this.position - store.settings.seekStep));
+  }
+
+  #announce() {
+    // Only Chromium gives the page that loops a sound the media keys; elsewhere this would do nothing useful.
+    if (!navigator.userAgentData || !('mediaSession' in navigator)) return;
+    const song = this.song;
+    if (song) navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artists?.map((a) => a.name).join(', ') ?? '', album: song.album?.name ?? '', artwork: song.thumb ? [{ src: song.thumb, sizes: '400x400' }] : [] });
+    navigator.mediaSession.playbackState = this.playing ? 'playing' : 'paused';
+    if (this.playing) (this.#silence ??= silence()).play().catch(() => {});
+    else if (!this.loading) this.#silence?.pause();
+  }
+
+  #onState(state) {
+    if (state === ENDED) return this.#ended();
+    this.playing = state === PLAYING;
+    this.loading = state === BUFFERING;
+    if (state === PLAYING) {
+      this.#failures = 0;
+      this.#lastTick = Date.now();
+      if (this.#yt.getPlaybackRate() !== store.settings.rate) this.#yt.setPlaybackRate(store.settings.rate);
+      this.#tick();
+    }
+    if (state === PLAYING || state === PAUSED || state === BUFFERING) {
+      this.#announce();
+      this.#tell('state');
+    }
+  }
+
+  #ended() {
+    this.#saveListen();
+    if (this.stopAfterSong) {
+      this.stopAfterSong = false;
+      this.playing = this.loading = false;
+      this.#announce();
+      this.#tell('slept');
+      return this.#tell('state');
+    }
+    if (this.guest) return;
+    if (this.repeat === 'one') {
+      this.#yt.seekTo(0, true);
+      return this.#yt.playVideo();
+    }
+    this.next();
+  }
+
+  // Some owners block playback outside YouTube. Another upload of the same song usually works.
+  async #onError(code) {
+    const failed = this.song;
+    if (!failed) return;
+    if (code === 153) return this.#stop('YouTube refused to play here. Open Baaja from its normal web address.');
+    if (++this.#failures > MAX_FAILURES) return this.#stop('Several songs in a row would not play. Try something else.');
+    if (!this.#tried.has(failed.key)) {
+      this.#tried.add(failed.key);
+      const query = `${failed.title} ${failed.artists?.[0]?.name ?? ''}`.trim();
+      const found = await api('search', { q: query.slice(0, 120), filter: 'videos' }).catch(() => null);
+      if (this.song !== failed) return;
+      const other = found?.sections.flatMap((s) => s.items).find((i) => i.type === 'song' && i.id !== failed.id && !this.queue.some((q) => q.playId === i.id));
+      if (other) {
+        failed.playId = other.id;
+        this.#tell('song');
+        return this.#asked ? this.#yt.loadVideoById(other.id) : this.#yt.cueVideoById(other.id);
+      }
+    }
+    if (!this.#asked || this.guest) return;
+    if (!store.settings.skipBroken) return this.#stop(`“${failed.title}” can't be played here`);
+    this.#say(`“${failed.title}” can't be played here, skipping`);
+    this.next();
+  }
+
+  #stop(message) {
+    this.playing = this.loading = false;
+    this.#failures = 0;
+    this.#say(message);
+    this.#tell('state');
+  }
+
+  #say(message) { this.dispatchEvent(new CustomEvent('say', { detail: message })); }
+
+  async #load(at = 0) {
+    this.#saveListen();
+    this.#asked = true;
+    const song = this.song;
+    this.#listen = { song, at: Date.now(), seconds: 0, saved: 0 };
+    this.#skips = [];
+    this.position = at;
+    this.duration = song.duration ?? 0;
+    this.loading = true;
+    this.playing = false;
+    this.#tell('song');
+    this.#tell('state');
+    this.#tell('queue');
+    store.played(song);
+    this.#save();
+    if (store.settings.sponsor && (song.video || song.type === 'episode')) skippable(song.id).then((s) => { if (this.song === song) this.#skips = s; }, () => {});
+    try {
+      await this.#ready;
+    } catch (error) {
+      return this.#stop(error.message);
+    }
+    if (this.song !== song) return;
+    this.#yt.loadVideoById(song.playId ?? song.id, at);
+    if (this.index >= this.queue.length - 1 && this.repeat === 'off') this.#keepGoing();
+  }
+
+  #save() { store.saveSession(this.queue, this.index, this.from); }
+
+  // Similar songs follow the last one, so music doesn't stop.
+  #keepGoing() {
+    if (!store.settings.similar || this.guest || this.song.type === 'episode') return Promise.resolve();
+    this.#filling ??= this.#addSimilar().finally(() => { this.#filling = null; });
+    return this.#filling;
+  }
+
+  async #addSimilar() {
+    const seed = this.song;
+    const { items = [] } = await api('radio', { id: seed.playId ?? seed.id }).catch(() => ({}));
+    if (!this.queue.includes(seed)) return;
+    const have = new Set(this.queue.map((s) => s.id));
+    this.queue.push(...store.allowed(items).filter((s) => !have.has(s.id)).map(entry));
+    this.#save();
+    this.#tell('queue');
+  }
+
+  #blocked() {
+    if (this.guest) this.#say('The host picks the songs in this room');
+    return this.guest;
+  }
+
+  /** Plays a list. [start] is where in the first song to begin, in seconds. */
+  play(songs, at = 0, { shuffle = this.shuffle, from = '', start = 0 } = {}) {
+    if (!songs.length || this.#blocked()) return;
+    this.from = from;
+    this.queue = songs.map(entry);
+    this.index = at;
+    this.#straightOrder = null;
+    this.shuffle = false;
+    if (shuffle) {
+      if (at < 0) this.index = Math.floor(Math.random() * songs.length);
+      const first = this.song;
+      this.#straightOrder = this.queue;
+      this.queue = [first, ...mixed(this.queue.filter((s) => s !== first))];
+      this.index = 0;
+      this.shuffle = true;
+    }
+    this.#load(start);
+  }
+
+  /** Follows the host of a room: the song, what comes after it, and where it is. */
+  follow(song, ahead, seconds) {
+    this.queue = [song, ...ahead].map(entry);
+    this.index = 0;
+    this.from = 'Listen Together';
+    this.#load(seconds);
+  }
+  followQueue(ahead) {
+    this.queue = [...this.queue.slice(0, this.index + 1), ...ahead.map(entry)];
+    this.#queueChanged();
+  }
+
+  jump(index) {
+    if (this.#blocked()) return;
+    this.index = index;
+    this.#load();
+  }
+
+  async next() {
+    const last = this.song;
+    if (!last || this.#blocked()) return;
+    if (this.index + 1 >= this.queue.length && this.repeat === 'off') {
+      await this.#keepGoing();
+      if (this.song !== last) return; // something else was picked while waiting
+    }
+    if (this.index + 1 < this.queue.length) return this.jump(this.index + 1);
+    if (this.repeat === 'all') return this.jump(0);
+    this.playing = this.loading = false;
+    this.#tell('state');
+  }
+
+  previous() {
+    if (this.#blocked()) return;
+    if (this.position > 4 || this.index <= 0) return this.seek(0);
+    this.jump(this.index - 1);
+  }
+
+  /** Plays or pauses; [on] picks which, otherwise it switches. */
+  toggle(on = !this.playing) {
+    if (!this.song || !this.#yt?.playVideo) return;
+    this.#asked = true;
+    this.#listen ??= { song: this.song, at: Date.now(), seconds: 0, saved: 0 };
+    if (!on) this.#yt.pauseVideo();
+    else this.#yt.playVideo();
+    this.#tell('state');
+  }
+
+  seek(seconds) {
+    if (!this.song || !this.#yt?.seekTo) return;
+    if (this.guest && !this.syncing) return void this.#blocked();
+    this.position = Math.max(0, Math.min(seconds, this.duration || seconds));
+    this.#yt.seekTo(this.position, true);
+    this.#tell('seek');
+    this.#tell('time');
+  }
+
+  setVolume(volume) {
+    const level = Math.max(0, Math.min(100, volume));
+    this.#yt?.setVolume?.(level);
+    if (level && this.muted) this.toggleMute();
+    store.set({ volume: level });
+    this.#tell('volume');
+  }
+
+  /** Quieter for a moment without changing the saved volume; 1 is normal. */
+  dim(share) { this.#yt?.setVolume?.(Math.round(store.settings.volume * share)); }
+
+  setRate(rate) {
+    store.set({ rate });
+    this.#yt?.setPlaybackRate?.(rate);
+    this.#tell('state');
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    this.muted ? this.#yt?.mute?.() : this.#yt?.unMute?.();
+    this.#tell('volume');
+  }
+
+  toggleShuffle() {
+    this.shuffle = !this.shuffle;
+    const done = this.queue.slice(0, this.index + 1);
+    const ahead = this.queue.slice(this.index + 1);
+    if (this.shuffle) {
+      this.#straightOrder = this.queue;
+      this.queue = [...done, ...mixed(ahead)];
+    } else if (this.#straightOrder) {
+      const place = new Map(this.#straightOrder.map((s, i) => [s, i]));
+      this.queue = [...done, ...ahead.sort((a, b) => (place.get(a) ?? Infinity) - (place.get(b) ?? Infinity) || 0)];
+      this.#straightOrder = null;
+    }
+    this.#queueChanged();
+  }
+
+  cycleRepeat() {
+    this.repeat = { off: 'all', all: 'one', one: 'off' }[this.repeat];
+    this.#tell('state');
+  }
+
+  playNext(...songs) { this.#insert(songs, this.index + 1); }
+  add(...songs) { this.#insert(songs, this.queue.length); }
+
+  #insert(songs, at) {
+    if (this.#blocked()) return;
+    if (!this.song) return this.play(songs);
+    if (store.settings.noDuplicates) {
+      const ids = new Set(songs.map((s) => s.id).filter((id) => id !== this.song.id));
+      const before = this.queue.slice(0, at).filter((s) => s !== this.song && ids.has(s.id)).length;
+      const current = this.song;
+      this.queue = this.queue.filter((s) => s === current || !ids.has(s.id));
+      this.index = this.queue.indexOf(current);
+      at -= before;
+    }
+    this.queue.splice(at, 0, ...songs.map(entry));
+    this.#queueChanged();
+  }
+
+  /** Puts a queued song at another place, counted from the start of what's up next. */
+  move(key, to) {
+    const at = this.queue.findIndex((s) => s.key === key);
+    if (at <= this.index || this.#blocked()) return;
+    const [song] = this.queue.splice(at, 1);
+    this.queue.splice(this.index + 1 + Math.max(0, to), 0, song);
+    this.#queueChanged();
+  }
+
+  clearAhead() {
+    if (this.#blocked()) return;
+    this.queue = this.queue.slice(0, this.index + 1);
+    this.#queueChanged();
+  }
+
+  remove(key) {
+    const at = this.queue.findIndex((s) => s.key === key);
+    if (at < 0 || at === this.index || this.#blocked()) return;
+    this.queue.splice(at, 1);
+    if (at < this.index) this.index--;
+    this.#queueChanged();
+  }
+
+  #queueChanged() {
+    this.#save();
+    this.#tell('queue');
+    this.#tell('state');
+  }
+}
+
+export const player = new Player();

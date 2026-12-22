@@ -1,0 +1,258 @@
+// Boots the site: addresses, navigation, search box, theme, keyboard.
+import { api, player } from './player.js';
+import { onStore, store } from './store.js';
+import { antakshariPage } from './antakshari.js';
+import { empty, like, markCurrent } from './kit.js';
+import { historyPage, importPage, libraryPage, likedPage, playlistPage, recapPage, statsPage, topPage } from './library.js';
+import { heardPage, listenPage } from './listen.js';
+import { go, onShow, refresh } from './nav.js';
+import { drawLike, leaveFull, onSong, startNowPlaying, toggleFull } from './nowplaying.js';
+import { browsePage, explorePage, homePage, moodsPage, searchPage, songPage, welcomePage } from './pages.js';
+import { settingsPage } from './settings.js';
+import { resumeRoom, togetherPage } from './together.js';
+import { closeMenu, h, icon, toast } from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+const main = $('main');
+const RELEASES = 'https://github.com/harshaltiwari-build/Baaja/releases/latest';
+
+const loading = () => h('div', { class: 'loading', role: 'status', 'aria-label': 'Loading' }, Array.from({ length: 8 }, () => h('i')));
+
+// ---------- Install ----------
+
+let installPrompt = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches;
+
+const steps = (title, lines) => h('div', { class: 'box' }, h('h2', {}, title), h('ol', {}, lines.map((l) => h('li', {}, l))));
+
+const installPage = () => {
+  if (installed()) return [h('h1', {}, 'Baaja is installed'), h('p', { class: 'lead' }, 'You’re using the app now. Find it in Launchpad on a Mac, or the Start menu on Windows.')];
+  return [
+    h('h1', {}, 'Get the Baaja app'),
+    h('p', { class: 'lead' }, 'It opens in its own window with its own icon, on Mac and Windows. Nothing to download.'),
+    installPrompt && h('button', { type: 'button', class: 'pill primary large', onclick: async () => {
+      const prompt = installPrompt;
+      installPrompt = null;
+      await prompt.prompt();
+      show();
+    } }, icon('install'), 'Install Baaja'),
+    h('div', { class: 'boxes' },
+      steps('Chrome (Mac or Windows)', ['Click the install icon at the right end of the address bar.', 'Click Install.']),
+      steps('Edge (Windows)', ['Click the app icon at the right end of the address bar.', 'Click Install, then choose to pin it to the taskbar.']),
+      steps('Safari (Mac)', ['Open the File menu.', 'Click Add to Dock, then Add.'])),
+    h('div', { class: 'box phone' }, icon('phone'), h('p', {}, 'On an Android phone, use the ', h('a', { href: RELEASES, target: '_blank', rel: 'noopener' }, 'Baaja Android app'), ' instead.')),
+  ];
+};
+
+// ---------- Routing ----------
+
+const PAGES = {
+  '': ['Home', homePage],
+  explore: ['Explore', explorePage],
+  moods: ['Moods and genres', moodsPage],
+  search: ['Search', (_, query) => searchPage(query)],
+  library: ['Library', (_, query) => libraryPage(query)],
+  liked: ['Liked songs', likedPage],
+  top: ['My Top 50', topPage],
+  history: ['History', historyPage],
+  stats: ['Statistics', (_, query) => statsPage(query)],
+  recap: ['Recap', (_, query) => recapPage(query)],
+  import: ['Import', importPage],
+  antakshari: ['Antakshari', antakshariPage],
+  together: ['Listen Together', (_, query) => togetherPage(query)],
+  listen: ['What’s this song?', listenPage],
+  recognized: ['Identified songs', heardPage],
+  welcome: ['Your taste', welcomePage],
+  settings: ['Settings', settingsPage],
+  install: ['Install', installPage],
+};
+const WITH_ID = { browse: browsePage, song: songPage, playlist: playlistPage };
+
+const route = () => {
+  const { pathname, searchParams } = new URL(location.href);
+  const [, page, id] = pathname.split('/');
+  if (id && Object.hasOwn(WITH_ID, page)) return ['', () => WITH_ID[page](decodeURIComponent(id), searchParams)];
+  if (!id && Object.hasOwn(PAGES, page)) return [PAGES[page][0], () => PAGES[page][1](null, searchParams)];
+  return ['Not found', () => [empty('Page not found', 'That address doesn’t lead anywhere.', h('a', { class: 'pill primary', href: '/' }, 'Go home'))]];
+};
+
+let visit = 0;
+let pageTitle = 'Home';
+
+const show = async ({ keepScroll = false } = {}) => {
+  const mine = ++visit;
+  const [title, render] = route();
+  const top = main.scrollTop;
+  closeMenu();
+  drawNav();
+  const slow = setTimeout(() => mine === visit && !keepScroll && main.replaceChildren(loading()), 120);
+  let content;
+  try {
+    content = await render();
+  } catch (error) {
+    if (!(error instanceof TypeError) || navigator.onLine) console.error(error);
+    content = [empty(navigator.onLine ? 'That didn’t load' : 'You’re offline', navigator.onLine ? error.message : 'Baaja needs the internet to find and play music.',
+      h('button', { type: 'button', class: 'pill primary', onclick: () => show() }, 'Try again'))];
+  }
+  clearTimeout(slow);
+  if (mine !== visit) return;
+  main.replaceChildren(...content.flat().filter(Boolean));
+  main.scrollTop = keepScroll ? top : 0;
+  pageTitle = title || main.querySelector('h1')?.textContent || 'Baaja';
+  drawTitle();
+  markCurrent();
+};
+onShow(show);
+
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="/"]');
+  if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  leaveFull();
+  go(link.getAttribute('href'));
+});
+addEventListener('popstate', () => show());
+
+const drawTitle = () => {
+  const song = player.song;
+  document.title = song && player.playing ? `${song.title} • ${song.artists?.[0]?.name ?? 'Baaja'}` : `${pageTitle} • Baaja`;
+};
+
+const drawNav = () => {
+  const links = [['/', 'Home', 'home'], ['/explore', 'Explore', 'explore'], ['/together', 'Together', 'people'], ['/library', 'Library', 'library'], null,
+    ['/liked', 'Liked songs', 'heart'], ['/history', 'History', 'clock'], ['/stats', 'Statistics', 'chart'], ['/antakshari', 'Antakshari', 'game'], ['/settings', 'Settings', 'gear'], !installed() && ['/install', 'Install app', 'install']];
+  $('nav').replaceChildren(
+    ...links.filter((l) => l !== false).map((l, i) => (l ? h('a', { href: l[0], title: l[1], class: i > 4 ? 'minor' : '', 'aria-current': location.pathname === l[0] ? 'page' : null }, icon(l[2]), h('span', {}, l[1])) : h('hr'))),
+    h('div', { class: 'mine' }, store.playlists.slice(0, 30).map((p) => h('a', { href: `/playlist/${p.id}`, 'aria-current': location.pathname === `/playlist/${p.id}` ? 'page' : null }, h('span', {}, p.name)))),
+  );
+};
+
+// ---------- Search box ----------
+
+const box = $('q');
+const list = $('suggest');
+let typing;
+let asked = 0;
+let picked = -1;
+
+const hideSuggestions = () => {
+  asked++;
+  clearTimeout(typing);
+  list.hidden = true;
+  picked = -1;
+  box.setAttribute('aria-expanded', 'false');
+  box.removeAttribute('aria-activedescendant');
+};
+
+const runSearch = (q) => {
+  if (!q.trim()) return;
+  hideSuggestions();
+  leaveFull();
+  box.blur(); // so Space and the arrow keys control the music again
+  go(`/search?${new URLSearchParams({ q: q.trim() })}`);
+};
+
+box.addEventListener('input', () => {
+  clearTimeout(typing);
+  const q = box.value.trim();
+  if (!q) return hideSuggestions();
+  const mine = ++asked;
+  typing = setTimeout(async () => {
+    const { suggestions = [] } = await api('suggest', { q }).catch(() => ({}));
+    if (mine !== asked || document.activeElement !== box) return;
+    picked = -1;
+    list.replaceChildren(...suggestions.map((s, i) => h('li', { role: 'option', id: `s${i}`, 'aria-selected': 'false', onpointerdown: (e) => { e.preventDefault(); box.value = s; runSearch(s); } }, s)));
+    list.hidden = !suggestions.length;
+    box.setAttribute('aria-expanded', String(!list.hidden));
+  }, 180);
+});
+box.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return hideSuggestions();
+  if (list.hidden || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  e.preventDefault();
+  const all = [...list.children];
+  picked = (picked + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length;
+  all.forEach((li, i) => li.setAttribute('aria-selected', String(i === picked)));
+  box.value = all[picked].textContent;
+  box.setAttribute('aria-activedescendant', `s${picked}`);
+});
+box.addEventListener('blur', hideSuggestions);
+$('search').addEventListener('submit', (e) => { e.preventDefault(); runSearch(box.value); });
+
+$('mic').append(icon('mic'));
+
+// ---------- Theme, keyboard, changes ----------
+
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const drawTheme = () => {
+  const { theme: chosen, black, wavy } = store.settings;
+  const theme = chosen ?? (dark.matches ? 'dark' : 'light');
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.toggleAttribute('data-black', theme === 'dark' && black);
+  root.toggleAttribute('data-wavy', wavy);
+  $('theme').replaceChildren(icon(theme === 'dark' ? 'sun' : 'moon'));
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = theme === 'dark' ? (black ? '#000000' : '#121016') : '#FFFFFF';
+};
+dark.addEventListener('change', drawTheme);
+addEventListener('baaja-theme', drawTheme);
+$('theme').addEventListener('click', () => { store.set({ theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }); drawTheme(); });
+
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || !(e.target instanceof Element)) return;
+  const typingHere = e.target.closest('input:not([type="checkbox"]), select, textarea, [role="menu"]');
+  if (e.key === '/' && !typingHere) {
+    e.preventDefault();
+    leaveFull();
+    box.focus();
+    return box.select();
+  }
+  if (typingHere) return;
+  const onControl = e.target.closest('button, a, summary, input');
+  const step = store.settings.seekStep;
+  const actions = {
+    ' ': !onControl && (() => player.toggle()),
+    ArrowRight: () => player.seek(player.position + step),
+    ArrowLeft: () => player.seek(player.position - step),
+    n: () => player.next(),
+    p: () => player.previous(),
+    m: () => player.toggleMute(),
+    l: () => player.song && like(player.song),
+    f: toggleFull,
+    Escape: leaveFull,
+  };
+  if (!actions[e.key]) return;
+  e.preventDefault();
+  actions[e.key]();
+});
+
+const LISTS = /^\/(library|liked|playlist\/)/;
+onStore((what) => {
+  if (what === 'liked') {
+    for (const b of document.querySelectorAll('[data-like]')) {
+      const liked = store.isLiked(b.dataset.like);
+      b.classList.toggle('on', liked);
+      b.setAttribute('aria-pressed', String(liked));
+      b.replaceChildren(icon('heart', liked));
+    }
+    drawLike();
+  }
+  if (what === 'playlists') drawNav();
+  if (['liked', 'playlists', 'saved', 'artists', 'episodes'].includes(what) && LISTS.test(location.pathname)) refresh();
+});
+
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  if (location.pathname === '/install') show();
+});
+addEventListener('appinstalled', () => { installPrompt = null; toast('Baaja is installed'); drawNav(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+onSong(drawTitle);
+drawTheme();
+startNowPlaying();
+player.start();
+show();
+resumeRoom();

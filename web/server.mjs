@@ -1,0 +1,101 @@
+// Serves the site and its /api. No packages needed: `node server.mjs`, then open http://localhost:4173
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApi } from './api.mjs';
+import { serveRooms } from './rooms.mjs';
+
+const ROOT = fileURLToPath(new URL('./public', import.meta.url));
+const PORT = Number(process.env.PORT ?? 4173);
+// Behind a proxy every visitor shares its address; set TRUST_PROXY=1 there to read the address it passes on.
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const LIMIT = 120; // API calls per visitor per minute
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+
+// YouTube's player refuses to start without a referrer, so it must not be stripped.
+const HEADERS = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' https://www.youtube.com",
+    'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
+    "style-src 'self' https://fonts.googleapis.com",
+    'font-src https://fonts.gstatic.com',
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://lrclib.net https://sponsor.ajay.app wss:",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Content-Type-Options': 'nosniff',
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+};
+
+const api = createApi({ region: process.env.REGION ?? 'IN' });
+const calls = new Map();
+setInterval(() => calls.clear(), 60_000).unref();
+
+// Cloudflare sets its own header and drops any copy a visitor sends, so prefer it.
+const addressOf = (req) => (TRUST_PROXY && (req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for']?.split(',')[0].trim())) || req.socket.remoteAddress;
+const overLimit = (req) => {
+  const who = addressOf(req);
+  const count = (calls.get(who) ?? 0) + 1;
+  calls.set(who, count);
+  return count > LIMIT;
+};
+
+const readBody = async (req) => {
+  let body = '';
+  for await (const part of req) {
+    body += part;
+    if (body.length > 80_000) return null;
+  }
+  return body;
+};
+
+const sendFile = async (res, path, head) => {
+  const file = normalize(join(ROOT, path));
+  const inside = file.startsWith(ROOT + sep) && (await stat(file).catch(() => null))?.isFile();
+  // Pages like /library exist only in the browser, so any unknown path without an extension gets the app.
+  if (!inside && extname(path)) return res.writeHead(404, HEADERS).end('Not found');
+  const target = inside ? file : join(ROOT, 'index.html');
+  const body = await readFile(target);
+  res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[extname(target)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(head ? undefined : body);
+};
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) {
+      if (overLimit(req)) return res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': '60' }).end('{"error":"Too many requests, try again in a minute"}');
+      const body = req.method === 'POST' ? await readBody(req) : undefined;
+      if (body === null) return res.writeHead(413, HEADERS).end();
+      const answer = await api(new Request(url, { method: req.method, body }));
+      return res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, HEADERS).end();
+    await sendFile(res, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname), req.method === 'HEAD');
+  } catch (error) {
+    if (!(error instanceof URIError) && error.code !== 'ERR_INVALID_URL') console.error(error);
+    if (!res.headersSent) res.writeHead(400, HEADERS);
+    res.end();
+  }
+});
+serveRooms(server, '/rooms', addressOf);
+server
+  .on('error', (error) => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    console.error(`Port ${PORT} is busy. Baaja may already be running: open http://localhost:${PORT}, or pick another port with PORT=4174 node server.mjs`);
+    process.exit(1);
+  })
+  .listen(PORT, () => console.log(`Baaja web is on http://localhost:${PORT}`));

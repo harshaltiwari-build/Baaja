@@ -1,0 +1,150 @@
+// Everything personal lives only in this browser: likes, playlists, history, settings.
+const KEYS = {
+  liked: [], playlists: [], recent: [], session: null, plays: [], songs: {}, artists: [], saved: [], pins: [], episodes: [],
+  blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {},
+};
+const DEFAULTS = {
+  language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
+  explicit: true, videos: true, podcasts: true, short: true,
+  similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
+  sponsor: false, history: true, searchHistory: true,
+  fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
+};
+const MAX_PLAYS = 6000;
+
+const read = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(`baaja.${key}`)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const events = new EventTarget();
+export const onStore = (listener) => events.addEventListener('change', (e) => listener(e.detail));
+
+const data = Object.fromEntries(Object.entries(KEYS).map(([key, empty]) => [key, read(key, empty)]));
+data.settings = { ...DEFAULTS, ...data.settings };
+
+const write = (key, value) => {
+  data[key] = value;
+  try {
+    localStorage.setItem(`baaja.${key}`, JSON.stringify(value));
+  } catch {
+    // Storage is full or blocked: the change still holds until the page closes.
+  }
+  events.dispatchEvent(new CustomEvent('change', { detail: key }));
+};
+
+const slim = ({ type, id, title, subtitle, artists, album, duration, thumb, explicit, video, playId }) => ({
+  type: type === 'episode' ? 'episode' : 'song', id, title, artists: artists ?? [], album, duration, thumb, explicit, video, playId, ...(type === 'episode' && { subtitle }),
+});
+const brief = ({ type, id, title, subtitle, thumb }) => ({ type, id, title, subtitle, thumb });
+
+// Adds to the front of a list, or takes it out. Returns whether it is in the list now.
+const flip = (key, item, shape = brief) => {
+  const there = data[key].some((i) => i.id === item.id);
+  write(key, there ? data[key].filter((i) => i.id !== item.id) : [{ ...shape(item), at: Date.now() }, ...data[key]]);
+  return !there;
+};
+const has = (key, id) => data[key].some((i) => i.id === id);
+
+export const store = {
+  set: (changes) => write('settings', { ...data.settings, ...changes }),
+  saveSession: (queue, index, from) => {
+    const start = Math.max(0, index - 50);
+    write('session', { queue: queue.slice(start, start + 250).map(slim), index: index - start, from });
+  },
+
+  isLiked: (id) => has('liked', id),
+  toggleLike: (song) => flip('liked', song, slim),
+  isFollowed: (id) => has('artists', id),
+  toggleFollow: (artist) => flip('artists', { ...artist, type: 'artist' }),
+  isSaved: (id) => has('saved', id),
+  toggleSaved: (item) => flip('saved', item),
+  isPinned: (id) => has('pins', id),
+  togglePin: (item) => flip('pins', item, item.type === 'song' ? slim : brief),
+  isEpisodeSaved: (id) => has('episodes', id),
+  toggleEpisode: (episode) => flip('episodes', episode, slim),
+  isBlocked: (id) => has('blocked', id),
+  toggleBlocked: (artist) => flip('blocked', { ...artist, type: 'artist' }),
+  toggleHidden: (item) => flip('hidden', item),
+
+  /** What the person allows to be suggested: filters, blocked artists and hidden items applied. */
+  allowed(items) {
+    const { explicit, videos, podcasts, short } = data.settings;
+    return items.filter((i) => (explicit || !i.explicit) && (videos || !i.video) && (podcasts || (i.type !== 'podcast' && i.type !== 'episode'))
+      && (short || !i.duration || i.duration >= 60) && !has('hidden', i.id) && !(i.type === 'artist' && has('blocked', i.id)) && !i.artists?.some((a) => a.id && has('blocked', a.id)));
+  },
+
+  played: (song) => data.settings.history && write('recent', [slim(song), ...data.recent.filter((s) => s.id !== song.id)].slice(0, 100)),
+  /** Adds a listen, or updates its length when [at] is already there. */
+  listened(song, at, seconds) {
+    if (!data.settings.history) return;
+    if (!data.songs[song.id]) write('songs', { ...data.songs, [song.id]: slim(song) });
+    const last = data.plays.at(-1);
+    const entry = [song.id, at, Math.round(seconds)];
+    if (last?.[1] === at) return write('plays', [...data.plays.slice(0, -1), entry]);
+    write('plays', [...data.plays, entry].slice(-MAX_PLAYS));
+  },
+  forget(at) { write('plays', data.plays.filter((p) => p[1] !== at)); },
+  clearHistory() { write('plays', []); write('songs', {}); write('recent', []); },
+  searched: (q) => data.settings.searchHistory && write('searches', [q, ...data.searches.filter((s) => s.toLowerCase() !== q.toLowerCase())].slice(0, 20)),
+  put: write,
+
+  playlist: (id) => data.playlists.find((p) => p.id === id),
+  createPlaylist(name, songs = []) {
+    const playlist = { id: crypto.randomUUID(), name, songs: songs.map(slim), at: Date.now() };
+    write('playlists', [playlist, ...data.playlists]);
+    return playlist;
+  },
+  editPlaylist: (id, change) => write('playlists', data.playlists.map((p) => (p.id === id ? { ...p, ...change(p) } : p))),
+  deletePlaylist: (id) => write('playlists', data.playlists.filter((p) => p.id !== id)),
+  /** How many were new to the playlist. */
+  addTo(id, ...songs) {
+    const have = new Set(this.playlist(id)?.songs.map((s) => s.id));
+    const fresh = songs.filter((s) => !have.has(s.id));
+    if (fresh.length) this.editPlaylist(id, (p) => ({ songs: [...p.songs, ...fresh.map(slim)] }));
+    return fresh.length;
+  },
+
+  backup: () => JSON.stringify({ app: 'baaja-web', version: 1, made: new Date().toISOString(), data: { ...data, session: null } }),
+  /** Throws when the file is not a Baaja website backup. */
+  restore(text) {
+    const file = JSON.parse(text);
+    if (file?.app !== 'baaja-web' || typeof file.data !== 'object') throw new Error('Not a backup');
+    for (const [key, empty] of Object.entries(KEYS)) {
+      const value = file.data[key];
+      if (key === 'session' || value === undefined || value === null || Array.isArray(value) !== Array.isArray(empty) || typeof value !== 'object') continue;
+      write(key, key === 'settings' ? { ...DEFAULTS, ...value } : value);
+    }
+  },
+};
+for (const key of Object.keys(KEYS)) Object.defineProperty(store, key, { get: () => data[key] });
+
+const PERIODS = { day: 864e5, week: 7 * 864e5, month: 30 * 864e5, year: 365 * 864e5, all: Infinity };
+
+/** Most played songs and artists since [period] began. */
+export const stats = (period) => {
+  const since = Date.now() - PERIODS[period];
+  const songs = new Map();
+  const artists = new Map();
+  let seconds = 0;
+  let plays = 0;
+  const count = (map, key, item, s) => {
+    const row = map.get(key) ?? { item, plays: 0, seconds: 0 };
+    row.plays++;
+    row.seconds += s;
+    map.set(key, row);
+  };
+  for (const [id, at, s] of data.plays) {
+    const song = data.songs[id];
+    if (at < since || !song) continue;
+    seconds += s;
+    plays++;
+    count(songs, id, song, s);
+    for (const a of song.artists ?? []) count(artists, a.id ?? a.name, { ...a, type: 'artist', title: a.name, thumb: song.thumb }, s);
+  }
+  const rank = (map) => [...map.values()].sort((a, b) => b.seconds - a.seconds || b.plays - a.plays);
+  return { seconds, plays, songs: rank(songs), artists: rank(artists) };
+};

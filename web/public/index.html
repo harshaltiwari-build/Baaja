@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baaja</title>
+<meta name="description" content="Baaja plays music from YouTube on your Mac or Windows PC, in the browser or as an installed app.">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121016" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to music</a>
+<nav class="side" aria-label="Main">
+  <a class="brand" href="/" aria-label="Baaja home">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M32.8 66V20.5C32.8 17 35.5 15.6 38.5 15.8C43.5 16.5 48.7 21 48.7 27V66Z"/><circle cx="29" cy="74.7" r="10.8"/><circle cx="60.4" cy="60.8" r="22"/><path class="tri" d="M56 55.5V67L67 61.3Z"/></svg>
+    <span>baaja</span>
+  </a>
+  <div id="nav"></div>
+</nav>
+<header class="top">
+  <form id="search" role="search">
+    <input id="q" type="search" name="q" placeholder="Songs, artists, albums, playlists" aria-label="Search music" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list">
+    <ul id="suggest" role="listbox" aria-label="Suggestions" hidden></ul>
+  </form>
+  <a id="mic" class="round" href="/listen" aria-label="What’s this song?" title="What’s this song?"></a>
+  <button id="theme" class="round" type="button" aria-label="Switch between light and dark"></button>
+</header>
+<main id="main" tabindex="-1"></main>
+<aside class="now" id="now" aria-label="Now playing">
+  <div class="now-top"><button id="grow" class="plain" type="button"></button><p><small>Now playing</small><b id="from"></b></p><button id="info" class="plain" type="button" aria-label="Behind the song"></button></div>
+  <div id="art"></div>
+  <div class="screen">
+    <div id="yt"></div>
+    <p id="idle">Pick a song and it plays here</p>
+  </div>
+  <button id="peek" type="button" aria-label="Open lyrics" hidden></button>
+  <div class="controls">
+    <div id="who"></div>
+    <div class="line"><div class="slide"><i class="wave"></i><input id="seek" type="range" min="0" max="100" value="0" step="1" aria-label="Position in song" disabled></div><span id="at">0:00</span><span id="len">0:00</span></div>
+    <div class="keys" id="keys"></div>
+    <div class="pills"><span id="lyrics-pill"></span><button id="sleep" class="pill small" type="button" aria-label="Sleep timer" title="Sleep timer"></button><span id="queue-pill"></span><span id="extra"></span></div>
+    <div class="vol"><button id="mute" class="plain" type="button"></button><input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume"></div>
+  </div>
+  <div id="panel" tabindex="0" role="region" aria-label="Lyrics and queue" hidden></div>
+</aside>
+<div id="menu" role="menu" hidden></div>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status"></div>
+<noscript>Baaja needs JavaScript to play music.</noscript>
+</body>
+</html>
