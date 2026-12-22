@@ -104,6 +104,7 @@ export const settingsPage = () => {
       flag('searchHistory', 'Keep search history'),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Clear search history')), button('Clear', () => { store.put('searches', []); toast('Search history cleared'); }, { kind: 'small' }))),
     group('Backup', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Backup file'), h('span', {}, 'Everything here lives in this browser. Save a copy, or move it to another computer')), h('span', { class: 'pair' }, button('Save', backup, { kind: 'small', glyph: 'download' }), button('Restore', restore, { kind: 'small', glyph: 'upload' })))),
+    group('YouTube', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'YouTube history'), h('span', {}, 'Bring in what you already listened to, from a file Google gives you')), h('a', { class: 'pill small', href: '/import' }, 'Import'))),
     group('About',
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Baaja for the web'), h('span', {}, 'Free and open source, GPL-3.0. Not made by or connected to YouTube or Google')), h('a', { class: 'pill small', href: 'https://github.com/harshaltiwari-build/Baaja', target: '_blank', rel: 'noopener' }, 'GitHub')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Android app'), h('span', {}, 'Adds downloads, equalizer and offline play')), h('a', { class: 'pill small', href: RELEASES, target: '_blank', rel: 'noopener' }, 'Get it')),

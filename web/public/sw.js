@@ -1,7 +1,7 @@
 // Keeps a copy of the app itself so it opens without internet. Music and search always need the network.
-const CACHE = 'baaja-5';
+const CACHE = 'baaja-7';
 const SHELL = ['/', '/app.css', '/wave.svg', '/manifest.webmanifest', '/icons/icon-192.png',
-  ...['antakshari', 'app', 'cards', 'kit', 'library', 'listen', 'lyrics', 'nav', 'nowplaying', 'pages', 'player', 'proto', 'romanize', 'settings', 'shazam', 'store', 'timers', 'together', 'ui'].map((name) => `/${name}.js`)];
+  ...['antakshari', 'app', 'cards', 'kit', 'library', 'listen', 'lyrics', 'nav', 'nowplaying', 'pages', 'player', 'proto', 'romanize', 'settings', 'shazam', 'store', 'takeout', 'timers', 'together', 'ui'].map((name) => `/${name}.js`)];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

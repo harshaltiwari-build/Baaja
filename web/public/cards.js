@@ -109,7 +109,12 @@ export const lyricCard = async (song, lines, background = '#fff6d6') => {
   await showCard(el, 'Lyrics card', 'baaja-lyrics');
 };
 
-export const recapCard = async (title, { seconds, songs, artists }) => {
+/** The big number of a recap: minutes, or plays when their length isn't known. */
+export const headline = ({ seconds, plays, untimed }) => (untimed > plays / 2 ? [plays.toLocaleString(), plays === 1 ? 'play' : 'plays'] : [Math.round(seconds / 60).toLocaleString(), 'minutes listened']);
+
+export const recapCard = async (title, numbers) => {
+  const { songs, artists } = numbers;
+  const [amount, unit] = headline(numbers);
   const top = songs.slice(0, 5);
   const names = artists.slice(0, 3);
   const height = 640 + top.length * 128 + names.length * 60;
@@ -118,8 +123,8 @@ export const recapCard = async (title, { seconds, songs, artists }) => {
   g.fillRect(0, 0, 1080, height);
   write(g, title, 70, 70, 64, '#ffe066');
   box(g, 70, 178, 940, 200, 44, '#ffe066');
-  write(g, String(Math.round(seconds / 60)), 112, 200, 104, INK);
-  write(g, 'minutes listened', 116, 314, 34, INK);
+  write(g, amount, 112, 200, 104, INK);
+  write(g, unit, 116, 314, 34, INK);
   box(g, 70, 414, 940, 90 + top.length * 128, 44, '#fffdf7');
   write(g, 'Top songs', 112, 440, 38, INK);
   const covers = await Promise.all(top.map((s) => loadCover(s.item.thumb)));

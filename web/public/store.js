@@ -105,6 +105,21 @@ export const store = {
     }
     write('plays', plays);
   },
+  /** Adds plays from somewhere else, whose length isn't known. Returns how many were new. */
+  addPlays(plays) {
+    const key = (id, at) => `${id} ${at}`;
+    const have = new Set(data.plays.map((p) => key(p[0], p[1])));
+    const fresh = plays.filter(({ song, at }) => !have.has(key(song.id, at)) && have.add(key(song.id, at)));
+    const all = [...data.plays, ...fresh.map(({ song, at }) => [song.id, at, 0])].sort((a, b) => a[1] - b[1]).slice(-MAX_PLAYS);
+    const known = { ...Object.fromEntries(fresh.map(({ song }) => [song.id, slim(song)])), ...data.songs };
+    const songs = Object.fromEntries(all.filter(([id]) => known[id]).map(([id]) => [id, known[id]]));
+    write('songs', songs);
+    write('plays', all);
+    const newest = [...new Set(all.map((p) => p[0]).reverse())].map((id) => songs[id]).filter(Boolean);
+    write('recent', newest.slice(0, 100));
+    const kept = new Set(all.map((p) => key(p[0], p[1])));
+    return fresh.filter(({ song, at }) => kept.has(key(song.id, at))).length;
+  },
   forget(at) { write('plays', data.plays.filter((p) => p[1] !== at)); },
   clearHistory() { write('plays', []); write('songs', {}); write('recent', []); },
   searched: (q) => data.settings.searchHistory && write('searches', [q, ...data.searches.filter((s) => s.toLowerCase() !== q.toLowerCase())].slice(0, 20)),
@@ -150,6 +165,7 @@ export const stats = (period) => {
   const artists = new Map();
   let seconds = 0;
   let plays = 0;
+  let untimed = 0; // plays brought in from YouTube, whose length isn't known
   const count = (map, key, item, s) => {
     const row = map.get(key) ?? { item, plays: 0, seconds: 0 };
     row.plays++;
@@ -161,9 +177,10 @@ export const stats = (period) => {
     if (at < since || !song) continue;
     seconds += s;
     plays++;
+    if (!s) untimed++;
     count(songs, id, song, s);
     for (const a of song.artists ?? []) count(artists, a.id ?? a.name, { ...a, type: 'artist', title: a.name, thumb: song.thumb }, s);
   }
-  const rank = (map) => [...map.values()].sort((a, b) => b.seconds - a.seconds || b.plays - a.plays);
-  return { seconds, plays, songs: rank(songs), artists: rank(artists) };
+  const rank = (map) => [...map.values()].sort((a, b) => b.plays - a.plays || b.seconds - a.seconds);
+  return { seconds, plays, untimed, songs: rank(songs), artists: rank(artists) };
 };

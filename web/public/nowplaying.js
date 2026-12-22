@@ -28,7 +28,6 @@ const drawSong = () => {
   const song = player.song;
   now.classList.toggle('square', Boolean(song) && !isWide(song));
   now.classList.toggle('none', !song);
-  $('art').replaceChildren(...(song?.thumb ? [h('img', { src: song.thumb, alt: '', referrerpolicy: 'no-referrer' })] : []));
   $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
   const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.title), h('span', {}, people(song)));
   $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song)] : []));
@@ -50,7 +49,6 @@ const likePill = (song) => {
 const drawIdle = () => {
   const song = player.song;
   $('idle').hidden = Boolean(song) && player.started;
-  now.classList.toggle('waiting', !player.started);
   if (!song) $('idle').replaceChildren('Pick a song and it plays here');
   else if (!player.started) $('idle').replaceChildren(h('img', { src: song.thumb, alt: '', referrerpolicy: 'no-referrer' }));
 };

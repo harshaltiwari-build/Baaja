@@ -1,9 +1,10 @@
 // What's yours: library, playlists, history, statistics, recap, importing and backups.
 import { api, player } from './player.js';
 import { stats, store } from './store.js';
-import { recapCard } from './cards.js';
+import { headline, recapCard } from './cards.js';
 import { browsePath, go, refresh } from './nav.js';
 import { button, card, chips, empty, heading, isTrack, menuButton, names, newPlaylist, picture, playButtons, songRow, songTable } from './kit.js';
+import { readHistory } from './takeout.js';
 import { askName, clock, confirm, h, icon, pickFile, saveFile, toast } from './ui.js';
 
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -22,7 +23,7 @@ export const libraryPage = (params) => {
       tile('/top', 'yellow', 'chart', 'My Top 50', 'Songs you play most'),
       store.playlists.map((p) => h('a', { class: 'card', href: `/playlist/${p.id}` }, p.songs[0]?.thumb ? picture(p.songs[0]) : h('span', { class: 'art tile mint' }, icon('list')), h('b', {}, p.name), h('span', {}, count(p.songs.length, 'song')))),
       h('button', { type: 'button', class: 'card', onclick: () => newPlaylist() }, h('span', { class: 'art tile blue' }, icon('plus')), h('b', {}, 'New playlist'), h('span', {}, 'Saved in this browser')),
-      tile('/import', 'mint', 'download', 'Import playlist', 'Spotify, Apple Music, YouTube…'))),
+      tile('/import', 'mint', 'download', 'Import', 'Playlists and YouTube history'))),
     has('playlists') && shelf('Saved playlists', saved('playlist').map(card)),
     has('albums') && shelf('Albums', saved('album').map(card)),
     has('artists') && shelf('Artists', store.artists.map(card)),
@@ -129,6 +130,40 @@ const youtubeList = (input) => {
   }
 };
 
+const TAKEOUT = 'https://takeout.google.com/settings/takeout/custom/youtube';
+
+const historyImport = () => {
+  const result = h('div', { role: 'status' });
+  const say = (...nodes) => result.replaceChildren(...nodes);
+  const add = (plays) => {
+    const added = store.addPlays(plays);
+    toast(added ? `Added ${count(added, 'play')} to your history` : 'Those plays are already in your history');
+    go('/history');
+  };
+  const choose = async () => {
+    const file = await pickFile('.json,.html,.zip,application/json');
+    if (!file) return;
+    say(h('p', {}, 'Reading your history…'));
+    try {
+      const { music, videos } = readHistory(await file.text());
+      if (!music.length && !videos.length) throw new Error('No watched videos were found in that file.');
+      say(h('div', { class: 'box' }, h('h2', {}, `Found ${count(music.length, 'music play')}`),
+        h('p', {}, `${videos.length ? `The file also has ${count(videos.length, 'other YouTube video')}. ` : ''}Baaja keeps your newest 6,000 plays.`),
+        h('div', { class: 'tools' }, music.length > 0 && button('Add music', () => add(music), { kind: 'primary' }), videos.length > 0 && button(music.length ? 'Add everything' : 'Add all videos', () => add([...music, ...videos])))));
+    } catch (error) {
+      say(h('p', { class: 'problem' }, error.message));
+    }
+  };
+  return h('section', { id: 'youtube-history' }, heading('Your YouTube history'),
+    h('p', { class: 'lead' }, 'Google only gives your history to you, as a file. Baaja reads it in this browser and sends it nowhere.'),
+    h('ol', { class: 'steps' },
+      h('li', {}, 'Open ', h('a', { href: TAKEOUT, target: '_blank', rel: 'noopener' }, 'Google Takeout'), ' and sign in to your Google account.'),
+      h('li', {}, 'Under “All YouTube data included”, keep only ', h('b', {}, 'history'), '.'),
+      h('li', {}, 'Under “Multiple formats”, change History from HTML to ', h('b', {}, 'JSON'), '.'),
+      h('li', {}, 'Export it, open the zip Google sends you, then choose ', h('b', {}, 'watch-history.json'), ' here.')),
+    button('Choose watch-history.json', choose, { glyph: 'upload', kind: 'primary' }), result);
+};
+
 export const importPage = () => {
   const status = h('div', { role: 'status' });
   let stop = false;
@@ -197,10 +232,11 @@ export const importPage = () => {
 
   const input = h('input', { type: 'url', required: true, placeholder: 'Paste a playlist link', 'aria-label': 'Playlist link' });
   return [
-    h('h1', {}, 'Import a playlist'),
+    h('h1', {}, 'Import'),
+    h('h2', { class: 'part' }, 'A playlist'),
     h('p', { class: 'lead' }, 'Works with public playlists from YouTube, YouTube Music, Spotify, Apple Music and Deezer. You get your own copy; changes there won’t follow.'),
     h('form', { class: 'filterbar', onsubmit: (e) => { e.preventDefault(); fromLink(input.value.trim()); } }, input, h('button', { type: 'submit', class: 'pill primary' }, 'Import')),
-    h('p', {}, 'Or from a file on your computer:'),
+    h('p', { class: 'note' }, 'Or from a file on your computer:'),
     button('Choose a CSV or M3U file', async () => {
       const file = await pickFile('.csv,.m3u,.m3u8,text/csv');
       if (!file) return;
@@ -209,6 +245,7 @@ export const importPage = () => {
       else say(h('p', { class: 'problem' }, 'No songs found in that file.'));
     }, { glyph: 'upload' }),
     status,
+    historyImport(),
   ];
 };
 
@@ -222,11 +259,11 @@ const dayName = (at) => {
 
 export const historyPage = () => {
   const plays = store.plays.slice(-400).reverse().filter(([id]) => store.songs[id]);
-  if (!plays.length) return [h('h1', {}, 'History'), empty('No history yet', store.settings.history ? 'Songs you listen to for ten seconds or more show up here.' : 'History is paused in Settings.')];
+  if (!plays.length) return [h('h1', {}, 'History'), empty('No history yet', store.settings.history ? 'Songs you listen to for ten seconds or more show up here.' : 'History is paused in Settings.', h('a', { class: 'pill', href: '/import' }, 'Bring in YouTube history'))];
   const groups = new Map();
   for (const p of plays) groups.set(dayName(p[1]), [...(groups.get(dayName(p[1])) ?? []), p]);
   return [
-    h('div', { class: 'head' }, h('h1', {}, 'History'), button('Clear history', async () => { if (await confirm('Clear your history?', 'Your statistics and recap start over. This can’t be undone.', 'Clear history')) { store.clearHistory(); refresh(); } }, { kind: 'small', glyph: 'trash' })),
+    h('div', { class: 'head' }, h('h1', {}, 'History'), h('a', { class: 'pill small', href: '/import' }, icon('download'), 'YouTube history'), button('Clear history', async () => { if (await confirm('Clear your history?', 'Your statistics and recap start over. This can’t be undone.', 'Clear history')) { store.clearHistory(); refresh(); } }, { kind: 'small', glyph: 'trash' })),
     ...[...groups].map(([day, list]) => {
       const songs = list.map(([id]) => store.songs[id]);
       return h('section', {}, heading(day), h('ol', { class: 'songs' }, songs.map((_, i) => songRow(songs, i, { from: day, extra: () => [['Remove from history', () => { store.forget(list[i][1]); refresh(); }, 'trash']] }))));
@@ -239,17 +276,18 @@ const PERIODS = [['day', 'Past 24 hours'], ['week', 'Past week'], ['month', 'Pas
 export const statsPage = (params) => {
   const period = PERIODS.some(([p]) => p === params.get('period')) ? params.get('period') : 'month';
   const s = stats(period);
-  const most = s.songs[0]?.seconds || 1;
+  const most = s.songs[0]?.plays || 1;
   return [
     h('h1', {}, 'Statistics'),
     chips(PERIODS, period, (p) => go(`/stats?period=${p}`), 'Period'),
     ...(s.plays ? [
-      h('div', { class: 'facts' }, [[Math.round(s.seconds / 60).toLocaleString(), 'minutes'], [s.plays.toLocaleString(), 'plays'], [s.songs.length.toLocaleString(), 'songs'], [s.artists.length.toLocaleString(), 'artists']].map(([value, label]) => h('div', { class: 'fact' }, h('b', {}, value), h('span', {}, label)))),
+      h('div', { class: 'facts' }, [s.seconds > 0 && [Math.round(s.seconds / 60).toLocaleString(), 'minutes'], [s.plays.toLocaleString(), 'plays'], [s.songs.length.toLocaleString(), 'songs'], [s.artists.length.toLocaleString(), 'artists']].filter(Boolean).map(([value, label]) => h('div', { class: 'fact' }, h('b', {}, value), h('span', {}, label)))),
+      s.untimed > 0 && h('p', { class: 'quiet note' }, 'Plays from your YouTube history count as plays, but not as minutes: Google’s file doesn’t say how long you listened.'),
       h('section', {}, heading('Top songs', button('Save as playlist', () => { store.createPlaylist(`My top songs, ${PERIODS.find(([p]) => p === period)[1].toLowerCase()}`, s.songs.slice(0, 50).map((x) => x.item)); toast('Saved to your playlists'); }, { kind: 'small', glyph: 'plus' })),
         h('ol', { class: 'ranks' }, s.songs.slice(0, 15).map(({ item, plays, seconds }, i) => {
           const bar = h('i');
-          bar.style.width = `${(seconds / most) * 100}%`;
-          return h('li', {}, h('button', { type: 'button', onclick: () => player.play(s.songs.map((x) => x.item), i, { from: 'Top songs' }) }, h('em', {}, String(i + 1)), picture(item), h('span', { class: 'words' }, h('b', {}, item.title), h('span', {}, names(item))), h('span', { class: 'quiet' }, `${count(plays, 'play')} • ${Math.max(1, Math.round(seconds / 60))} min`)), bar);
+          bar.style.width = `${(plays / most) * 100}%`;
+          return h('li', {}, h('button', { type: 'button', onclick: () => player.play(s.songs.map((x) => x.item), i, { from: 'Top songs' }) }, h('em', {}, String(i + 1)), picture(item), h('span', { class: 'words' }, h('b', {}, item.title), h('span', {}, names(item))), h('span', { class: 'quiet' }, `${count(plays, 'play')}${seconds ? ` • ${Math.max(1, Math.round(seconds / 60))} min` : ''}`)), bar);
         }))),
       h('section', {}, heading('Top artists'), h('div', { class: 'faces' }, s.artists.slice(0, 12).map(({ item, plays }) => {
         const inside = [picture({ ...item, type: 'artist', thumb: store.artists.find((a) => a.id === item.id)?.thumb }), item.title, h('small', {}, count(plays, 'play'))];
@@ -267,7 +305,7 @@ export const recapPage = (params) => {
     h('h1', {}, 'Recap'),
     chips([['week', 'Week'], ['month', 'Month'], ['year', 'Year']], period, (p) => go(`/recap?period=${p}`), 'Period'),
     h('div', { class: 'recap' }, h('h2', {}, title), ...(s.plays ? [
-      h('div', { class: 'minutes' }, h('b', {}, Math.round(s.seconds / 60).toLocaleString()), 'minutes listened'),
+      h('div', { class: 'minutes' }, h('b', {}, headline(s)[0]), headline(s)[1]),
       h('ol', {}, h('b', {}, 'Top songs'), s.songs.slice(0, 5).map(({ item }, i) => h('li', {}, h('em', {}, String(i + 1)), picture(item), h('span', { class: 'words' }, h('b', {}, item.title), h('span', {}, names(item)))))),
       h('div', { class: 'stars' }, h('b', {}, 'Top artists'), s.artists.slice(0, 3).map(({ item }) => h('span', {}, item.title)))] : [h('p', {}, 'Play some music and your recap will show up here.')])),
     s.plays > 0 && button('Share recap', () => recapCard(title, s), { glyph: 'share', kind: 'primary large' }),

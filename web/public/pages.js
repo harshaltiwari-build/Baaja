@@ -243,7 +243,7 @@ export const songPage = async (id) => {
       button('Play', () => player.play([song], 0, { from: song.title }), { glyph: 'play', kind: 'primary' }), button('Start radio', () => radio(song), { glyph: 'radio' }), button('Share', () => share(song), { glyph: 'share' })),
     h('section', {}, heading('Behind the song'), h('div', { class: 'facts' },
       fact('Album', song.album?.name), fact('Length', song.duration && clock(song.duration)), fact('Times you played it', String(listens.length)),
-      fact('Time you spent on it', listens.length > 0 && `${Math.max(1, Math.round(listens.reduce((sum, p) => sum + p[2], 0) / 60))} min`), fact('First played', listens[0] && day(listens[0][1])), fact('Last played', listens.at(-1) && day(listens.at(-1)[1])))),
+      fact('Time you spent on it', listens.some((p) => p[2]) && `${Math.max(1, Math.round(listens.reduce((sum, p) => sum + p[2], 0) / 60))} min`), fact('First played', listens[0] && day(listens[0][1])), fact('Last played', listens.at(-1) && day(listens.at(-1)[1])))),
     later(async () => (await api('related', { id })).sections.map((s) => section({ ...s, limit: 12 }))),
   ];
 };

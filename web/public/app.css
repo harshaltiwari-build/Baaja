@@ -228,6 +228,7 @@ input[role="switch"]:checked { background: #7b4dff; } input[role="switch"]:check
 .recap li { display: grid; grid-template-columns: 20px 44px minmax(0, 1fr); gap: 12px; align-items: center; } .recap li em { font-style: normal; font-weight: 700; color: #6a3df0; } .recap .words > span { color: #5e5a6b; } .recap .art { border-color: var(--ink); } .recap ol > b { color: var(--ink); }
 .stars { display: grid; gap: 4px; } .stars > b { font-size: 20px; } .stars span { font-weight: 600; font-size: 18px; }
 progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
+.part { margin-top: 26px; } .note { margin: 16px 0 12px; } .steps { list-style: decimal; padding-left: 22px; display: grid; gap: 8px; margin: 16px 0 20px; } .steps a { color: var(--purple); font-weight: 600; text-decoration: underline; }
 .problem { padding: 12px 16px; border: 2.5px solid var(--heart); border-radius: 14px; margin: 14px 0; font-weight: 500; }
 .settings .box { padding: 4px 20px; background: var(--page); }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; padding: 10px 0; }
@@ -269,8 +270,6 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 /* YouTube asks for its player to stay visible and at least 200px each way. */
 .screen { position: relative; box-sizing: content-box; width: calc(100% - 6px); aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; border: 3px solid var(--line); border-radius: 22px; background: #000; }
 .square .screen, .none .screen { aspect-ratio: 1; }
-#art { display: none; width: 100%; aspect-ratio: 1; overflow: hidden; border: 3px solid var(--line); border-radius: 22px; background: var(--tint); }
-#art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .screen iframe { display: block; width: 100%; height: 100%; border: 0; }
 #idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--tint); font-weight: 600; text-align: center; }
 #idle:has(img) { padding: 0; } #idle img { width: 100%; height: 100%; object-fit: cover; }
@@ -278,6 +277,7 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 .acts { display: flex; gap: 10px; margin-top: 12px; } .likes.on .icon { color: var(--heart); }
 #peek { display: grid; gap: 4px; width: 100%; padding: 14px 16px 16px; border: 2.5px solid var(--line); border-radius: 18px; background: var(--yellow); color: var(--ink); text-align: left; box-shadow: var(--shadow); } #peek small { font-weight: 600; font-size: 13px; } #peek b { font-size: 19px; font-weight: 700; line-height: 1.25; } #peek span { font-size: 16px; opacity: .8; }
 #upnext { padding: 12px 10px 10px; border: 2.5px solid var(--line); border-radius: 18px; } #upnext .head { margin: 0 6px 6px; } #upnext h2 { font-size: 16px; } #upnext .more { border: 0; padding: 0; background: none; font-size: 14px; } #upnext .pick { width: 100%; } #upnext .pick:hover { background: var(--soft); }
+.open:not(.full) .square .screen { width: 200px; margin-inline: auto; }
 .open:not(.full) .now { gap: 10px; padding-bottom: 0; overflow: hidden; } .open:not(.full) #big, .open:not(.full) .none .screen { display: none; }
 
 /* Bottom: the player bar */
@@ -311,7 +311,7 @@ progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
 
 /* The full player */
 .full .now { position: fixed; inset: 0 0 92px; z-index: 5; display: grid; grid-template: "head head" auto "cover panel" auto "words panel" minmax(0, 1fr) / minmax(280px, 440px) minmax(0, 1fr); gap: 14px clamp(32px, 5vw, 80px); padding: 18px clamp(24px, 4vw, 64px); border-width: 0 0 2.5px; border-radius: 0; background: var(--cream); overflow: hidden; }
-.full .now-top { grid-area: head; margin: 0; } .full .screen, .full #art { grid-area: cover; } .full #big { grid-area: words; } .full .square .screen, .full .none .screen, .full #art { width: min(100%, calc(100vh - 330px)); }
+.full .now-top { grid-area: head; margin: 0; } .full .screen { grid-area: cover; } .full #big { grid-area: words; } .full .square .screen, .full .none .screen { width: min(100% - 6px, 100vh - 330px); }
 .full #panel { grid-area: panel; margin: 0; min-height: 0; } .full #panel .head { background: var(--cream); } .full .lyrics { font-size: calc(clamp(22px, 2.4vw, 34px) * var(--size, 1)); gap: 14px; max-width: 820px; margin-inline: auto; }
 .full .side, .full .top, .full main { visibility: hidden; }
 input[type="range"] { appearance: none; -webkit-appearance: none; flex: 1; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer; }
@@ -341,18 +341,6 @@ dialog::backdrop { background: rgb(18 16 22 / .6); }
 #toast.show { opacity: 1; translate: -50% 0; pointer-events: auto; }
 #toast button { padding: 4px 12px; border: 0; border-radius: 999px; background: #ffe066; color: var(--ink); font-weight: 600; }
 
-/* Songs show Baaja's own cover on the right, and YouTube's player sits under the library, in view and at least 200px each way. */
-@media (min-width: 1241px) and (min-height: 640px) {
-  .square #art { display: block; } .open:not(.full) .square #art { display: none; }
-  .square .screen, .open .square .screen { --size: 246px; position: fixed; z-index: 1; left: 20px; bottom: 102px; width: var(--size); height: var(--size); }
-  .square.waiting .screen { visibility: hidden; }
-  body:has(.square:not(.waiting)) .side { padding-bottom: 272px; }
-  .full .square .screen { left: auto; right: 24px; } .full .square:not(.waiting) #panel { margin-right: 270px; }
-}
-@media (min-width: 1241px) and (min-height: 640px) and (max-height: 800px) {
-  .square .screen, .open .square .screen { --size: 200px; left: 43px; } .full .square .screen { left: auto; }
-  body:has(.square:not(.waiting)) .side { padding-bottom: 226px; }
-}
 @media (max-width: 1240px) {
   body { grid-template-columns: 76px minmax(0, 1fr) 320px; }
   #nav { grid-template-columns: 1fr; } #nav a, #mine .head > * { justify-content: center; padding: 0; }
@@ -363,7 +351,7 @@ dialog::backdrop { background: rgb(18 16 22 / .6); }
 @media (max-width: 1000px) {
   /* The parts of "now playing" join the page grid: video beside the controls, lyrics and queue over the page. */
   body { grid-template: "top top top" 62px "side main main" minmax(0, 1fr) "side screen bar" auto / 76px auto minmax(0, 1fr); padding-bottom: 10px; }
-  .now { display: contents; } .now-top, #art, #big, #peek, #upnext { display: none !important; }
+  .now { display: contents; } .now-top, #big, #peek, #upnext { display: none !important; }
   .top { grid-template-columns: auto minmax(0, 1fr) auto; } .brand span, #install { display: none; }
   .screen, .open .screen { grid-area: screen; display: block !important; width: 350px; height: 200px; min-height: 0; margin-top: 10px; } .square .screen { width: 200px; } .none .screen { position: fixed; width: 200px; visibility: hidden; }
   .bar { grid-area: bar; margin-top: 10px; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: center; } body:has(.none) .bar { grid-column: 2 / -1; }
