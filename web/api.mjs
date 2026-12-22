@@ -26,16 +26,30 @@ const need = (value, pattern, name) => {
 
 export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = null } = {}) => {
   const cache = new Map();
+  let refusedUntil = 0; // YouTube refuses 'next' to some servers; asking again and again only makes people wait
 
   const youtube = async (endpoint, body, query = '') => {
+    if (endpoint === 'next' && Date.now() < refusedUntil) throw new Error('YouTube refused this a moment ago');
     const response = await fetch(`https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false${query}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0', Origin: 'https://music.youtube.com' },
       body: JSON.stringify({ context: { client: { clientName: 'WEB_REMIX', clientVersion: clientVersion(), hl: 'en', gl: region } }, ...body }),
       signal: AbortSignal.timeout(12_000),
     });
+    if (endpoint === 'next' && response.status === 403) refusedUntil = Date.now() + 3600_000;
     if (!response.ok) throw new Error(`YouTube answered ${response.status}`);
     return response.json();
+  };
+
+  // One song by its id, for shared links.
+  const songOf = async (id) => {
+    const found = (await search(id)).sections.flatMap((s) => s.items).find((i) => i.id === id);
+    if (found) return found;
+    const response = await fetch(`https://www.youtube.com/oembed?${new URLSearchParams({ format: 'json', url: `https://www.youtube.com/watch?v=${id}` })}`, { signal: AbortSignal.timeout(8000) });
+    if ([400, 401, 403, 404].includes(response.status)) return null;
+    if (!response.ok) throw new Error(`YouTube answered ${response.status}`);
+    const { title, author_name: author = '' } = await response.json();
+    return { type: 'song', id, title, artists: [{ name: author.replace(/ - Topic$/, ''), id: null }], album: null, duration: null, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, explicit: false, video: !author.endsWith(' - Topic') };
   };
 
   const search = (query, filter) => youtube('search', { query, ...(filter && { params: FILTERS[filter] }) }).then(parseSearch);
@@ -97,6 +111,7 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = nu
       if (!playlist) throw new BadRequest('No songs found there. The playlist may be private.');
       return playlist;
     }, 600],
+    song: [async (p) => ({ song: await songOf(need(p.get('id'), /^[\w-]{11}$/, 'id')) }), 86_400],
     more: [(p) => youtube('browse', { continuation: need(p.get('token'), /^[\w%=-]{10,4000}$/, 'token') }).then(parseMore), 3600],
     radio: [(p) => {
       const videoId = need(p.get('id'), /^[\w-]{11}$/, 'id');

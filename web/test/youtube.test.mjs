@@ -56,3 +56,22 @@ test('sign-in is only offered when the site has a Google ID', async () => {
   assert.deepEqual(await ask({}), { google: null });
   assert.deepEqual(await ask({ google: 'x.apps.googleusercontent.com' }), { google: 'x.apps.googleusercontent.com' });
 });
+
+test('after YouTube refuses similar songs once, it is not asked again for a while', async () => {
+  let asked = 0;
+  const api = createApi({ fetch: async () => { asked++; return new Response('', { status: 403 }); } });
+  const radio = (id) => api(new Request(`http://localhost/api/radio?id=${id}`));
+  assert.equal((await radio('aaaaaaaaaaa')).status, 502);
+  assert.equal((await radio('bbbbbbbbbbb')).status, 502);
+  assert.equal(asked, 1);
+});
+
+test('a music video tagged as an episode is a song when it names an artist', () => {
+  const row = (page) => ({
+    playlistItemData: { videoId: 'aaaaaaaaaaa' },
+    overlay: { musicItemThumbnailOverlayRenderer: { content: { musicPlayButtonRenderer: { playNavigationEndpoint: { watchEndpoint: { videoId: 'aaaaaaaaaaa', watchEndpointMusicSupportedConfigs: { watchEndpointMusicConfig: { musicVideoType: 'MUSIC_VIDEO_TYPE_PODCAST_EPISODE' } } } } } } } },
+    flexColumns: [{ text: { runs: [{ text: 'Ranjha' }] } }, { text: { runs: [{ text: 'B Praak', navigationEndpoint: { browseEndpoint: { browseId: 'UC1', browseEndpointContextSupportedConfigs: { browseEndpointContextMusicConfig: { pageType: page } } } } }] } }].map((c) => ({ musicResponsiveListItemFlexColumnRenderer: c })),
+  });
+  assert.equal(parseRow(row('MUSIC_PAGE_TYPE_ARTIST')).type, 'song');
+  assert.equal(parseRow(row('MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE')).type, 'episode');
+});

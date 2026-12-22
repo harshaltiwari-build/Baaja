@@ -296,7 +296,17 @@ export const leaveFull = () => {
 };
 export const toggleFull = () => setFull(!document.body.classList.contains('full'));
 
+// YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it, so it only gets the mouse
+// after a click. Nothing of it is covered, and "Skip ad" stays in reach.
+const calmScreen = () => {
+  const screen = document.querySelector('.screen');
+  screen.addEventListener('click', () => screen.classList.add('hands-on'));
+  screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') screen.classList.remove('hands-on'); });
+  document.addEventListener('pointerdown', (e) => { if (!screen.contains(e.target)) screen.classList.remove('hands-on'); });
+};
+
 export const startNowPlaying = () => {
+  calmScreen();
   $('info').append(icon('info'));
   $('info').addEventListener('click', () => { leaveFull(); go(`/song/${player.song.id}`); });
   $('grow').addEventListener('click', toggleFull);

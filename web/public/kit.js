@@ -1,4 +1,5 @@
 // The pieces every page is made of: covers, song rows, cards, menus and shelves.
+import { similar } from './similar.js';
 import { api, player } from './player.js';
 import { store } from './store.js';
 import { browsePath, go, refresh } from './nav.js';
@@ -66,7 +67,7 @@ export const pickPlaylist = (...songs) => {
 
 export const radio = async (song) => {
   try {
-    const { items } = await api('radio', { id: song.playId ?? song.id });
+    const items = await similar(song);
     player.play([song, ...store.allowed(items).filter((s) => s.id !== song.id)], 0, { shuffle: false, from: `${song.title} radio` });
   } catch (error) {
     toast(error.message);

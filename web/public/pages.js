@@ -1,4 +1,5 @@
 // Home, explore, search and everything that comes from YouTube Music.
+import { related } from './similar.js';
 import { api, player } from './player.js';
 import { store } from './store.js';
 import { browsePath, go, refresh } from './nav.js';
@@ -52,8 +53,7 @@ const moodPath = ({ params }) => browsePath('FEmusic_moods_and_genres_category',
 
 const because = async () => {
   const song = any(store.recent.filter((s) => s.type === 'song').slice(0, 8));
-  const { sections } = await api('related', { id: song.id });
-  return sections.slice(0, 2).map((s, i) => section({ ...s, title: i ? `More for fans of ${song.title}` : `Because you listened to ${song.title}`, limit: 12 }));
+  return (await related(song)).slice(0, 2).map((s, i) => section({ ...s, title: i ? `More for fans of ${song.title}` : `Because you listened to ${song.title}`, limit: 12 }));
 };
 
 const artistMixes = () => h('section', {}, heading('Artist mixes'), h('div', { class: 'shelf' }, store.artists.slice(0, 8).map((a) =>
@@ -234,7 +234,7 @@ const fact = (label, value) => value && h('div', { class: 'fact' }, h('b', {}, v
 
 export const songPage = async (id) => {
   const known = [player.song, ...store.liked, ...store.recent].find((s) => s?.id === id);
-  const song = known ?? (await api('radio', { id })).items.find((s) => s.id === id);
+  const song = known ?? (await api('song', { id })).song;
   if (!song) return [empty('Song not found', 'YouTube Music doesn’t have this song any more.')];
   const listens = store.plays.filter((p) => p[0] === id);
   const day = (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -244,7 +244,7 @@ export const songPage = async (id) => {
     h('section', {}, heading('Behind the song'), h('div', { class: 'facts' },
       fact('Album', song.album?.name), fact('Length', song.duration && clock(song.duration)), fact('Times you played it', String(listens.length)),
       fact('Time you spent on it', listens.some((p) => p[2]) && `${Math.max(1, Math.round(listens.reduce((sum, p) => sum + p[2], 0) / 60))} min`), fact('First played', listens[0] && day(listens[0][1])), fact('Last played', listens.at(-1) && day(listens.at(-1)[1])))),
-    later(async () => (await api('related', { id })).sections.map((s) => section({ ...s, limit: 12 }))),
+    later(async () => (await related(song)).map((s) => section({ ...s, limit: 12 }))),
   ];
 };
 

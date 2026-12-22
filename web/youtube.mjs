@@ -58,8 +58,10 @@ export const parseRow = (row) => {
   const endpoint = columns[0]?.runs?.[0]?.navigationEndpoint?.watchEndpoint ?? overlay?.watchEndpoint;
   const videoType = endpoint?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType ?? '';
   if (!videoId) return null;
-  // Episodes play like songs but are kept out of music lists.
-  if (videoType.includes('PODCAST')) return { ...base, type: 'episode', id: videoId, subtitle, artists: [], album: null, duration: null };
+  // Episodes play like songs but are kept out of music lists. YouTube tags some music videos as episodes too;
+  // those name an artist instead of a show.
+  const isMusic = runs.some((r) => pageType(r.navigationEndpoint?.browseEndpoint) === 'MUSIC_PAGE_TYPE_ARTIST');
+  if (videoType.includes('PODCAST') && !isMusic) return { ...base, type: 'episode', id: videoId, subtitle, artists: [], album: null, duration: null };
   const info = readRuns(runs);
   if (!info.artists.length) {
     const plain = runs.map((r) => r.text.trim()).find((t) => t && !/^[•&,]$/.test(t) && !NOT_ARTISTS.test(t) && !seconds(t));

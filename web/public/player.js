@@ -371,7 +371,8 @@ class Player extends EventTarget {
 
   async #addSimilar() {
     const seed = this.song;
-    const { items = [] } = await api('radio', { id: seed.playId ?? seed.id }).catch(() => ({}));
+    const { similar: like } = await import('./similar.js');
+    const items = await like(seed).catch(() => []);
     if (!this.queue.includes(seed)) return;
     const have = new Set(this.queue.map((s) => s.id));
     const similar = store.allowed(items).filter((s) => !have.has(s.id)).map(entry);

@@ -6,7 +6,8 @@ const MOST_APART = 180; // seconds; a video can have a long intro, but this far 
 
 const letters = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 const parts = (title) => title.replace(/[([].*?[)\]]/g, ' ').split(/\s[-–—:]\s|\|/).map(letters).filter(Boolean);
-const kinds = (title) => [...new Set(title.toLowerCase().match(KINDS))].sort().join();
+/** What kind of recording a title says it is: '' for the plain one, else 'live', 'remix'… */
+export const kinds = (title) => [...new Set(title.toLowerCase().match(KINDS))].sort().join();
 
 // "Papa Kahte Hain" is also written "Papa Kehte Hain": one letter in eight may differ.
 const alike = (a, b) => {

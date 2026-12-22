@@ -4,6 +4,7 @@ import { parseLink } from '../importer.mjs';
 import { fingerprint } from '../public/shazam.js';
 import { readHistory } from '../public/takeout.js';
 import { findVersion, pickVersion } from '../public/versions.js';
+import { blend } from '../public/similar.js';
 import { needsRomanizing, romanize } from '../public/romanize.js';
 
 test('playlist links are recognised and anything else is refused', () => {
@@ -65,4 +66,10 @@ test('the music video of a song is found, but never a cover, remix or live versi
 
 test('no version is a plain answer, not an error', async () => {
   assert.equal(await findVersion(made('a', 'Nothing', 'Nobody', 100, false), true, async () => ({ sections: [] })), null);
+});
+
+test('similar songs take turns between lists and never repeat', () => {
+  const list = (...names) => names.map((n) => made(n, n, 'A', 100, false));
+  const songs = blend([list('one', 'two'), [made('x', 'One (From "Film")', 'A', 100, false), ...list('three')], [{ type: 'episode', id: 'e', title: 'Talk' }]], made('me', 'Two', 'A', 100, false));
+  assert.deepEqual(songs.map((s) => s.id), ['one', 'three']);
 });
