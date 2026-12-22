@@ -89,12 +89,10 @@ const drawIdle = () => {
   screen.classList.toggle('resting', resting);
   $('idle').hidden = !own;
   const clean = now.classList.contains('clean');
+  now.classList.toggle('away', clean && own); // the clean cover is there already, so the empty box goes
   if (clean) showCover($('art'), song);
   if (!song) $('idle').replaceChildren('Pick a song and it plays here');
-  else if (own) {
-    showCover($('idle'), song);
-    if (!$('idle').children[1]) $('idle').append(icon('play')); // stands in for the cover next to the clean one
-  }
+  else if (own) showCover($('idle'), song);
 };
 
 const drawKeys = () => {
