@@ -362,6 +362,7 @@ class Player extends EventTarget {
     const { song } = this;
     if (!song || !this.#yt?.loadVideoById || this.#blocked()) return;
     const video = form === 'video';
+    store.set({ form }); // also when this song has no such version: the next ones may
     if (isVideo(song) !== video) {
       let using;
       try {
@@ -370,15 +371,10 @@ class Player extends EventTarget {
         return this.#say(error.message);
       }
       if (this.song !== song) return;
-      const covered = !video && store.settings.cleanArt; // then a song that is only a video shows its cover too
-      if (using === undefined && !covered) return this.#say(video ? 'No music video found for this song' : 'No music-only version found for this video');
-      if (using !== undefined) {
-        song.using = using;
-        this.#swap(this.position);
-      }
+      if (using === undefined) return this.#say(video ? 'No music video found for this song' : 'No music-only version found for this video');
+      song.using = using;
+      this.#swap(this.position);
     }
-    store.set({ form });
-    this.#tell('song');
   }
 
   #save() { store.saveSession(this.queue, this.index, this.from); }

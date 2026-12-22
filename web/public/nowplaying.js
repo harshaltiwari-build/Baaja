@@ -23,19 +23,15 @@ export const onSong = (listener) => { onTitle = listener; };
 
 const round = (name, label, action, props = {}) => h('button', { type: 'button', class: 'plain', 'aria-label': label, title: label, onclick: action, ...props }, icon(name));
 
-// Many songs are only on YouTube as a video. Someone who chose music still gets the cover for those.
-const asVideo = (song) => isVideo(song) && !(store.settings.cleanArt && store.settings.form === 'music' && song.type !== 'episode');
-
 const drawSong = () => {
   const song = player.song;
   // YouTube fills whatever is left with black, so the box takes the shape of what plays: square covers, wide videos.
-  now.classList.toggle('square', Boolean(song) && !asVideo(song));
+  now.classList.toggle('square', Boolean(song) && !isVideo(song));
   now.classList.toggle('none', !song);
-  now.classList.toggle('clean', Boolean(song) && !asVideo(song) && store.settings.cleanArt);
   $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
   const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.type === 'episode' ? song.title : h('a', { href: `/song/${song.id}` }, song.title)), h('span', {}, people(song)));
   $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song), round('plus', 'Add to playlist', () => pickPlaylist(song))] : []));
-  $('big').replaceChildren(...(song ? [words(), h('div', { class: 'acts' }, likePill(song), button('Share', () => share(song), { glyph: 'share', kind: 'small' }))] : []));
+  $('big').replaceChildren(...(song ? [words(), h('div', { class: 'acts' }, likePill(song), round('share', 'Share', () => share(song), { class: 'round' }))] : []));
   drawNext();
   drawForm();
   $('info').hidden = !song || song.type === 'episode';
@@ -56,7 +52,7 @@ const drawForm = () => {
   const none = !song || song.type === 'episode' || player.guest;
   $('form').hidden = $('form-pill').hidden = none;
   if (none) return;
-  const video = asVideo(song);
+  const video = isVideo(song);
   const focused = [...$('form').children].indexOf(document.activeElement);
   $('form').replaceChildren(...[['music', 'Music', !video], ['video', 'Video', video]].map(([form, label, on]) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => pickForm(form) }, label)));
   if (focused >= 0) $('form').children[focused].focus();
@@ -65,7 +61,8 @@ const drawForm = () => {
 
 const likePill = (song) => {
   const liked = store.isLiked(song.id);
-  return h('button', { type: 'button', class: `pill small likes${liked ? ' on' : ''}`, 'aria-pressed': String(liked), onclick: () => like(song) }, icon('heart', liked), liked ? 'Liked' : 'Like');
+  const label = liked ? 'Remove from liked songs' : 'Like';
+  return h('button', { type: 'button', class: `round likes${liked ? ' on' : ''}`, 'aria-pressed': String(liked), 'aria-label': label, title: label, onclick: () => like(song) }, icon('heart', liked));
 };
 
 // The cover of what plays. YouTube's small thumbnails have a sharper one, though not for every song.
@@ -78,21 +75,16 @@ const bigCover = (song) => {
   return img;
 };
 
-const showCover = (place, song) => { if (place.firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) place.replaceChildren(bigCover(song)); };
-
 // While nothing plays, Baaja shows the cover itself and puts YouTube's player away: paused, that keeps its title and logo
 // on the picture. A paused video stays, and so does the player while its own controls are in use.
 const drawIdle = () => {
   const song = player.song;
-  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !asVideo(song) && !screen.classList.contains('hands-on');
+  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !isVideo(song) && !screen.classList.contains('hands-on');
   const own = !song || !player.started || resting;
   screen.classList.toggle('resting', resting);
   $('idle').hidden = !own;
-  const clean = now.classList.contains('clean');
-  now.classList.toggle('away', clean && own); // the clean cover is there already, so the empty box goes
-  if (clean) showCover($('art'), song);
   if (!song) $('idle').replaceChildren('Pick a song and it plays here');
-  else if (own) showCover($('idle'), song);
+  else if (own && $('idle').firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) $('idle').replaceChildren(bigCover(song));
 };
 
 const drawKeys = () => {
@@ -348,8 +340,6 @@ const calmScreen = () => {
 
 export const startNowPlaying = () => {
   calmScreen();
-  $('art').addEventListener('click', () => player.toggle());
-  addEventListener('baaja-art', drawSong);
   $('info').append(icon('info'));
   $('info').addEventListener('click', () => { leaveFull(); go(`/song/${player.song.id}`); });
   $('small').append(icon('mini'));
@@ -361,7 +351,7 @@ export const startNowPlaying = () => {
   $('extra').append(menuButton('More for this song', () => [
     ...(player.song ? songActions(player.song) : []),
     [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
-    player.started && ['Use YouTube’s controls', () => { handOver(); toast('Move the mouse onto YouTube’s picture'); }, 'video'],
+    player.started && ['Use YouTube’s controls', () => { handOver(); toast('Move the mouse onto the picture'); }, 'video'],
   ]));
   onSleepChange(drawPills);
   player.addEventListener('song', drawSong);

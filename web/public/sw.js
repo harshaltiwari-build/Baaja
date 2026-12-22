@@ -1,5 +1,5 @@
 // Keeps a copy of the app itself so it opens without internet. Music and search always need the network.
-const CACHE = 'baaja-26';
+const CACHE = 'baaja-27';
 const SHELL = ['/', '/app.css', '/wave.svg', '/manifest.webmanifest', '/icons/icon-192.png',
   ...['account', 'antakshari', 'app', 'cards', 'google', 'kit', 'library', 'listen', 'lyrics', 'merge', 'mine', 'mini', 'nav', 'nowplaying', 'pages', 'player', 'playlists', 'proto', 'romanize', 'settings', 'share', 'shazam', 'shortcuts', 'similar', 'store', 'sync', 'takeout', 'timers', 'together', 'ui', 'versions'].map((name) => `/${name}.js`)];
 

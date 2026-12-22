@@ -9,7 +9,7 @@ const KEYS = {
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, level: 100, black: false, welcomed: false, name: '',
   explicit: true, videos: true, podcasts: true, short: true,
-  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true, cleanArt: true,
+  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
   libSort: 'recent', libView: 'list', slimSide: false, slimRows: false,
