@@ -106,7 +106,7 @@ export const settingsPage = () => {
       flag('searchHistory', 'Keep search history'),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Clear search history')), button('Clear', () => { store.put('searches', []); toast('Search history cleared'); }, { kind: 'small' }))),
     group('Backup', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Backup file'), h('span', {}, 'Everything here lives in this browser. Save a copy, or move it to another computer')), h('span', { class: 'pair' }, button('Save', backup, { kind: 'small', glyph: 'download' }), button('Restore', restore, { kind: 'small', glyph: 'upload' })))),
-    group('YouTube', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Google account'), h('span', {}, 'Brings in your YouTube playlists and keeps your library the same on all your devices')), h('a', { class: 'pill small', href: '/account' }, store.account ? 'Open' : 'Sign in')),
+    group('YouTube', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Google account'), h('span', {}, 'Brings in your YouTube likes and playlists, and keeps your library the same on all your devices')), h('a', { class: 'pill small', href: '/account' }, store.account ? 'Open' : 'Sign in')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'YouTube history'), h('span', {}, 'Bring in what you already listened to, from a file Google gives you')), h('a', { class: 'pill small', href: '/import' }, 'Import'))),
     group('About',
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Privacy'), h('span', {}, 'What stays in your browser, and what doesn’t')), h('a', { class: 'pill small', href: '/privacy' }, 'Read')),

@@ -2,7 +2,7 @@
 const KEYS = {
   liked: [], playlists: [], recent: [], session: null, plays: [], songs: {}, artists: [], saved: [], pins: [], episodes: [],
   blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {}, account: null,
-  copied: {}, // YouTube playlist id → the video ids already brought over
+  copied: {}, // YouTube playlist id (or 'liked') → the video ids already brought over
 };
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
@@ -147,6 +147,17 @@ export const store = {
     return fresh.length;
   },
 
+  /** Brings over what was newly liked on YouTube. What was unliked here stays away. Returns how many songs came in. */
+  copyLiked({ songs, whole }) {
+    const seen = data.copied.liked;
+    const old = new Set(seen);
+    const fresh = songs.filter((s) => !old.has(s.id) && !has('liked', s.id));
+    const now = Date.now();
+    if (fresh.length) write('liked', [...fresh.map((s, i) => ({ ...slim(s), at: now - i })), ...data.liked]);
+    const ids = [...new Set([...(whole ? [] : seen ?? []), ...songs.map((s) => s.id)])];
+    if (!seen || ids.join() !== seen.join()) write('copied', { ...data.copied, liked: ids });
+    return fresh.length;
+  },
   /**
    * Brings a YouTube playlist over, or makes the copy follow it. Songs added here stay, and what was removed here stays
    * away, unless [again]. [whole]: these are all of its songs. Returns how many songs came in.

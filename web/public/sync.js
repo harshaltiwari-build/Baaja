@@ -1,6 +1,6 @@
 // Keeps this browser, the person's other devices and their YouTube playlists the same while they are signed in.
 // The library lives in one file in the private app folder of their own Google Drive. merge.js has the rules.
-import { allows, google, MOST, readPlaylist, readPlaylists, signedIn, token } from './google.js';
+import { allows, google, MOST, readLiked, readPlaylist, readPlaylists, signedIn, token } from './google.js';
 import { merge, pack } from './merge.js';
 import { onStore, store } from './store.js';
 import { toast } from './ui.js';
@@ -17,7 +17,7 @@ const YOUTUBE_EVERY = 3_600_000;
 
 const events = new EventTarget();
 export const onSync = (listener) => events.addEventListener('change', listener);
-/** [library] and [playlists] say how it is going. [other]: this browser holds the library of another account. */
+/** [library] and [playlists] (everything from YouTube) say how it is going. [other]: this browser holds the library of another account. */
 export const sync = { library: '', playlists: '', busy: false, other: false };
 const say = (changes) => { Object.assign(sync, changes); events.dispatchEvent(new Event('change')); };
 const count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
@@ -118,15 +118,20 @@ const syncLibrary = async () => {
   say({ library: `Your library is synced. Last checked at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` });
 };
 
-// ---------- YouTube playlists ----------
+// ---------- Liked songs and playlists on YouTube ----------
 
 const inLibrary = (p) => store.playlists.some((mine) => mine.youtube === p.id);
 /** Copied before, and then removed here. */
 export const removed = (p) => Boolean(store.copied[p.id]) && !inLibrary(p);
 
-const syncPlaylists = async (now) => {
-  if (!allows('youtube.readonly')) return say({ playlists: 'To add your playlists, sign in again and allow Baaja to view your YouTube account.' });
-  if (!now && Date.now() - (load(YOUTUBE_AT) ?? 0) < YOUTUBE_EVERY) return sync.playlists || say({ playlists: 'Your YouTube playlists sync once an hour.' });
+const syncYouTube = async (now) => {
+  if (!allows('youtube.readonly')) return say({ playlists: 'To add your liked songs and playlists, sign in again and allow Baaja to view your YouTube account.' });
+  if (!now && store.copied.liked && Date.now() - (load(YOUTUBE_AT) ?? 0) < YOUTUBE_EVERY) return sync.playlists || say({ playlists: 'Your YouTube likes and playlists sync once an hour.' });
+  say({ playlists: 'Looking for new liked songs and playlists on YouTube…' });
+  const likes = await readLiked();
+  if (!signedIn()) return;
+  const liked = store.copyLiked(likes);
+  if (liked) toast(`Added ${count(liked, 'liked song')} from YouTube.`);
   const wanted = (await readPlaylists()).filter((p) => p.count && !removed(p)).reverse(); // new ones go on top, so the first comes last
   let songs = 0;
   let lists = 0;
@@ -144,11 +149,10 @@ const syncPlaylists = async (now) => {
     throw new Error(`${error.message}${lists ? ` ${count(lists, 'playlist')} made it to your library.` : ''}`);
   }
   keep(YOUTUBE_AT, Date.now());
-  say({ playlists: wanted.length ? 'Your YouTube playlists are up to date.' : 'There are no YouTube playlists to add.' });
-  if (songs) {
-    say({ playlists: lists ? `Added ${count(lists, 'YouTube playlist')} to your library, with ${count(songs, 'song')}.` : `Added ${count(songs, 'new song')} from your YouTube playlists.` });
-    toast(sync.playlists);
-  }
+  const added = [liked && count(liked, 'liked song'), lists && count(lists, 'playlist'), songs && !lists && count(songs, 'playlist song')].filter(Boolean);
+  const none = !likes.songs.length && !wanted.length;
+  say({ playlists: added.length ? `Added ${added.join(' and ')} from YouTube.` : none ? 'This YouTube account has no liked songs or playlists.' : 'Your YouTube likes and playlists are up to date.' });
+  if (added.length) toast(sync.playlists);
 };
 
 // ---------- When ----------
@@ -176,7 +180,7 @@ export const syncNow = async (now = false) => {
   const outcome = await alone(async () => {
     try { await token(); } catch (error) { return failed('library')(error); }
     await syncLibrary().catch(failed('library'));
-    if (signedIn()) await syncPlaylists(now).catch(failed('playlists'));
+    if (signedIn()) await syncYouTube(now).catch(failed('playlists'));
   }).finally(() => say({ busy: false }));
   if (!signedIn() && store.account) toast('Google ended your sign-in. Sign in again to keep syncing.');
   if (document.visibilityState === 'visible') later(outcome === 'busy' ? 5000 : LOOK);

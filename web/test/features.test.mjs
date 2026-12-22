@@ -74,6 +74,24 @@ test('similar songs take turns between lists and never repeat', () => {
   assert.deepEqual(songs.map((s) => s.id), ['one', 'three']);
 });
 
+test('YouTube likes come in once, and unliking here is respected', async () => {
+  const { store } = await import('../public/store.js');
+  store.put('liked', []); store.put('copied', {});
+  const song = (id) => ({ type: 'song', id, title: id, artists: [] });
+  const from = (...ids) => ({ songs: ids.map(song), whole: true });
+  const ids = () => store.liked.map((s) => s.id).join();
+  store.toggleLike(song('mine'));
+  assert.equal(store.copyLiked(from('b', 'a', 'mine')), 2);
+  assert.equal(ids(), 'b,a,mine');
+  assert.ok(store.liked[0].at > store.liked[1].at);
+  store.toggleLike(song('a'));
+  assert.equal(store.copyLiked(from('c', 'b', 'a', 'mine')), 1);
+  assert.equal(ids(), 'c,b,mine');
+  assert.equal(store.copyLiked(from()), 0);
+  assert.equal(ids(), 'c,b,mine');
+  assert.equal(store.copyLiked(from('a')), 1);
+});
+
 test('playlists from YouTube come over once, and what was removed stays away', async () => {
   const { store } = await import('../public/store.js');
   const song = (id) => ({ id, title: id, artists: [] });

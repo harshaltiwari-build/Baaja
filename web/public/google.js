@@ -91,17 +91,18 @@ export const toSong = (id, { title, thumbnails }, channel, channelId, duration) 
 export const readPlaylists = async () => (await everything('playlists', { part: 'snippet,contentDetails', mine: true }))
   .map((p) => ({ id: p.id, title: p.snippet.title, count: p.contentDetails.itemCount }));
 
-/** Their liked music and the channels they follow. */
-export const readTastes = async () => {
-  const [liked, channels] = await Promise.all([
-    everything('videos', { part: 'snippet,contentDetails', myRating: 'like' }),
-    everything('subscriptions', { part: 'snippet', mine: true, order: 'alphabetical' }),
-  ]);
+/** The music among the videos they liked, latest first. [whole] is false when there was more than could be read. */
+export const readLiked = async () => {
+  const liked = await everything('videos', { part: 'snippet,contentDetails', myRating: 'like' });
   return {
-    liked: liked.filter((v) => v.snippet.categoryId === MUSIC).map((v) => toSong(v.id, v.snippet, v.snippet.channelTitle, v.snippet.channelId, v.contentDetails?.duration)),
-    artists: channels.map(({ snippet: s }) => ({ type: 'artist', id: s.resourceId.channelId, title: s.title.replace(TOPIC, ''), thumb: s.thumbnails?.medium?.url ?? null, sure: TOPIC.test(s.title) })),
+    songs: liked.filter(({ snippet: s }) => s.categoryId === MUSIC || TOPIC.test(s.channelTitle)).map((v) => toSong(v.id, v.snippet, v.snippet.channelTitle, v.snippet.channelId, v.contentDetails?.duration)),
+    whole: liked.length < MOST,
   };
 };
+
+/** The channels they follow. */
+export const readArtists = async () => (await everything('subscriptions', { part: 'snippet', mine: true, order: 'alphabetical' }))
+  .map(({ snippet: s }) => ({ type: 'artist', id: s.resourceId.channelId, title: s.title.replace(TOPIC, ''), thumb: s.thumbnails?.medium?.url ?? null, sure: TOPIC.test(s.title) }));
 
 /** The songs of one of their playlists, without private and deleted videos. */
 export const readPlaylist = async (id) => (await everything('playlistItems', { part: 'snippet', playlistId: id }))

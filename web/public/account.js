@@ -1,5 +1,5 @@
 // The Google account page, and what Baaja does with people's data.
-import { arrive, readPlaylist, readPlaylists, readTastes, signedIn, signOut } from './google.js';
+import { arrive, readArtists, readLiked, readPlaylist, readPlaylists, signedIn, signOut } from './google.js';
 import { combine, onSync, removed, sync, syncNow } from './sync.js';
 import { api } from './player.js';
 import { store } from './store.js';
@@ -22,7 +22,7 @@ const drawStatus = () => {
   const line = (glyph, text) => text && h('p', {}, icon(glyph), text);
   status.replaceChildren(...(sync.other
     ? [h('p', {}, 'This browser has the library of another account. Combine it with this one?'), button('Combine', combine, { kind: 'small' })]
-    : [line('heart', sync.library || 'Syncing your library…'), line('list', sync.playlists || 'Looking for your YouTube playlists…'), button(sync.busy ? 'Syncing…' : 'Sync now', () => syncNow(true), { kind: 'small', disabled: sync.busy })].filter(Boolean)));
+    : [line('heart', sync.library || 'Syncing your library…'), line('list', sync.playlists || 'Looking for your liked songs and playlists…'), button(sync.busy ? 'Syncing…' : 'Sync now', () => syncNow(true), { kind: 'small', disabled: sync.busy })].filter(Boolean)));
 };
 onSync(drawStatus);
 
@@ -41,12 +41,13 @@ const copyOver = async (chosen, say) => {
 };
 
 const chooser = () => {
-  const chosen = { liked: found.liked.length > 0, playlists: new Set(), artists: new Set(found.artists.filter((a) => a.sure)) };
+  const unliked = found.liked.filter((s) => store.copied.liked?.includes(s.id) && !store.isLiked(s.id));
+  const chosen = { liked: false, playlists: new Set(), artists: new Set(found.artists.filter((a) => a.sure)) };
   const status = h('p', { role: 'status', class: 'note' });
   const tick = (label, text, checked, onchange, art) => h('label', { class: 'setting' }, h('span', { class: 'pair' }, art, h('span', { class: 'words' }, h('b', {}, label), text && h('span', {}, text))), h('input', { type: 'checkbox', role: 'switch', checked, onchange: (e) => onchange(e.target.checked) }));
   const flip = (set, item) => (on) => { on ? set.add(item) : set.delete(item); };
   const box = (title, rows) => rows.length > 0 && h('section', { class: 'settings' }, h('div', { class: 'head' }, h('h2', {}, title)), h('div', { class: 'box' }, rows));
-  if (!found.liked.length && !found.artists.length && !found.playlists.some(removed)) return [];
+  if (!unliked.length && !found.artists.length && !found.playlists.some(removed)) return [];
   const go = button('Copy to Baaja', async () => {
     go.disabled = true;
     try {
@@ -60,7 +61,7 @@ const chooser = () => {
     go.disabled = false;
   }, { kind: 'primary large', glyph: 'download' });
   return [
-    box('Liked songs', found.liked.length ? [tick('Liked songs', count(found.liked.length, 'song'), true, (on) => { chosen.liked = on; })] : []),
+    box('Liked songs you removed here', unliked.length ? [tick('Add them back', count(unliked.length, 'song'), false, (on) => { chosen.liked = on; })] : []),
     box('Playlists you removed here', found.playlists.filter(removed).map((p) => tick(p.title, count(p.count, 'video'), false, flip(chosen.playlists, p)))),
     box('Channels you follow', found.artists.map((a) => tick(a.title, a.sure ? 'Artist' : 'Turn on if this is an artist', a.sure, flip(chosen.artists, a), picture(a)))),
     go, status,
@@ -84,19 +85,19 @@ export const accountPage = async () => {
   if (!signedIn()) {
     found = null;
     return [title,
-      h('p', { class: 'lead' }, who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube playlists come in by themselves. Your library stays the same on every device you sign in on.'),
+      h('p', { class: 'lead' }, who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube likes and playlists come in by themselves. Your library stays the same on every device you sign in on.'),
       h('a', { class: 'pill primary large', href: '/auth/google' }, icon('person'), who ? 'Sign in again' : 'Sign in with Google'),
       problem && h('p', { class: 'problem', role: 'status' }, problem),
       h('ul', { class: 'steps' }, h('li', {}, 'Baaja can only look at YouTube. It can’t change, post or delete anything there.'), h('li', {}, 'You sign in on Google’s own page, so Baaja never sees your password.'), h('li', {}, 'Your library is saved in Baaja’s own hidden folder in your Google Drive. Baaja can’t see your other files. ', h('a', { href: '/privacy' }, 'Privacy'))),
       HISTORY(), who && button('Forget this account', async () => { await signOut(); refresh(); }, { kind: 'small' })];
   }
   drawStatus();
-  const more = h('div', {}, h('p', { class: 'quiet note' }, 'Looking at your liked songs and artists…'));
+  const more = h('div', {}, h('p', { class: 'quiet note' }, 'Looking at the artists you follow…'));
   const showMore = async () => {
     try {
       if (!found) {
-        const [tastes, playlists] = await Promise.all([readTastes(), readPlaylists()]);
-        found = { ...tastes, playlists };
+        const [{ songs: liked }, artists, playlists] = await Promise.all([readLiked(), readArtists(), readPlaylists()]);
+        found = { liked, artists, playlists };
       }
       more.replaceChildren(...chooser().flat().filter(Boolean));
     } catch (error) {
