@@ -50,3 +50,9 @@ test('lyrics are read in time order and followed by position', () => {
   assert.equal(lineAt(lines, 11), 1);
   assert.equal(plainTitle('Kesariya (From "Brahmastra")'), 'Kesariya');
 });
+
+test('sign-in is only offered when the site has a Google ID', async () => {
+  const ask = async (options) => (await createApi(options)(new Request('http://localhost/api/config'))).json();
+  assert.deepEqual(await ask({}), { google: null });
+  assert.deepEqual(await ask({ google: 'x.apps.googleusercontent.com' }), { google: 'x.apps.googleusercontent.com' });
+});

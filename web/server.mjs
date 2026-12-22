@@ -10,6 +10,8 @@ const ROOT = fileURLToPath(new URL('./public', import.meta.url));
 const PORT = Number(process.env.PORT ?? 4173);
 // Behind a proxy every visitor shares its address; set TRUST_PROXY=1 there to read the address it passes on.
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+// The public ID of a Google sign-in setup, from Google Cloud. Without it the site has no sign-in.
+const GOOGLE = /^[\w-]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID ?? '') ? process.env.GOOGLE_CLIENT_ID : null;
 const LIMIT = 120; // API calls per visitor per minute
 
 const TYPES = {
@@ -25,12 +27,12 @@ const TYPES = {
 const HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",
-    "script-src 'self' https://www.youtube.com",
-    'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
+    `script-src 'self' https://www.youtube.com${GOOGLE ? ' https://accounts.google.com/gsi/client' : ''}`,
+    `frame-src https://www.youtube-nocookie.com https://www.youtube.com${GOOGLE ? ' https://accounts.google.com/gsi/' : ''}`,
     "style-src 'self' https://fonts.googleapis.com",
     'font-src https://fonts.gstatic.com',
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://lrclib.net https://sponsor.ajay.app wss:",
+    `connect-src 'self' https://lrclib.net https://sponsor.ajay.app wss:${GOOGLE ? ' https://www.googleapis.com https://accounts.google.com/gsi/' : ''}`,
     "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
@@ -41,7 +43,7 @@ const HEADERS = {
   'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
 };
 
-const api = createApi({ region: process.env.REGION ?? 'IN' });
+const api = createApi({ region: process.env.REGION ?? 'IN', google: GOOGLE });
 const calls = new Map();
 setInterval(() => calls.clear(), 60_000).unref();
 

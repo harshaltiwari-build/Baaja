@@ -24,7 +24,7 @@ const need = (value, pattern, name) => {
   return value;
 };
 
-export const createApi = ({ fetch = globalThis.fetch, region = 'IN' } = {}) => {
+export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = null } = {}) => {
   const cache = new Map();
 
   const youtube = async (endpoint, body, query = '') => {
@@ -68,6 +68,7 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN' } = {}) => {
   // [handler, how many seconds the answer stays fresh]
   const routes = {
     recognize: [],
+    config: [() => ({ google }), 300],
     home: [(p) => home(LANGUAGES.includes(p.get('language')) ? p.get('language') : 'Hindi'), 1800],
     search: [(p) => {
       const filter = p.get('filter');

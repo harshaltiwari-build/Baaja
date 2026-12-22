@@ -1,7 +1,7 @@
 // Everything personal lives only in this browser: likes, playlists, history, settings.
 const KEYS = {
   liked: [], playlists: [], recent: [], session: null, plays: [], songs: {}, artists: [], saved: [], pins: [], episodes: [],
-  blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {},
+  blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {}, account: null,
 };
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
@@ -141,14 +141,14 @@ export const store = {
     return fresh.length;
   },
 
-  backup: () => JSON.stringify({ app: 'baaja-web', version: 1, made: new Date().toISOString(), data: { ...data, session: null } }),
+  backup: () => JSON.stringify({ app: 'baaja-web', version: 1, made: new Date().toISOString(), data: { ...data, session: null, account: null } }),
   /** Throws when the file is not a Baaja website backup. */
   restore(text) {
     const file = JSON.parse(text);
     if (file?.app !== 'baaja-web' || typeof file.data !== 'object') throw new Error('Not a backup');
     for (const [key, empty] of Object.entries(KEYS)) {
       const value = file.data[key];
-      if (key === 'session' || value === undefined || value === null || Array.isArray(value) !== Array.isArray(empty) || typeof value !== 'object') continue;
+      if (key === 'session' || key === 'account' || value === undefined || value === null || Array.isArray(value) !== Array.isArray(empty) || typeof value !== 'object') continue;
       const good = (item) => (key === 'searches' ? typeof item === 'string' : item && typeof item === 'object' && (key !== 'playlists' || Array.isArray(item.songs)) && (key !== 'alarms' || Array.isArray(item.days)));
       write(key, key === 'settings' ? { ...DEFAULTS, ...value } : Array.isArray(value) ? value.filter(good) : value);
     }

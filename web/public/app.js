@@ -1,6 +1,7 @@
 // Boots the site: addresses, navigation, search box, theme, keyboard.
 import { api, player } from './player.js';
 import { onStore, store } from './store.js';
+import { accountPage, privacyPage } from './account.js';
 import { antakshariPage } from './antakshari.js';
 import { empty, like, markCurrent, newPlaylist, picture } from './kit.js';
 import { historyPage, importPage, libraryPage, likedPage, playlistPage, recapPage, statsPage, topPage } from './library.js';
@@ -65,6 +66,8 @@ const PAGES = {
   welcome: ['Your taste', welcomePage],
   settings: ['Settings', settingsPage],
   install: ['Install', installPage],
+  account: ['Your YouTube account', accountPage],
+  privacy: ['Privacy', privacyPage],
 };
 const WITH_ID = { browse: browsePage, song: songPage, playlist: playlistPage };
 
@@ -217,6 +220,14 @@ $('search').addEventListener('submit', (e) => { e.preventDefault(); runSearch(bo
 $('mic').append(icon('mic'));
 $('home').append(icon('home'));
 $('gear').append(icon('tune'));
+const drawAccount = () => {
+  const who = store.account;
+  $('account').replaceChildren(who ? picture({ type: 'artist', title: who.name, thumb: who.thumb }) : icon('person'));
+  $('account').title = who ? who.name : 'Sign in with Google';
+  $('account').setAttribute('aria-label', who ? `YouTube account: ${who.name}` : 'Sign in with Google');
+};
+api('config').then(({ google }) => { $('account').hidden = !google; }, () => {});
+drawAccount();
 $('install').append(icon('install'), 'Install app');
 
 // ---------- Theme, keyboard, changes ----------
@@ -277,6 +288,7 @@ onStore((what) => {
     }
     drawLike();
   }
+  if (what === 'account') drawAccount();
   if (['liked', 'playlists', 'saved', 'artists'].includes(what)) drawLibrary();
   if (what === 'full' && !warned) {
     warned = true;

@@ -228,14 +228,15 @@ input[role="switch"]:checked { background: #7b4dff; } input[role="switch"]:check
 .recap li { display: grid; grid-template-columns: 20px 44px minmax(0, 1fr); gap: 12px; align-items: center; } .recap li em { font-style: normal; font-weight: 700; color: #6a3df0; } .recap .words > span { color: #5e5a6b; } .recap .art { border-color: var(--ink); } .recap ol > b { color: var(--ink); }
 .stars { display: grid; gap: 4px; } .stars > b { font-size: 20px; } .stars span { font-weight: 600; font-size: 18px; }
 progress { width: 100%; height: 12px; margin: 12px 0; accent-color: #7b4dff; }
-.part { margin-top: 26px; } .note { margin: 16px 0 12px; } .steps { list-style: decimal; padding-left: 22px; display: grid; gap: 8px; margin: 16px 0 20px; } .steps a { color: var(--purple); font-weight: 600; text-decoration: underline; }
+.part { margin-top: 26px; } .note { margin: 16px 0 12px; } .steps { list-style: decimal; padding-left: 22px; display: grid; gap: 8px; margin: 16px 0 20px; } ul.steps { list-style: disc; } .steps a { color: var(--purple); font-weight: 600; text-decoration: underline; }
+.mini { width: 44px; } .mini.letter-art { font-size: 20px; } #account .art { width: 34px; } #account .letter-art { font-size: 16px; } main .note.head { margin-bottom: 0; } .head.note .lead { margin: 0; }
 .problem { padding: 12px 16px; border: 2.5px solid var(--heart); border-radius: 14px; margin: 14px 0; font-weight: 500; }
 .settings .box { padding: 4px 20px; background: var(--page); }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; padding: 10px 0; }
 .setting + .setting { border-top: 1.5px solid var(--hover); }
 .setting .words b, .setting .words > span { white-space: normal; } .setting .chips { margin: 8px 0 2px; }
 .setting > input:not([role="switch"]) { width: 240px; }
-.pair { display: flex; align-items: center; gap: 10px; flex: none; }
+.pair { display: flex; align-items: center; gap: 10px; flex: none; } .setting .pair { flex: 1; min-width: 0; } .setting .pair .art { width: 40px; flex: none; } .setting .pair .letter-art { font-size: 18px; }
 .guests { display: grid; gap: 4px; margin-top: 12px; }
 .guests li { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 16px; } .guests li:hover { background: var(--soft); }
 .guests .words { flex: 1; } .guests .art { width: 48px; }
