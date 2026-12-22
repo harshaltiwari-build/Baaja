@@ -73,3 +73,22 @@ test('similar songs take turns between lists and never repeat', () => {
   const songs = blend([list('one', 'two'), [made('x', 'One (From "Film")', 'A', 100, false), ...list('three')], [{ type: 'episode', id: 'e', title: 'Talk' }]], made('me', 'Two', 'A', 100, false));
   assert.deepEqual(songs.map((s) => s.id), ['one', 'three']);
 });
+
+test('playlists from YouTube come over once, and what was removed stays away', async () => {
+  const { store } = await import('../public/store.js');
+  const song = (id) => ({ id, title: id, artists: [] });
+  const list = { id: 'PL1', title: 'Road trip' };
+  const mine = () => store.playlists.find((p) => p.youtube === 'PL1');
+  assert.equal(store.copyPlaylist(list, []), 0);
+  assert.equal(mine(), undefined);
+  assert.equal(store.copyPlaylist(list, [song('a'), song('b')]), 2);
+  assert.equal(mine().name, 'Road trip');
+  store.editPlaylist(mine().id, () => ({ songs: [song('b')] }));
+  assert.equal(store.copyPlaylist(list, [song('a'), song('b'), song('c')]), 1);
+  assert.deepEqual(mine().songs.map((s) => s.id), ['b', 'c']);
+  store.deletePlaylist(mine().id);
+  assert.equal(store.copyPlaylist(list, [song('a'), song('d')]), 0);
+  assert.equal(mine(), undefined);
+  assert.equal(store.copyPlaylist(list, [song('a')], true), 1);
+  assert.equal(mine().songs.length, 1);
+});

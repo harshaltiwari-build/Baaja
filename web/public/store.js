@@ -2,6 +2,7 @@
 const KEYS = {
   liked: [], playlists: [], recent: [], session: null, plays: [], songs: {}, artists: [], saved: [], pins: [], episodes: [],
   blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {}, account: null,
+  copied: {}, // YouTube playlist id → the video ids already brought over
 };
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, volume: 80, black: false, welcomed: false, name: '',
@@ -140,6 +141,22 @@ export const store = {
     const fresh = songs.filter((s) => !have.has(s.id));
     if (fresh.length) this.editPlaylist(id, (p) => ({ songs: [...p.songs, ...fresh.map(slim)] }));
     return fresh.length;
+  },
+
+  /**
+   * Brings a YouTube playlist over, or adds what is new to the copy. Playlists and songs that were removed here stay
+   * away, unless [again]. Returns how many songs came in.
+   */
+  copyPlaylist({ id: youtube, title }, songs, again = false) {
+    const seen = data.copied[youtube];
+    const mine = data.playlists.find((p) => p.youtube === youtube);
+    if (!songs.length || (seen && !mine && !again)) return 0;
+    const old = new Set(again ? [] : seen);
+    let added = songs.length;
+    if (mine) added = this.addTo(mine.id, ...songs.filter((s) => !old.has(s.id)));
+    else write('playlists', [{ id: crypto.randomUUID(), name: title, songs: songs.map(slim), at: Date.now(), youtube }, ...data.playlists]);
+    write('copied', { ...data.copied, [youtube]: [...new Set([...(seen ?? []), ...songs.map((s) => s.id)])] });
+    return added;
   },
 
   backup: () => JSON.stringify({ app: 'baaja-web', version: 1, made: new Date().toISOString(), data: { ...data, session: null, account: null } }),
