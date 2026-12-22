@@ -3,7 +3,7 @@ import { similar } from './similar.js';
 import { api, player } from './player.js';
 import { store } from './store.js';
 import { browsePath, go, refresh } from './nav.js';
-import { askName, clock, h, icon, openDialog, openMenu, toast } from './ui.js';
+import { animate, askName, clock, glide, h, icon, openDialog, openMenu, pop, toast } from './ui.js';
 
 export const isTrack = (item) => item.type === 'song' || item.type === 'episode';
 
@@ -22,6 +22,8 @@ export const picture = (item, extra = '') => {
   const box = h('span', { class: `art ${item.type === 'artist' ? 'round-art' : ''} ${extra}` });
   if (item.thumb) {
     const img = h('img', { src: extra === 'big' ? item.thumb : cover(item), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    const asked = Date.now();
+    img.addEventListener('load', () => { if (Date.now() - asked > 80) animate(img, [{ opacity: 0 }, { opacity: 1 }], 220); }, { once: true });
     img.addEventListener('error', () => { img.remove(); initial(box, item); });
     box.append(img);
   } else initial(box, item);
@@ -53,7 +55,14 @@ export const likeButton = (song) => {
     onclick: () => like(song),
   }, icon('heart', liked));
 };
-export const like = (song) => toast(store.toggleLike(song) ? 'Added to liked songs' : 'Removed from liked songs', () => store.toggleLike(song));
+export const like = (song) => {
+  const liked = store.toggleLike(song);
+  for (const b of document.querySelectorAll(`[data-like="${song.id}"], #big .likes[data-of="${song.id}"]`)) {
+    pop(b.firstElementChild, liked ? 0.3 : 0.7);
+    if (liked) animate(b, [{ outline: '3px solid var(--heart)', outlineOffset: '-6px' }, { outline: '3px solid transparent', outlineOffset: '9px' }], 450);
+  }
+  toast(liked ? 'Added to liked songs' : 'Removed from liked songs', () => store.toggleLike(song));
+};
 
 export const newPlaylist = async (songs = []) => {
   const name = await askName('New playlist', 'Create');
@@ -214,7 +223,7 @@ export const songTable = (all, { sorts = true, dated = false, remove, removeLabe
     drawBar();
     markCurrent();
   };
-  const sortBy = (value) => { down = order === value && !down; order = value; draw(); const pick = tools.querySelector('select'); if (pick) pick.value = value; holder.querySelector(`[data-by="${value}"]`)?.focus(); };
+  const sortBy = (value) => { down = order === value && !down; order = value; glide(holder, '.songs .row', (el) => el.dataset.song, draw); const pick = tools.querySelector('select'); if (pick) pick.value = value; holder.querySelector(`[data-by="${value}"]`)?.focus(); };
   const columns = () => h('div', { class: 'row columns' }, h('span'), ...[['title', 'Title', ''], ['album', 'Album', 'album'], ['newest', 'Added', 'added'], null, ['length', 'Length', 'time']].map((c) => (c
     ? h('button', { type: 'button', class: c[2], data: { by: c[0] }, 'aria-label': `Sort by ${c[1].toLowerCase()}`, onclick: () => sortBy(c[0]) }, c[0] === 'length' ? icon('clock') : c[1], order === c[0] && h('i', { class: down ? 'up' : '' }, icon('open')))
     : h('span'))));
@@ -222,7 +231,7 @@ export const songTable = (all, { sorts = true, dated = false, remove, removeLabe
   const tools = h('div', { class: 'filterbar' });
   tools.append(...[
     all.length > 8 && h('input', { type: 'search', placeholder: 'Find in this list', 'aria-label': 'Find in this list', value: query, oninput: (e) => { query = e.target.value; draw(); } }),
-    sorts && all.length > 2 && h('select', { 'aria-label': 'Sort by', onchange: (e) => { order = e.target.value; down = false; draw(); } },
+    sorts && all.length > 2 && h('select', { 'aria-label': 'Sort by', onchange: (e) => { order = e.target.value; down = false; glide(holder, '.songs .row', (el) => el.dataset.song, draw); } },
       [['added', 'Default order'], ['reverse', 'Reversed'], ['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['length', 'Length'], ...(dated ? [['newest', 'Recently added']] : [])].map(([value, label]) => h('option', { value, selected: value === order }, label))),
     button('Select', () => setPicking(!picking), { glyph: 'check', kind: 'small' }), rowsButton()].filter(Boolean));
   draw();
@@ -279,9 +288,10 @@ export const heading = (title, ...tools) => h('div', { class: 'head' }, h('h2', 
 
 const seeAll = (link) => link && h('a', { class: 'more', href: browsePath(link.id, link.params) }, 'See all');
 
-export const section = ({ title, items = [], limit, link, text }) => {
+/** A titled group of songs and cards. [own] shows things from the person's library whatever the filters hide. */
+export const section = ({ title, items = [], limit, link, text, own = false }) => {
   if (text) return h('section', {}, heading(title), h('details', { class: 'about' }, h('summary', {}, text.slice(0, 160), text.length > 160 && '…'), h('p', {}, text)));
-  const shown = store.allowed(items);
+  const shown = own ? items : store.allowed(items);
   const songs = shown.filter(isTrack);
   const rest = shown.filter((i) => !isTrack(i));
   if (!shown.length) return null;
@@ -313,6 +323,10 @@ export const markCurrent = () => {
   for (const row of document.querySelectorAll('[data-song]')) {
     const current = row.dataset.song === id;
     row.classList.toggle('current', current);
-    row.querySelector('.go')?.replaceChildren(icon(current && player.playing ? 'pause' : 'play'));
+    const go = row.querySelector('.go');
+    const on = current && player.playing;
+    if (!go || (go.dataset.on === String(on))) continue;
+    go.dataset.on = on;
+    go.replaceChildren(icon(on ? 'pause' : 'play'), on ? h('span', { class: 'bars' }, h('i'), h('i'), h('i')) : '');
   }
 };

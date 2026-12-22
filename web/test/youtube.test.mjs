@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApi } from '../api.mjs';
-import { parseMore, parseRow } from '../youtube.mjs';
+import { parseMore, parseRow, parseSearch } from '../youtube.mjs';
 import { lineAt, parseLrc, plainTitle } from '../public/lyrics.js';
 
 const link = (text, type, browseId) => ({ text, navigationEndpoint: { browseEndpoint: { browseId, browseEndpointContextSupportedConfigs: { browseEndpointContextMusicConfig: { pageType: `MUSIC_PAGE_TYPE_${type}` } } } } });
@@ -74,4 +74,10 @@ test('a music video tagged as an episode is a song when it names an artist', () 
   });
   assert.equal(parseRow(row('MUSIC_PAGE_TYPE_ARTIST')).type, 'song');
   assert.equal(parseRow(row('MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE')).type, 'episode');
+});
+
+test('songs under an artist in the top result carry that artist', () => {
+  const card = { title: { runs: [link('Arijit Singh', 'ARTIST', 'UC1')] }, contents: [{ musicResponsiveListItemRenderer: row(column({ text: 'Zaalima' }), column({ text: 'Song' }, { text: ' • ' }, { text: '5:00' })) }] };
+  const { sections } = parseSearch({ contents: { tabbedSearchResultsRenderer: { tabs: [{ tabRenderer: { content: { sectionListRenderer: { contents: [{ musicCardShelfRenderer: card }] } } } }] } } });
+  assert.deepEqual(sections[0].items[1].artists, [{ name: 'Arijit Singh', id: 'UC1' }]);
 });

@@ -90,6 +90,37 @@ export const icon = (name, filled = false) => {
   return svg;
 };
 
+// ---------- Movement ----------
+
+const SPRING = 'cubic-bezier(.34, 1.56, .64, 1)';
+const EASE = 'cubic-bezier(.4, 0, .2, 1)';
+
+/** Plays a short movement, unless movement is switched off in Settings or on the computer. */
+export const animate = (el, frames, duration, easing = EASE) => (document.documentElement.hasAttribute('data-still') ? null : el?.animate(frames, { duration, easing }));
+export const pop = (el, from = 0.5, turn = 0) => animate(el, [{ scale: from, rotate: `${turn}deg` }, { scale: 1, rotate: '0deg' }], 280, SPRING);
+
+/** Changes the icon in a button only when it's another one, so a press on it is never lost. */
+export const setIcon = (button, name) => {
+  const { firstElementChild: old } = button;
+  if (old?.classList.contains(`icon-${name}`)) return;
+  button.replaceChildren(icon(name));
+  if (old) pop(button.firstElementChild, 0.4, -40);
+};
+
+/** Redraws a list and lets what stayed slide to its new place. */
+export const glide = (list, items, key, draw) => {
+  const before = new Map([...list.querySelectorAll(items)].map((el) => [key(el), el.getBoundingClientRect().top]));
+  draw();
+  if (!before.size) return;
+  for (const el of list.querySelectorAll(items)) {
+    const { top } = el.getBoundingClientRect();
+    if (top > innerHeight || top < -100) continue;
+    const was = before.get(key(el));
+    if (was === undefined) animate(el, [{ opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1 }], 240);
+    else if (Math.abs(was - top) > 1) animate(el, [{ translate: `0 ${Math.max(-400, Math.min(400, was - top))}px` }, { translate: '0 0' }], 280);
+  }
+};
+
 export const clock = (total) => {
   const s = Math.max(0, Math.floor(total || 0));
   const minutes = Math.floor(s / 60);
@@ -132,7 +163,10 @@ export const openMenu = (owner, entries) => {
   const at = point ? { right: point.x + menu.offsetWidth, top: point.y, bottom: point.y - 6 } : owner.getBoundingClientRect();
   menu.style.left = `${Math.max(8, Math.min(at.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
   const below = at.bottom + 6;
-  menu.style.top = `${below + menu.offsetHeight > innerHeight - 8 ? Math.max(8, at.top - menu.offsetHeight - 6) : below}px`;
+  const above = below + menu.offsetHeight > innerHeight - 8;
+  menu.style.top = `${above ? Math.max(8, at.top - menu.offsetHeight - 6) : below}px`;
+  menu.style.transformOrigin = `${point ? 'left' : 'right'} ${above ? 'bottom' : 'top'}`;
+  animate(menu, [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], 200, SPRING);
   menu.firstElementChild?.focus();
 };
 

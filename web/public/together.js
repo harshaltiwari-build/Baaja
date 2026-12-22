@@ -41,13 +41,14 @@ const act = (action, more = {}) => send('playback_action', { action, ...more });
 const timed = (action) => act(action, { trackId: idOf(player.song), position: Math.round(player.position * 1000), capturedAt: serverNow() ?? 0 });
 const ahead = () => player.queue.slice(player.index + 1, player.index + 51).map(toTrack);
 
+let wasPlaying = false;
 const tellSong = () => {
   if (!state.host || !player.song || lastSong === player.song.key) return;
   lastSong = player.song.key;
   act('change_track', { trackInfo: toTrack(player.song), queue: ahead(), queueTitle: player.from });
+  wasPlaying = false; // guests wait at the start of a new song until they hear "play"
 };
 
-let wasPlaying = false;
 player.addEventListener('song', tellSong);
 player.addEventListener('state', () => {
   if (!state.host || !player.song || player.loading) return;

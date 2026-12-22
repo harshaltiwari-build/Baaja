@@ -156,7 +156,10 @@ const parseSection = (node) => {
   if (node.musicDescriptionShelfRenderer) return { title: text(node.musicDescriptionShelfRenderer.header), text: text(node.musicDescriptionShelfRenderer.description), items: [] };
   if (node.musicCardShelfRenderer) {
     const top = parseCard(node.musicCardShelfRenderer);
-    return { title: 'Top result', items: [top, ...items(node.musicCardShelfRenderer.contents)].filter(Boolean) };
+    const below = items(node.musicCardShelfRenderer.contents);
+    // Songs under an artist don't say whose they are.
+    if (top?.type === 'artist') for (const song of below) if (song.type === 'song' && !song.artists.length) song.artists = [{ name: top.title, id: top.id }];
+    return { title: 'Top result', items: [top, ...below].filter(Boolean) };
   }
   if (node.itemSectionRenderer) return { title: '', items: items(node.itemSectionRenderer.contents) };
   return null;
@@ -193,7 +196,7 @@ export const parseBrowse = (response) => {
     const header = response.header?.musicImmersiveHeaderRenderer ?? response.header?.musicVisualHeaderRenderer ?? response.header?.musicHeaderRenderer;
     return {
       title: text(header?.title),
-      subtitle: text(header?.monthlyListenerCount) || text(header?.subscriptionButton?.subscribeButtonRenderer?.subscriberCountText),
+      subtitle: text(header?.monthlyListenerCount) || text(header?.subscriptionButton?.subscribeButtonRenderer?.subscriberCountText).replace(/^[\d.,]+[KMB]?$/, '$& subscribers'),
       description: text(header?.description),
       thumb: thumb(header?.thumbnail) ?? thumb(header?.foregroundThumbnail),
       sections: sections(sectionList(response)?.contents),

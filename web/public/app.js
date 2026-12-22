@@ -17,7 +17,7 @@ import { settingsPage } from './settings.js';
 import { resumeRoom, togetherPage } from './together.js';
 import { signedIn, signOut } from './google.js';
 import { showShortcuts } from './shortcuts.js';
-import { closeMenu, h, icon, openMenu, toast } from './ui.js';
+import { closeMenu, h, icon, openMenu, setIcon, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -91,6 +91,18 @@ const route = () => {
 };
 
 let visit = 0;
+let back = false;
+let entered;
+// A new page slides in from the side it lies on, and the first things in its lists follow one after another.
+const enter = () => {
+  clearTimeout(entered);
+  main.classList.remove('enter');
+  main.style.setProperty('--from', back ? '-22px' : '22px');
+  back = false;
+  void main.offsetWidth; // starts it again
+  main.classList.add('enter');
+  entered = setTimeout(() => main.classList.remove('enter'), 800);
+};
 let pageTitle = 'Home';
 
 const show = async ({ keepScroll = false } = {}) => {
@@ -115,6 +127,7 @@ const show = async ({ keepScroll = false } = {}) => {
   main.replaceChildren(...content.flat().filter(Boolean));
   if (!main.querySelector('h1')) main.querySelector('h2')?.setAttribute('aria-level', '1');
   main.scrollTop = keepScroll ? top : 0;
+  if (!keepScroll) enter();
   pageTitle = title || main.querySelector('h1, h2')?.textContent || 'Baaja';
   drawTitle();
   markCurrent();
@@ -130,7 +143,7 @@ document.addEventListener('click', (e) => {
   leaveFull();
   go(link.getAttribute('href'));
 });
-addEventListener('popstate', () => { $('dialog').close(); show(); });
+addEventListener('popstate', () => { back = true; $('dialog').close(); show(); });
 
 const drawTitle = () => {
   const song = player.song;
@@ -231,6 +244,7 @@ $('install').append(icon('install'), 'Install app');
 // ---------- Theme, keyboard, changes ----------
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const drawTheme = () => {
   const { theme: chosen, black, wavy } = store.settings;
   const theme = chosen ?? (dark.matches ? 'dark' : 'light');
@@ -238,10 +252,12 @@ const drawTheme = () => {
   root.dataset.theme = theme;
   root.toggleAttribute('data-black', theme === 'dark' && black);
   root.toggleAttribute('data-wavy', wavy);
-  $('theme').replaceChildren(icon(theme === 'dark' ? 'sun' : 'moon'));
+  root.toggleAttribute('data-still', !store.settings.motion || calm.matches);
+  setIcon($('theme'), theme === 'dark' ? 'sun' : 'moon');
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = theme === 'dark' ? (black ? '#000000' : '#121016') : '#FFFFFF';
 };
 dark.addEventListener('change', drawTheme);
+calm.addEventListener('change', drawTheme);
 addEventListener('baaja-theme', drawTheme);
 $('theme').addEventListener('click', () => { store.set({ theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }); drawTheme(); });
 

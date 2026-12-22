@@ -45,26 +45,24 @@
 </div>
 <main id="main" class="panel" tabindex="-1"></main>
 <aside class="now panel" id="now" aria-label="Now playing">
-  <div class="now-top"><b id="from"></b><button id="info" class="plain" type="button" aria-label="Behind the song" title="Behind the song"></button><span id="extra"></span></div>
-  <div id="form" class="form" role="group" aria-label="Play as" hidden></div>
+  <div class="now-top"><b id="from"></b><span id="extra"></span></div>
   <div class="screen">
     <div id="yt"></div>
     <p id="idle">Pick a song and it plays here</p>
   </div>
   <div id="big"></div>
-  <div id="deck">
-    <div class="line"><span class="at">0:00</span><div class="slide"><i class="wave"></i><input class="seek" type="range" min="0" max="100" value="0" step="1" aria-label="Position in song" disabled></div><span class="len">0:00</span></div>
-    <div class="keys"></div>
-  </div>
+  <div id="form" class="form" role="group" aria-label="Play as" hidden></div>
   <button id="peek" type="button" aria-label="Open lyrics" hidden></button>
+  <div id="artist" class="note-card" hidden></div>
+  <div id="credits" class="note-card" hidden></div>
   <div id="upnext"></div>
   <div id="panel" tabindex="0" role="region" aria-label="Lyrics and queue" hidden></div>
 </aside>
 <footer class="bar" id="bar" aria-label="Player">
   <div id="who"></div>
   <div class="play">
-    <div class="keys"></div>
-    <div class="line"><span class="at">0:00</span><div class="slide"><i class="wave"></i><input class="seek" type="range" min="0" max="100" value="0" step="1" aria-label="Position in song" disabled></div><span class="len">0:00</span></div>
+    <div class="keys" id="keys"></div>
+    <div class="line"><span id="at">0:00</span><div class="slide"><i class="wave"></i><input id="seek" class="seek" type="range" min="0" max="100" value="0" step="1" aria-label="Position in song" disabled></div><span id="len">0:00</span></div>
   </div>
   <div class="extras"><span id="form-pill" hidden></span><span id="lyrics-pill"></span><span id="queue-pill"></span><button id="sleep" class="plain" type="button" aria-label="Sleep timer" title="Sleep timer"></button><button id="mute" class="plain" type="button"></button><input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume"><button id="small" class="plain" type="button" aria-label="Mini player" title="Mini player"></button><button id="grow" class="plain" type="button"></button></div>
 </footer>

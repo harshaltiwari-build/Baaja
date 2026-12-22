@@ -61,11 +61,11 @@ const artistMixes = () => h('section', {}, heading('Artist mixes'), h('div', { c
   h('button', { type: 'button', class: 'card', onclick: () => playPage(a, true) }, h('span', { class: 'mixed' }, picture({ thumb: a.thumb }), h('i', {}, icon('radio'))), h('b', {}, `${a.title} Mix`), h('span', {}, 'Songs like theirs')))));
 
 const KINDS = [['/', 'Music'], ['/podcasts', 'Podcasts'], ['/new', 'New for you']];
-const kindChips = (path) => chips(KINDS, path, go, 'Kind');
+const kindChips = (path) => chips(KINDS.filter(([to]) => to !== '/podcasts' || to === path || !store.settings.hidePodcasts), path, go, 'Kind');
 
 const TOPICS = ['', 'stories', 'comedy', 'news', 'business', 'health', 'history'];
 export const podcastsPage = async () => {
-  if (!store.settings.podcasts) return [h('h1', {}, 'Podcasts'), kindChips('/podcasts'), empty('Podcasts are hidden', 'You can show them again in Settings, under Filters and blocks.', h('a', { class: 'pill primary', href: '/settings' }, 'Open settings'))];
+  if (store.settings.hidePodcasts) return [h('h1', {}, 'Podcasts'), kindChips('/podcasts'), empty('Podcasts are hidden', 'You can show them again in Settings, under Filters and blocks.', h('a', { class: 'pill primary', href: '/settings' }, 'Open settings'))];
   const { language } = store.settings;
   const seen = new Set(store.saved.map((s) => s.id));
   const found = await Promise.all(TOPICS.map((t) => quiet(api('search', { q: `${language} ${t} podcast`.replace('  ', ' '), filter: 'podcasts' }))));
@@ -108,7 +108,7 @@ export const homePage = async () => {
     on('moods') && later(moodChips),
     !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
     on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
-    on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12) }),
+    on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12), own: true }),
     on('artists') && store.artists.length > 0 && h('section', {}, heading('Your artists', h('a', { class: 'more', href: '/library?show=artists' }, 'See all')), h('div', { class: 'faces' }, store.artists.slice(0, 12).map((a) => h('a', { href: browsePath(a.id) }, picture(a), a.title)))),
     on('because') && store.recent.length > 0 && later(because),
     on('mix') && store.artists.length > 0 && artistMixes(),
@@ -189,7 +189,7 @@ export const explorePage = async () => {
     h('div', { class: 'features' },
       feature('Top charts', 'What India is playing now', 'Charts', browsePath('FEmusic_charts'), thumbs(charts)),
       feature('New releases', 'Albums and singles out this week', 'New', browsePath('FEmusic_new_releases_albums'), thumbs(fresh)),
-      feature('Podcasts', 'Popular shows and episodes', 'Listen', '/podcasts', []),
+      !store.settings.hidePodcasts && feature('Podcasts', 'Popular shows and episodes', 'Listen', '/podcasts', []),
       feature('Antakshari', 'The song game, for two or more teams', 'Play', '/antakshari', [])),
     ...moods.groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods))),
   ];
@@ -197,6 +197,7 @@ export const explorePage = async () => {
 
 export const moodsPage = async () => [h('h1', {}, 'Moods and genres'), ...(await api('moods')).groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods)))];
 
+const HIDES = { videos: 'hideVideos', podcasts: 'hidePodcasts', episodes: 'hidePodcasts' }; // kinds the filters leave out
 export const searchPage = async (params) => {
   const q = params.get('q')?.trim().slice(0, 120) ?? '';
   const filter = params.get('filter') ?? '';
@@ -208,9 +209,11 @@ export const searchPage = async (params) => {
   const found = data.sections.map(section).filter(Boolean);
   return [
     h('h1', {}, `Results for “${q}”`),
-    chips(FILTERS, filter, (f) => go(`/search?${new URLSearchParams({ q, ...(f && { filter: f }) })}`), 'Filter results'),
-    mine.length > 0 && section({ title: 'In your library', items: mine }),
-    ...(found.length ? found : [empty('Nothing found', 'Check the spelling, or try fewer words.')]),
+    chips(FILTERS.filter(([f]) => f === filter || !(HIDES[f] && store.settings[HIDES[f]])), filter, (f) => go(`/search?${new URLSearchParams({ q, ...(f && { filter: f }) })}`), 'Filter results'),
+    mine.length > 0 && section({ title: 'In your library', items: mine, own: true }),
+    ...(found.length ? found : data.sections.length
+      ? [empty('Your filters hide these results', 'You can change them in Settings, under Filters and blocks.', h('a', { class: 'pill primary', href: '/settings' }, 'Open settings'))]
+      : [empty('Nothing found', 'Check the spelling, or try fewer words.')]),
   ];
 };
 

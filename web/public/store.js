@@ -8,14 +8,15 @@ const KEYS = {
 };
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, level: 100, black: false, welcomed: false, name: '',
-  explicit: true, videos: true, podcasts: true, short: true,
-  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true,
+  hideExplicit: true, hideVideos: true, hidePodcasts: true, hideShort: true,
+  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true, motion: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
   libSort: 'recent', libView: 'list', slimSide: false, slimRows: false,
 };
 // Full is as loud as the device is set. It used to start at 80, saved as `volume` whether or not anyone chose it.
-const withDefaults = ({ volume = 80, ...saved } = {}) => ({ ...DEFAULTS, level: volume === 80 ? DEFAULTS.level : volume, ...saved, form: saved.form || DEFAULTS.form });
+// The filters started out off, under the names left out here.
+const withDefaults = ({ volume = 80, explicit, videos, podcasts, short, ...saved } = {}) => ({ ...DEFAULTS, level: volume === 80 ? DEFAULTS.level : volume, ...saved, form: saved.form || DEFAULTS.form });
 const MAX_PLAYS = 6000;
 
 const read = (key, fallback) => {
@@ -116,9 +117,9 @@ export const store = {
 
   /** What the person allows to be suggested: filters, blocked artists and hidden items applied. */
   allowed(items) {
-    const { explicit, videos, podcasts, short } = data.settings;
-    return items.filter((i) => (explicit || !i.explicit) && (videos || !i.video) && (podcasts || (i.type !== 'podcast' && i.type !== 'episode'))
-      && (short || !i.duration || i.duration >= 60) && !has('hidden', i.id) && !(i.type === 'artist' && has('blocked', i.id)) && !i.artists?.some((a) => a.id && has('blocked', a.id)));
+    const { hideExplicit, hideVideos, hidePodcasts, hideShort } = data.settings;
+    return items.filter((i) => !(hideExplicit && i.explicit) && !(hideVideos && i.video) && !(hidePodcasts && (i.type === 'podcast' || i.type === 'episode'))
+      && (!hideShort || !i.duration || i.duration >= 60) && !has('hidden', i.id) && !(i.type === 'artist' && has('blocked', i.id)) && !i.artists?.some((a) => a.id && has('blocked', a.id)));
   },
 
   played: (song) => data.settings.history && write('recent', [slim(song), ...data.recent.filter((s) => s.id !== song.id)].slice(0, 100)),

@@ -7,6 +7,7 @@ const PAUSED = 2;
 const ENDED = 0;
 const BUFFERING = 3;
 const UNSTARTED = -1;
+const CUED = 5;
 const MAX_FAILURES = 3;
 
 export const api = async (path, params = {}) => {
@@ -79,7 +80,10 @@ class Player extends EventTarget {
   #listen = null; // the play being counted: { song, at, seconds, saved }
   #silence = null;
   #wanted = null; // the video YouTube was last asked for
+  #again = null;
   #lastTick = 0;
+  #finding = false; // the version to play is being looked up, so YouTube isn't playing this song yet
+  #starting = false; // YouTube was asked to play and hasn't begun
 
   get song() { return this.queue[this.index] ?? null; }
 
@@ -127,7 +131,7 @@ class Player extends EventTarget {
         const using = await this.#preferred(song).catch(() => undefined);
         if (this.song !== song || this.#asked) return;
         if (using !== undefined) this.#use(song, using);
-        this.#show(source(song), 0, false);
+        this.#show(source(song), this.position, false);
       }).catch(() => {});
       this.#tell('song');
       this.#tell('state');
@@ -191,6 +195,9 @@ class Player extends EventTarget {
   }
 
   #onState(state) {
+    if (this.#finding) return;
+    if (this.#starting && state === PAUSED) return; // still about the song before
+    this.#starting = false;
     if (state === ENDED) return this.#ended();
     this.playing = state === PLAYING;
     this.loading = state === BUFFERING;
@@ -236,7 +243,7 @@ class Player extends EventTarget {
   // Some owners block playback outside YouTube. Another upload of the same song usually works.
   async #onError(code) {
     const failed = this.song;
-    if (!failed) return;
+    if (!failed || this.#finding) return;
     if (code === 153) return this.#stop('YouTube refused to play here. Open Baaja from its normal web address.');
     if (++this.#failures > MAX_FAILURES) return this.#stop('Several songs in a row would not play. Try something else.');
     if (failed.using) {
@@ -265,6 +272,7 @@ class Player extends EventTarget {
   // Two requests close together can leave YouTube with the first one, so what plays is compared with what was asked for.
   #show(id, at, play = true) {
     this.#wanted = id;
+    this.#starting = play;
     if (play) this.#yt.loadVideoById(id, at);
     else this.#yt.cueVideoById(id, at);
   }
@@ -272,15 +280,16 @@ class Player extends EventTarget {
   #check() {
     const wanted = this.#wanted;
     const id = this.#yt.getVideoData?.()?.video_id;
-    if (!this.playing || !id || !wanted || id === wanted) return;
-    this.#wanted = null; // asked for once more, not forever
+    if (!this.playing || !id || !wanted || id === wanted || this.#again === wanted) return;
+    this.#again = wanted; // asked for once more, not forever
     this.#yt.loadVideoById(wanted, this.position);
   }
 
   #stop(message) {
-    this.playing = this.loading = false;
+    this.playing = this.loading = this.#finding = false;
     this.#failures = 0;
     this.#say(message);
+    this.#announce();
     this.#tell('state');
   }
 
@@ -294,8 +303,9 @@ class Player extends EventTarget {
     this.#skips = [];
     this.position = at;
     this.duration = lengthOf(song);
-    this.loading = true;
+    this.loading = this.#finding = true;
     this.playing = false;
+    if ([PLAYING, BUFFERING].includes(this.#yt?.getPlayerState?.())) this.#yt.pauseVideo();
     this.#tell('song');
     this.#tell('state');
     this.#tell('queue');
@@ -310,7 +320,8 @@ class Player extends EventTarget {
     if (this.song !== song) return;
     if (using !== undefined) this.#use(song, using);
     this.#findSkips(song);
-    this.#show(source(song), at);
+    this.#finding = false;
+    this.#show(source(song), this.position, this.loading); // it may have been moved or paused meanwhile
     if (this.index >= this.queue.length - 1 && this.repeat === 'off') this.#keepGoing();
   }
 
@@ -451,6 +462,7 @@ class Player extends EventTarget {
     if (this.index + 1 < this.queue.length) return this.jump(this.index + 1);
     if (this.repeat === 'all') return this.jump(0);
     this.playing = this.loading = false;
+    this.#announce();
     this.#tell('state');
   }
 
@@ -463,8 +475,13 @@ class Player extends EventTarget {
   /** Plays or pauses; [on] picks which, otherwise it switches. */
   toggle(on = !this.playing && !this.loading) {
     if (on && this.song && !this.#asked && !this.#wanted && !this.guest) return void this.#load(this.position);
+    if (this.#finding) {
+      this.loading = on;
+      return this.#tell('state');
+    }
     if (!this.song || !this.#yt?.playVideo) return;
     this.#asked = true;
+    this.#starting = false;
     this.#listen ??= { song: this.song, at: Date.now(), seconds: 0, saved: 0 };
     if (!on) this.#yt.pauseVideo();
     else this.#yt.playVideo();
@@ -472,10 +489,13 @@ class Player extends EventTarget {
   }
 
   seek(seconds) {
-    if (!this.song || !this.#yt?.seekTo) return;
-    if (this.guest && !this.syncing) return void this.#blocked();
+    if (!this.song || (this.guest && !this.syncing && this.#blocked())) return;
     this.position = Math.max(0, Math.min(seconds, this.duration || seconds));
-    this.#yt.seekTo(this.position, true);
+    // Before it has played, YouTube takes a jump as "play", so the start is moved instead.
+    const waiting = !this.#asked || this.#yt?.getPlayerState?.() === CUED;
+    if (this.#finding || !this.#wanted) { /* it starts from here once it's found */ }
+    else if (waiting) this.#show(source(this.song), this.position, false);
+    else this.#yt?.seekTo?.(this.position, true);
     this.#tell('seek');
     this.#tell('time');
   }
@@ -526,13 +546,13 @@ class Player extends EventTarget {
 
   /** Off, shuffled, shuffled with similar songs in between, and off again. */
   async cycleShuffle() {
+    if (this.#blocked()) return;
     if (!this.shuffle || !this.song || this.smart) {
       const ahead = this.queue.slice(this.index + 1);
       if (this.smart) this.queue = [...this.queue.slice(0, this.index + 1), ...ahead.filter((s) => !s.mixed)];
       this.smart = false;
       return this.toggleShuffle();
     }
-    if (this.#blocked()) return;
     this.smart = true;
     this.#tell('state');
     const seed = this.song;

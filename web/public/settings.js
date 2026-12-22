@@ -11,8 +11,8 @@ const RELEASES = 'https://github.com/harshaltiwari-build/Baaja/releases/latest';
 
 const row = (title, text, control) => h('label', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, title), text && h('span', {}, text)), control);
 
-const flag = (key, title, text, { invert = false, after } = {}) =>
-  row(title, text, h('input', { type: 'checkbox', role: 'switch', checked: store.settings[key] !== invert, onchange: (e) => { store.set({ [key]: e.target.checked !== invert }); after?.(); } }));
+const flag = (key, title, text, { after } = {}) =>
+  row(title, text, h('input', { type: 'checkbox', role: 'switch', checked: store.settings[key], onchange: (e) => { store.set({ [key]: e.target.checked }); after?.(); } }));
 
 const pick = (key, title, text, options, after) =>
   row(title, text, h('select', { onchange: (e) => { const [value] = options[e.target.selectedIndex]; store.set({ [key]: value }); after?.(value); } }, options.map(([value, label]) => h('option', { selected: store.settings[key] === value }, label))));
@@ -76,6 +76,7 @@ export const settingsPage = () => {
     group('Appearance',
       pick('theme', 'Theme', '', [[null, 'Same as computer'], ['light', 'Light'], ['dark', 'Dark']], retheme),
       flag('black', 'Pure black', 'Makes the dark theme fully black', { after: retheme }),
+      flag('motion', 'Animations', 'Pages, buttons and lists move. Off when your computer asks for less movement', { after: retheme }),
       flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme })),
     group('Playback',
       pick('quality', 'Quality', 'YouTube picks it for your connection and screen. To choose yourself, open the full player, click the picture, then the gear', [['auto', 'Automatic'], ['choose', 'Let me choose']], () => toast('Refresh the page to use this')),
@@ -98,8 +99,8 @@ export const settingsPage = () => {
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Languages and artists'), h('span', {}, (store.settings.languages.length ? store.settings.languages : [store.settings.language]).join(', '))), h('a', { class: 'pill small', href: '/welcome' }, 'Change')),
       ...HOME_PARTS.map(([part, label]) => row(`Show ${label.replace(/^[A-Z](?![A-Z]|ouTube)/, (c) => c.toLowerCase())} on Home`, '', h('input', { type: 'checkbox', role: 'switch', checked: !store.settings.homeOff.includes(part), onchange: (e) => store.set({ homeOff: e.target.checked ? store.settings.homeOff.filter((p) => p !== part) : [...store.settings.homeOff, part] }) })))),
     group('Filters and blocks',
-      flag('explicit', 'Hide explicit songs', '', { invert: true }), flag('videos', 'Hide video songs', 'Keeps album versions only', { invert: true }),
-      flag('podcasts', 'Hide podcasts', '', { invert: true }), flag('short', 'Hide short songs', 'Previews and clips under a minute', { invert: true }),
+      flag('hideExplicit', 'Hide explicit songs'), flag('hideVideos', 'Hide video songs', 'Keeps album versions only'),
+      flag('hidePodcasts', 'Hide podcasts'), flag('hideShort', 'Hide short songs', 'Previews and clips under a minute'),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Left out of suggestions'), h('span', {}, store.aside.length ? `${store.aside.length} song${store.aside.length === 1 ? '' : 's'}` : 'No songs. Use ••• on a song to leave it out')), store.aside.length > 0 && button('Use all again', () => { store.put('aside', []); refresh(); }, { kind: 'small' })),
       listOf('blocked', 'Blocked artists', 'None. Use ••• on a song or artist to block them.'), listOf('hidden', 'Hidden from Home', 'Nothing hidden.')),
     group('Listen Together', row('Your name', 'Friends in a room see this', name), row('Server', 'Leave empty to use this website’s own rooms', server)),

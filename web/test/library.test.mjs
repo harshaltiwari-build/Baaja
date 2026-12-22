@@ -87,3 +87,10 @@ test('volume starts at the device\'s own, and a level someone chose is kept', as
   assert.equal(restored({ level: 80, volume: 35 }), 80);
   assert.equal('volume' in store.settings, false);
 });
+
+test('the filters start on, whatever was saved before they did, and a later choice is kept', async () => {
+  const songs = [{ id: 'a', type: 'song' }, { id: 'b', type: 'song', explicit: true }, { id: 'c', type: 'song', video: true }, { id: 'd', type: 'episode' }, { id: 'e', type: 'song', duration: 30 }];
+  const shown = (settings) => { store.restore(JSON.stringify({ app: 'baaja-web', data: { settings } })); return store.allowed(songs).map((s) => s.id).join(''); };
+  assert.equal(shown({ explicit: true, videos: true, podcasts: true, short: true }), 'a');
+  assert.equal(shown({ hideExplicit: false, hideVideos: false, hidePodcasts: false, hideShort: false }), 'abcde');
+});
