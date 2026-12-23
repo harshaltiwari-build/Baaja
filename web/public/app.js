@@ -10,14 +10,14 @@ import { heardPage, listenPage } from './listen.js';
 import { drawLibrary, drawSide, markPage } from './mine.js';
 import { toggleMini } from './mini.js';
 import { go, onShow, refresh } from './nav.js';
-import { drawLike, leaveFull, onSong, startNowPlaying, toggleFull, togglePanel } from './nowplaying.js';
+import { drawLike, leaveFull, onSong, sheetBack, startNowPlaying, toggleFull, togglePanel } from './nowplaying.js';
 import { browsePage, explorePage, homePage, moodsPage, newPage, podcastsPage, searchPage, songPage, welcomePage } from './pages.js';
 import { playlistPage, sharedPage } from './playlists.js';
 import { settingsPage } from './settings.js';
 import { resumeRoom, togetherPage } from './together.js';
 import { signedIn, signOut } from './google.js';
 import { showShortcuts } from './shortcuts.js';
-import { closeMenu, h, icon, openMenu, setIcon, toast } from './ui.js';
+import { closeMenu, h, icon, openMenu, phone, setIcon, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -105,9 +105,22 @@ const enter = () => {
 };
 let pageTitle = 'Home';
 
-const show = async ({ keepScroll = false } = {}) => {
+// What the top bar holds at phone width: the logo, a title, the search box, or a way back.
+const BARS = { '/': 'home', '/explore': 'explore', '/search': 'search', '/library': 'tab', '/together': 'tab' };
+const drawBar = (title) => {
+  const { pathname, searchParams } = new URL(location.href);
+  document.body.dataset.bar = pathname === '/search' && !searchParams.get('q') ? 'explore' : BARS[pathname] ?? 'inner';
+  document.body.classList.remove('finding');
+  $('title').textContent = pathname === '/together' ? 'Together' : title;
+};
+const drawPast = () => document.body.classList.toggle('past', main.scrollTop > (main.querySelector('.hero h1')?.offsetTop ?? -1) + 20);
+main.addEventListener('scroll', drawPast, { passive: true });
+
+const show = async ({ keepScroll = false, moved = false } = {}) => {
   const mine = ++visit;
   const [title, render] = route();
+  if (moved) leaveFull();
+  if (!keepScroll) drawBar(title);
   const top = main.scrollTop;
   closeMenu();
   drawNav();
@@ -125,8 +138,14 @@ const show = async ({ keepScroll = false } = {}) => {
   clearTimeout(slow);
   if (mine !== visit) return;
   main.replaceChildren(...content.flat().filter(Boolean));
+  const heading = main.querySelector('h1');
+  if (!keepScroll && !title && heading) $('title').textContent = heading.textContent;
+  // At phone width the title is in the bar above, so it isn't said twice.
+  heading?.classList.toggle('in-bar', heading.textContent === $('title').textContent && !heading.closest('.hero'));
+  $('find').hidden = !main.querySelector('.table .filterbar input');
   if (!main.querySelector('h1')) main.querySelector('h2')?.setAttribute('aria-level', '1');
   main.scrollTop = keepScroll ? top : 0;
+  drawPast();
   if (!keepScroll) enter();
   pageTitle = title || main.querySelector('h1, h2')?.textContent || 'Baaja';
   drawTitle();
@@ -143,15 +162,21 @@ document.addEventListener('click', (e) => {
   leaveFull();
   go(link.getAttribute('href'));
 });
-addEventListener('popstate', () => { back = true; $('dialog').close(); show(); });
+addEventListener('popstate', () => { closeMenu(); if (sheetBack()) return; back = true; $('dialog').close(); show(); });
+$('back').addEventListener('click', () => (history.state?.n ? history.back() : go('/')));
+$('find').addEventListener('click', () => { if (document.body.classList.toggle('finding')) main.querySelector('.table .filterbar input')?.focus(); });
 
 const drawTitle = () => {
   const song = player.song;
   document.title = song && player.playing ? `${song.title} • ${song.artists?.[0]?.name ?? 'Baaja'}` : `${pageTitle} • Baaja`;
 };
 
-const LINKS = [['/', 'Home', 'home', 'phone-only'], ['/explore', 'Explore', 'explore'], ['/together', 'Together', 'people'], ['/library', 'Library', 'library', 'phone-only'], ['/antakshari', 'Antakshari', 'game', 'minor'], ['/stats', 'Statistics', 'chart', 'minor']];
-$('nav').replaceChildren(...LINKS.map(([href, label, glyph, kind]) => h('a', { href, title: label, class: kind }, icon(glyph), h('span', {}, label))));
+const LINKS = [['/', 'Home', 'home', 'phone-only'], ['/explore', 'Explore', 'explore', '', 'Search'], ['/together', 'Together', 'people'], ['/library', 'Library', 'library', 'phone-only'], ['/antakshari', 'Antakshari', 'game', 'minor'], ['/stats', 'Statistics', 'chart', 'minor']];
+$('nav').replaceChildren(...LINKS.map(([href, label, glyph, kind, short]) => {
+  const on = icon(glyph, true);
+  on.classList.add('on');
+  return h('a', { href, title: label, class: kind }, icon(glyph), on, h('span', {}, short ? [h('i', { class: 'desk' }, label), h('i', { class: 'phone-only' }, short)] : label));
+}));
 
 const drawNav = () => {
   $('install').hidden = installed();
@@ -219,7 +244,10 @@ $('search').addEventListener('submit', (e) => { e.preventDefault(); runSearch(bo
 
 $('mic').append(icon('mic'));
 $('home').append(icon('home'));
-$('gear').append(icon('tune'));
+$('gear').append(icon('tune'), icon('gear'));
+$('back').append(icon('back'));
+$('find').append(icon('search'));
+$('search').prepend(icon('search'));
 $('bell').append(icon('bell'));
 const drawAccount = () => {
   const who = store.account;
@@ -239,6 +267,9 @@ $('account').addEventListener('click', () => openMenu($('account'), [
   signedIn() && ['Sign out', async () => { await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, 'out'],
 ]));
 drawAccount();
+const drawHint = () => { box.placeholder = phone.matches ? 'Songs, artists, podcasts' : 'What do you want to play?'; };
+drawHint();
+phone.addEventListener('change', () => { drawHint(); refresh(); });
 $('install').append(icon('install'), 'Install app');
 
 // ---------- Theme, keyboard, changes ----------

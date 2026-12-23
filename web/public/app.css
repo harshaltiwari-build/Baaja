@@ -69,7 +69,7 @@ h1, h2, .lead, #toast { overflow-wrap: anywhere; }
 #nav a { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 9px; border-radius: 13px; font-weight: 600; font-size: 15px; } #nav .icon { width: 20px; height: 20px; }
 #nav a:hover, #mine a:hover { background: var(--soft); }
 #nav a[aria-current] { background: #7b4dff; color: #fff; }
-.phone-only { display: none !important; }
+@media (min-width: 680.02px) { .phone-only, .queue li > .plain:has(.icon-more) { display: none !important; } } .icon .app, #nav .on, #gear .icon-gear, #search > .icon, .len, .more .icon, .extras .name, .form .icon { display: none; } i.desk { font-style: normal; }
 #mine { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 #mine .head { gap: 2px; margin: 0; padding: 10px 8px 0 14px; } #mine .head > :first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border-radius: 10px; } #mine .head > :first-child:hover { background: none; color: var(--purple); }
 #mine h2 { font-size: 17px; white-space: nowrap; }
@@ -392,7 +392,7 @@ textarea { width: 100%; padding: 12px 16px; border: 2.5px solid var(--line); bor
 .queue .icon-spark { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; color: var(--purple); }
 .mini-player { display: grid; grid-template: none; gap: 8px; align-content: safe center; height: 100vh; overflow: hidden; padding: 10px 16px; background: var(--page); } .mini-song { display: flex; align-items: center; gap: 12px; min-width: 0; } .mini-song .art { width: 56px; } .mini-song .words { flex: 1; }
 
-@media (max-width: 1240px) {
+@media (min-width: 680.02px) and (max-width: 1240px) {
   #mine .find, .fold, .lib-play, .lib > .plain, .turn { display: none !important; } #mine .lib a, .folder { justify-content: center; padding: 5px 0 !important; } #mine ul { display: block !important; } #mine .art { display: grid !important; width: 46px !important; margin: 0 auto; }
   body { grid-template-columns: 76px minmax(0, 1fr) 320px; }
   #nav { grid-template-columns: 1fr; } #nav a, #mine .head > * { justify-content: center; padding: 0; }
@@ -401,7 +401,7 @@ textarea { width: 100%; padding: 12px 16px; border: 2.5px solid var(--line); bor
   #volume { max-width: 80px; } .bar { gap: 12px; }
   .top { grid-template-columns: auto minmax(0, 580px) auto; justify-content: space-between; }
 }
-@media (max-width: 1000px) {
+@media (min-width: 680.02px) and (max-width: 1000px) {
   /* The parts of "now playing" join the page grid: video beside the controls, lyrics and queue over the page. */
   body { grid-template: "top top top" 62px "side main main" minmax(0, 1fr) "side screen bar" auto / 76px auto minmax(0, 1fr); padding-bottom: 10px; }
   .now { display: contents; } .now-top, #form, #big, #peek, #artist, #credits, #upnext { display: none !important; } #form-pill:not([hidden]) { display: inline; }
@@ -412,20 +412,6 @@ textarea { width: 100%; padding: 12px 16px; border: 2.5px solid var(--line); bor
   #panel { grid-area: main; z-index: 2; margin: 0; padding: 0 14px; border: 2.5px solid var(--line); border-radius: 22px; background: var(--page); }
   .full #panel { grid-area: 1 / 1 / 3 / -1; margin-top: 10px; } .full .now { display: contents; } .full #panel .head { background: var(--page); }
   .row { grid-template-columns: 48px minmax(0, 1fr) 40px 46px 40px; } .album { display: none; }
-}
-@media (max-width: 680px) {
-  body { grid-template: "top top" 62px "main main" minmax(0, 1fr) "screen bar" auto "side side" auto / auto minmax(0, 1fr); padding-bottom: 6px; }
-  .phone-only { display: flex !important; } .brand, #home, #bell, #gear, #nav a.minor, #mine { display: none; } .top { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0; } .corner { gap: 0; }
-  .side { margin-top: 8px; } .full .side { display: none; } #nav { grid-template-columns: repeat(4, 1fr); }
-  main { padding: 16px 16px 32px; }
-  body:has(.none) .bar { grid-column: 1 / -1; }
-  body:has(.now:not(.square, .none)) { grid-template: "top" 62px "main" minmax(0, 1fr) "screen" auto "bar" auto "side" auto / minmax(0, 1fr); } .now:not(.square, .none) .screen { width: min(350px, 100vw - 30px); margin-inline: auto; } body:has(.now:not(.square, .none)) #who { display: none; }
-  .bar { padding: 0; } .keys { gap: 0; } .keys .plain { flex: 1; min-width: 0; max-width: 44px; } .big-play { width: 44px; height: 44px; } #volume, #mute { display: none; } .line { gap: 6px; } .line > span { min-width: 0; font-size: 12px; } #who .plain { display: none; } .extras { justify-content: space-evenly; } .extras > * { flex: 1 1 0; min-width: 0; } .extras .plain { width: 100%; max-width: 36px; margin-inline: auto; }
-  .hero { flex-direction: column; align-items: flex-start; } .big { width: 150px; }
-  .songs.compact { grid-template-columns: minmax(0, 1fr); }
-  .shelf { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } .dials { grid-template-columns: 1fr 1fr; gap: 8px; } .dial { height: 54px; gap: 8px; padding-right: 8px; } .dial > span:last-child:not(.art) { font-size: 13px; }
-  .features { grid-template-columns: minmax(0, 1fr); }
-  .invite { flex-direction: column; align-items: flex-start; } .setting { gap: 12px; } .setting select { max-width: 46vw; } .setting > input:not([role="switch"]) { width: 44vw; }
 }
 @media (min-width: 1001px) and (max-width: 1240px) { #who .plain:last-child { display: none; } }
 

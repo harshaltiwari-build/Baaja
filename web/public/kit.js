@@ -3,7 +3,7 @@ import { similar } from './similar.js';
 import { api, player } from './player.js';
 import { store } from './store.js';
 import { browsePath, go, refresh } from './nav.js';
-import { animate, askName, clock, glide, h, icon, openDialog, openMenu, pop, toast } from './ui.js';
+import { animate, askName, clock, glide, h, icon, openDialog, openMenu, phone, pop, toast } from './ui.js';
 
 export const isTrack = (item) => item.type === 'song' || item.type === 'episode';
 
@@ -161,14 +161,21 @@ const playRow = (songs, at, from) => (player.song?.id === songs[at].id ? player.
 
 export const songRow = (songs, at, { number, extra, from, onpick } = {}) => {
   const song = songs[at];
-  return h('li', { class: 'row', data: { song: song.id }, draggable: 'true', ondragstart: (e) => { e.dataTransfer.setData(DRAG, JSON.stringify(song)); e.dataTransfer.effectAllowed = 'copy'; }, ondblclick: (e) => { if (!e.target.closest('button,a,label')) playRow(songs, at, from); } },
+  // On a phone the whole row is the button.
+  const tap = (e) => {
+    if (!phone.matches || e.target.closest('button, label, input')) return;
+    e.preventDefault();
+    if (onpick) e.currentTarget.querySelector('input').click();
+    else playRow(songs, at, from);
+  };
+  return h('li', { class: 'row', data: { song: song.id }, onclick: tap, draggable: 'true', ondragstart: (e) => { e.dataTransfer.setData(DRAG, JSON.stringify(song)); e.dataTransfer.effectAllowed = 'copy'; }, ondblclick: (e) => { if (!e.target.closest('button,a,label')) playRow(songs, at, from); } },
     onpick
       ? h('label', { class: 'cover' }, h('input', { type: 'checkbox', 'aria-label': `Select ${song.title}`, onchange: (e) => onpick(song, e.target.checked) }), picture(song))
       : h('button', { type: 'button', class: 'cover', 'aria-label': `Play ${song.title}`, onclick: () => playRow(songs, at, from) },
         number ? h('span', { class: 'num' }, String(at + 1)) : picture(song), h('span', { class: 'go' }, icon('play'))),
     h('div', { class: 'words' },
       h('b', {}, song.title, song.explicit && h('abbr', { title: 'Explicit' }, 'E')),
-      h('span', {}, people(song))),
+      h('span', {}, people(song), song.duration ? h('i', { class: 'len' }, ` • ${clock(song.duration)}`) : '')),
     h('span', { class: 'album' }, song.album?.id ? h('a', { href: browsePath(song.album.id) }, song.album.name) : song.album?.name ?? ''),
     h('span', { class: 'added' }, song.at ? new Date(song.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''),
     likeButton(song),
@@ -286,7 +293,7 @@ export const card = (item) => h('div', { class: 'card' }, h('a', { href: browseP
 
 export const heading = (title, ...tools) => h('div', { class: 'head' }, h('h2', {}, title), ...tools);
 
-const seeAll = (link) => link && h('a', { class: 'more', href: browsePath(link.id, link.params) }, 'See all');
+const seeAll = (link) => link && h('a', { class: 'more', href: browsePath(link.id, link.params) }, h('span', {}, 'See all'), icon('forward'));
 
 /** A titled group of songs and cards. [own] shows things from the person's library whatever the filters hide. */
 export const section = ({ title, items = [], limit, link, text, own = false }) => {

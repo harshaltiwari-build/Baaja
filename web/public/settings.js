@@ -44,7 +44,7 @@ const alarms = () => [
   ...store.alarms.map((a) => row(a.time, `${store.playlist(a.playlist)?.name ?? 'Liked songs'} • ${a.days.length ? a.days.map((d) => DAYS[d]).join(', ') : 'Every day'}`, h('span', { class: 'pair' },
     h('input', { type: 'checkbox', role: 'switch', checked: a.on, 'aria-label': `Alarm at ${a.time}`, onchange: (e) => saveAlarms(store.alarms.map((x) => (x.id === a.id ? { ...x, on: e.target.checked } : x))) }),
     h('button', { type: 'button', class: 'plain', 'aria-label': `Delete alarm at ${a.time}`, onclick: () => saveAlarms(store.alarms.filter((x) => x.id !== a.id)) }, icon('trash'))))),
-  h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Wake up to music'), h('span', {}, 'Baaja has to stay open and the computer awake.')), button('Add alarm', alarmDialog, { glyph: 'bell', kind: 'small' })),
+  h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Wake up to music'), h('span', {}, 'Baaja has to stay open and the device awake.')), button('Add alarm', alarmDialog, { glyph: 'bell', kind: 'small' })),
 ];
 
 // ---------- Backup ----------
@@ -74,9 +74,9 @@ export const settingsPage = () => {
   } });
   const groups = [
     group('Appearance',
-      pick('theme', 'Theme', '', [[null, 'Same as computer'], ['light', 'Light'], ['dark', 'Dark']], retheme),
+      pick('theme', 'Theme', '', [[null, 'Same as device'], ['light', 'Light'], ['dark', 'Dark']], retheme),
       flag('black', 'Pure black', 'Makes the dark theme fully black', { after: retheme }),
-      flag('motion', 'Animations', 'Pages, buttons and lists move. Off when your computer asks for less movement', { after: retheme }),
+      flag('motion', 'Animations', 'Pages, buttons and lists move. Off when your device asks for less movement', { after: retheme }),
       flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme })),
     group('Playback',
       pick('quality', 'Quality', 'YouTube picks it for your connection and screen. To choose yourself, open the full player, click the picture, then the gear', [['auto', 'Automatic'], ['choose', 'Let me choose']], () => toast('Refresh the page to use this')),

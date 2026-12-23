@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { decode, encode } from './proto.js';
 import { refresh } from './nav.js';
 import { button, names, picture, room as roomHook } from './kit.js';
-import { askName, h, icon, toast } from './ui.js';
+import { askName, h, icon, phone, toast } from './ui.js';
 
 const HERE = `${location.origin.replace(/^http/, 'ws')}/rooms`;
 const state = { step: 'out', code: '', me: '', host: false, users: [], asking: [], ideas: [], token: '' };
@@ -242,10 +242,28 @@ export const join = async (code) => {
   draw();
 };
 
+// The same page as the phone app draws it.
+const outOnPhone = (code) => {
+  const name = h('input', { type: 'text', maxlength: 24, placeholder: 'Enter a username', 'aria-label': 'Your name', autocomplete: 'nickname', value: store.settings.name });
+  const named = () => { if (name.value.trim()) store.set({ name: name.value.trim() }); };
+  const face = (color, inside) => h('i', { class: color }, inside);
+  return [
+    h('h1', { class: 'big-title' }, 'Listen together'),
+    h('p', { class: 'lead' }, 'Same song, same second, wherever your friends are.'),
+    h('div', { class: 'friends' }, face('yellow', store.settings.name ? [...store.settings.name][0].toUpperCase() : icon('user')), face('mint', icon('user')), face('pink', icon('user')), face('', icon('plus'))),
+    h('div', { class: 'how' }, h('h2', {}, 'How it works'), h('ol', {}, ['Start a room and share the code', 'Friends join from their own phones', 'Everyone hears the same song in sync'].map((step, i) => h('li', {}, h('i', {}, i + 1), step)))),
+    h('label', { class: 'field' }, h('b', {}, 'Your name'), h('span', {}, icon('user'), name)),
+    button('Start a room', () => { named(); create(); }, { glyph: 'plus', kind: 'primary wide' }),
+    h('form', { class: 'field', onsubmit: (e) => { e.preventDefault(); named(); join(code.value); } }, h('b', {}, 'Have a code?'), h('div', { class: 'join' }, h('span', {}, code), h('button', { type: 'submit', class: 'ink' }, 'Join'))),
+    h('p', { class: 'quiet' }, 'Friends on the Baaja phone app can join too: in the app’s Listen Together settings, set the server to ', h('code', {}, HERE), '. Nothing about a room is kept once it closes.'),
+  ];
+};
+
 export const togetherPage = (params) => {
   if (state.step === 'joining') return [h('h1', {}, 'Listen Together'), h('p', { class: 'lead' }, 'Connecting. If you’re joining a room, the host needs to let you in.'), button('Cancel', () => leave())];
   if (state.step === 'out') {
     const code = h('input', { type: 'text', required: true, maxlength: 12, placeholder: 'Room code', 'aria-label': 'Room code', value: params.get('room') ?? '', autocomplete: 'off' });
+    if (phone.matches) return outOnPhone(code);
     return [
       h('h1', {}, 'Listen Together'),
       h('p', { class: 'lead' }, 'Hear the same song at the same moment as your friends. They can use this website on any computer or phone.'),

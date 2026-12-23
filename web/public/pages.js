@@ -4,7 +4,7 @@ import { api, player } from './player.js';
 import { store } from './store.js';
 import { browsePath, go, refresh } from './nav.js';
 import { button, card, chips, empty, hero, heading, isTrack, markCurrent, picture, playButtons, playPage, radio, section, share, songList, songRow, songTable } from './kit.js';
-import { clock, h, icon, toast } from './ui.js';
+import { clock, h, icon, phone, toast } from './ui.js';
 
 export const LANGUAGES = ['Hindi', 'Punjabi', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Bengali', 'Kannada', 'Bhojpuri', 'Malayalam', 'Urdu', 'English'];
 const FILTERS = [['', 'All'], ['songs', 'Songs'], ['videos', 'Videos'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists'], ['podcasts', 'Podcasts'], ['episodes', 'Episodes']];
@@ -42,7 +42,7 @@ const speedDial = (extras) => {
   const seen = new Set();
   const tiles = [...store.pins, ...store.saved, ...store.recent.slice(0, 4), ...extras].filter((i) => i.type !== 'episode' && i.thumb && !seen.has(i.id) && seen.add(i.id)).slice(0, 11);
   return h('section', {}, heading('Speed dial'), h('div', { class: 'dials' }, tiles.map(dialTile),
-    h('button', { type: 'button', class: 'dial surprise', onclick: surprise }, icon('dice'), 'Surprise me')));
+    h('button', { type: 'button', class: 'dial surprise', onclick: surprise }, icon('dice'), h('b', {}, 'Surprise me'))));
 };
 
 const moodChips = async () => {
@@ -61,7 +61,7 @@ const artistMixes = () => h('section', {}, heading('Artist mixes'), h('div', { c
   h('button', { type: 'button', class: 'card', onclick: () => playPage(a, true) }, h('span', { class: 'mixed' }, picture({ thumb: a.thumb }), h('i', {}, icon('radio'))), h('b', {}, `${a.title} Mix`), h('span', {}, 'Songs like theirs')))));
 
 const KINDS = [['/', 'Music'], ['/podcasts', 'Podcasts'], ['/new', 'New for you']];
-const kindChips = (path) => chips(KINDS.filter(([to]) => to !== '/podcasts' || to === path || !store.settings.hidePodcasts), path, go, 'Kind');
+const kindChips = (path) => chips(KINDS.filter(([to]) => to !== '/podcasts' || to === path || !store.settings.hidePodcasts).map(([to, name]) => [to, to === '/' && phone.matches ? 'For you' : name]), path, go, 'Kind');
 
 const TOPICS = ['', 'stories', 'comedy', 'news', 'business', 'health', 'history'];
 export const podcastsPage = async () => {
@@ -104,8 +104,7 @@ export const homePage = async () => {
   const rest = own.length === 2 ? shelves : data.sections.filter((s) => !own.includes(s));
   return [
     h('div', { class: 'head hello' }, h('h1', {}, greeting(), name && `, ${name}`), h('a', { class: 'pill small', href: '/recap' }, icon('chart'), 'Recap')),
-    kindChips('/'),
-    on('moods') && later(moodChips),
+    h('div', { class: 'chip-rows' }, kindChips('/'), on('moods') && later(moodChips)),
     !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
     on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
     on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12), own: true }),
@@ -174,15 +173,39 @@ export const welcomePage = () => {
 const feature = (title, text, badge, href, thumbs) =>
   h('a', { class: 'feature', href }, h('span', { class: 'strip' }, thumbs.slice(0, 4).map((thumb) => picture({ thumb }))), h('span', { class: 'badge' }, badge), h('span', { class: 'caption' }, h('b', {}, title), h('span', {}, text)));
 
+// Which of the phone app's little pictures goes with a mood.
+const MOODS = [['chill', /chill|relax|sleep|calm/i], ['commute', /commute|travel|drive|road/i], ['energize', /energi|work ?out|gym|run/i], ['feelgood', /feel.good|happy|good vibes/i], ['focus', /focus|study|concentrat/i], ['gaming', /gam(e|ing)/i], ['party', /party|dance|celebrat/i], ['romance', /romanc|love/i], ['sad', /sad|blue|heartbreak|melanchol/i], ['music', /./]];
+const moodPicture = (title) => {
+  const make = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
+  const svg = make('svg');
+  svg.setAttribute('class', 'mood phone-only');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = make('use');
+  use.setAttribute('href', `/moods.svg#${MOODS.find(([, words]) => words.test(title))[0]}`);
+  svg.append(use);
+  return svg;
+};
 const moodTiles = (moods) => h('div', { class: 'moods' }, moods.map((m) => {
-  const tile = h('a', { href: moodPath(m) }, m.title);
+  const tile = h('a', { href: moodPath(m) }, h('span', {}, m.title), moodPicture(m.title));
   tile.style.setProperty('--stripe', m.color);
   return tile;
 }));
 
 export const explorePage = async () => {
   const [moods, charts, fresh] = await Promise.all([api('moods'), quiet(api('browse', { id: 'FEmusic_charts' })), quiet(api('browse', { id: 'FEmusic_new_releases_albums' }))]);
-  const thumbs = (page) => page?.sections.flatMap((s) => s.items).map((i) => i.thumb).filter(Boolean) ?? [];
+  const thumbs = (page) => [...new Set(page?.sections.flatMap((s) => s.items).map((i) => i.thumb).filter(Boolean))];
+  if (phone.matches) {
+    return [
+      h('h1', {}, 'Explore'),
+      store.searches.length > 0 && h('div', { class: 'chips recent' }, store.searches.slice(0, 12).map((q) => h('a', { class: 'chip', href: `/search?${new URLSearchParams({ q })}` }, icon('clock'), q))),
+      h('section', {}, heading('Moods & genres', h('a', { class: 'more', href: '/moods' }, 'See all')), moodTiles(moods.groups[0].moods.slice(0, 8))),
+      h('div', { class: 'features' },
+        feature('Top charts this week', 'Trending songs and videos', 'Charts', browsePath('FEmusic_charts'), thumbs(charts)),
+        feature('New releases', 'Fresh albums and singles', 'New', browsePath('FEmusic_new_releases_albums'), thumbs(fresh)),
+        !store.settings.hidePodcasts && feature('Podcasts', 'Popular shows and episodes', 'Listen', '/podcasts', []),
+        feature('Antakshari', 'The song game, for two or more teams', 'Play', '/antakshari', [])),
+    ];
+  }
   return [
     h('h1', {}, 'Explore'),
     store.searches.length > 0 && h('div', { class: 'chips' }, store.searches.slice(0, 10).map((q) => h('a', { class: 'chip', href: `/search?${new URLSearchParams({ q })}` }, q)), button('Clear', () => { store.put('searches', []); refresh(); }, { kind: 'small' })),

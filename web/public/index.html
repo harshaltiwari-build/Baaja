@@ -14,15 +14,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/phone.css" media="(max-width: 680px)">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to music</a>
 <header class="top">
+  <button id="back" class="plain phone-only" type="button" aria-label="Back"></button>
   <a class="brand" href="/" aria-label="Baaja home">
     <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M32.8 66V20.5C32.8 17 35.5 15.6 38.5 15.8C43.5 16.5 48.7 21 48.7 27V66Z"/><circle cx="29" cy="74.7" r="10.8"/><circle cx="60.4" cy="60.8" r="22"/><path class="tri" d="M56 55.5V67L67 61.3Z"/></svg>
     <span>baaja</span>
   </a>
+  <b id="title" class="phone-only"></b>
   <div class="middle">
     <a id="home" class="round" href="/" aria-label="Home" title="Home"></a>
     <form id="search" role="search">
@@ -33,6 +36,7 @@
   </div>
   <div class="corner">
     <a id="install" class="pill small" href="/install"></a>
+    <button id="find" class="plain phone-only" type="button" aria-label="Find in this list" aria-pressed="false" hidden></button>
     <button id="theme" class="plain" type="button" aria-label="Switch between light and dark" title="Light or dark"></button>
     <a id="bell" class="plain" href="/new" aria-label="New for you" title="New for you"></a>
     <a id="gear" class="plain" href="/settings" aria-label="Settings" title="Settings"></a>
@@ -45,7 +49,7 @@
 </div>
 <main id="main" class="panel" tabindex="-1"></main>
 <aside class="now panel" id="now" aria-label="Now playing">
-  <div class="now-top"><b id="from"></b><span id="extra"></span></div>
+  <div class="now-top"><button id="shut" class="plain phone-only" type="button" aria-label="Close player"></button><small id="mode" class="phone-only"></small><b id="from"></b><span id="extra"></span><span id="note" class="phone-only"></span><a id="behind" class="plain phone-only" aria-label="Behind the song"></a></div>
   <div class="screen">
     <div id="yt"></div>
     <p id="idle">Pick a song and it plays here</p>
@@ -64,7 +68,7 @@
     <div class="keys" id="keys"></div>
     <div class="line"><span id="at">0:00</span><div class="slide"><i class="wave"></i><input id="seek" class="seek" type="range" min="0" max="100" value="0" step="1" aria-label="Position in song" disabled></div><span id="len">0:00</span></div>
   </div>
-  <div class="extras"><span id="form-pill" hidden></span><span id="lyrics-pill"></span><span id="queue-pill"></span><button id="sleep" class="plain" type="button" aria-label="Sleep timer" title="Sleep timer"></button><button id="mute" class="plain" type="button"></button><input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume"><button id="small" class="plain" type="button" aria-label="Mini player" title="Mini player"></button><button id="grow" class="plain" type="button"></button></div>
+  <div class="extras"><span id="form-pill" hidden></span><span id="lyrics-pill"></span><span id="queue-pill"></span><button id="sleep" class="plain" type="button" aria-label="Sleep timer" title="Sleep timer"></button><button id="mute" class="plain" type="button"></button><input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume"><button id="small" class="plain" type="button" aria-label="Mini player" title="Mini player"></button><button id="grow" class="plain" type="button"></button><button id="source" class="pill phone-only" type="button"></button><button id="card" class="pill phone-only" type="button"></button><button id="fold" class="plain phone-only" type="button" aria-label="Close queue"></button><span id="menu-pill" class="phone-only"></span></div>
 </footer>
 <div id="menu" role="menu" hidden></div>
 <dialog id="dialog"></dialog>

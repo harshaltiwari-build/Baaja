@@ -5,7 +5,8 @@ import { headline, recapCard } from './cards.js';
 import { browsePath, go, refresh } from './nav.js';
 import { button, card, chips, empty, heading, isTrack, menuButton, names, newPlaylist, picture, playlistArt, playButtons, songRow, songTable } from './kit.js';
 import { readHistory } from './takeout.js';
-import { clock, confirm, h, icon, pickFile, toast } from './ui.js';
+import { kept, keptLine, SORTS } from './mine.js';
+import { clock, confirm, h, icon, openMenu, phone, pickFile, toast } from './ui.js';
 
 import { playlistActions } from './playlists.js';
 
@@ -17,7 +18,54 @@ const listCard = (p) => h('div', { class: 'card' }, h('a', { href: `/playlist/${
 
 const SHOWS = [['', 'All'], ['playlists', 'Playlists'], ['albums', 'Albums'], ['artists', 'Artists'], ['podcasts', 'Podcasts']];
 
+// The library as the phone app lays it out: tiles on top, then a list with its own tools.
+let looking = null; // what is typed in the search there, null while it is closed
+const KINDS = { playlists: 'playlist', albums: 'album', artists: 'artist', podcasts: 'podcast' };
+const phoneLibrary = (show) => {
+  const { libSort, libView, hidePodcasts } = store.settings;
+  const big = (href, color, glyph, title, text) => h('a', { class: `big-tile ${color}`, href }, h('i', {}, icon(glyph, glyph === 'heart')), h('b', {}, title), h('span', {}, text));
+  const small = (href, color, glyph, title, text) => h('a', { class: 'small-tile', href }, h('i', { class: color }, icon(glyph)), h('span', { class: 'words' }, h('b', {}, title), h('span', {}, text)));
+  const tab = (label, glyph, action, props = {}) => h('button', { type: 'button', class: 'round', 'aria-label': label, onclick: action, ...props }, icon(glyph));
+  const { liked } = store;
+  const kind = KINDS[show];
+  const asGrid = (t) => (t.type === 'playlist' && store.playlist(t.id) ? listCard(store.playlist(t.id)) : card(t));
+  const draw = (items) => (libView === 'grid' ? h('div', { class: 'shelf tiles' }, items.map(asGrid)) : h('ul', { class: 'phone-list' }, items.map((t) => keptLine(t))));
+  const holder = h('div');
+  const count = h('span', { class: 'quiet' });
+  const fill = () => {
+    const items = kept({ kind, query: looking ?? '' });
+    count.textContent = `${items.length} ${items.length === 1 ? kind : show}`;
+    holder.replaceChildren(items.length ? draw(items) : empty(looking ? 'Nothing here with that name' : 'Nothing saved here yet', looking ? 'Check the spelling, or try fewer words.' : kind === 'playlist' ? 'Tap + to make your first playlist.' : kind === 'artist' ? 'Follow an artist to see them here.' : 'Save something to see it here.'),
+      ...(kind === 'playlist' && !looking ? store.folders.map((f) => { const inside = kept({ folder: f.id }); return h('section', {}, heading(f.name), inside.length ? draw(inside) : h('p', { class: 'quiet' }, 'This folder is empty.')); }) : []));
+  };
+  const songs = show === 'songs';
+  if (!songs) fill();
+  const chosen = SORTS.find(([v]) => v === libSort)?.[1];
+  return [
+    h('h1', {}, 'Library'),
+    chips([['playlists', 'Playlists'], ['songs', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ...(hidePodcasts && !store.saved.some((s) => s.type === 'podcast') ? [] : [['podcasts', 'Podcasts']])], show, (s) => { looking = null; go(`/library?show=${s}`); }, 'Show'),
+    show === 'playlists' && h('div', { class: 'lib-tiles' },
+      big('/liked', 'pink', 'heart', 'Liked songs', liked.length ? `${liked.length} song${liked.length === 1 ? '' : 's'}` : 'Tap ♡ on any song'),
+      big('/top', 'yellow', 'chart', 'My Top 50', 'Most played'),
+      small('/history', 'mint', 'clock', 'History', 'What you played'), small('/stats', 'peach', 'chart', 'Statistics', 'Your listening'),
+      small('/recap', 'lilac', 'music', 'Recap', 'Month and year'), small('/import', 'peach', 'list', 'Import playlist', 'YouTube and more'),
+      small('/recognized', 'sky', 'mic', 'Identified', 'Songs you heard'), small('/settings', 'mint', 'gear', 'Settings', 'Sync and backup')),
+    songs
+      ? (liked.length ? songTable(liked, { from: 'Liked songs', dated: true, removeLabel: 'Unlike', remove: (picked) => picked.forEach((s) => store.toggleLike(s)) }) : empty('No liked songs yet', 'Tap the heart on any song and it’s kept here.'))
+      : h('div', { class: 'lib-tools' },
+        h('button', { type: 'button', class: 'pill', 'aria-haspopup': 'menu', 'aria-label': `Sorted by ${chosen}`, onclick: (e) => openMenu(e.currentTarget, SORTS.map(([value, label]) => [label, () => { store.set({ libSort: value }); refresh(); }, value === libSort ? 'check' : 'sort'])) }, chosen, icon('sort')),
+        count,
+        tab('Search your library', 'search', () => { looking = looking === null ? '' : null; refresh(); if (looking !== null) requestAnimationFrame(() => document.querySelector('.lib-find')?.focus()); }, { 'aria-pressed': String(looking !== null) }),
+        tab(libView === 'grid' ? 'Show as a list' : 'Show as a grid', libView === 'grid' ? 'grid' : 'rows', () => { store.set({ libView: libView === 'grid' ? 'list' : 'grid' }); refresh(); }),
+        kind === 'playlist' && tab('New playlist', 'plus', () => newPlaylist(), { class: 'round filled' })),
+    !songs && looking !== null && h('input', { class: 'lib-find', type: 'search', placeholder: 'Search your library', 'aria-label': 'Search your library', value: looking, oninput: (e) => { looking = e.target.value; fill(); } }),
+    !songs && holder,
+    show === 'podcasts' && store.episodes.length > 0 && h('section', {}, heading('Episodes for later'), songTable(store.episodes, { from: 'Episodes for later', remove: (picked) => { picked.forEach((s) => store.toggleEpisode(s)); refresh(); } })),
+  ];
+};
+
 export const libraryPage = (params) => {
+  if (phone.matches) return phoneLibrary(params.get('show') || 'playlists');
   const show = params.get('show') ?? '';
   const folders = new Set(show ? [] : store.folders.map((f) => f.id));
   const loose = (item) => !folders.has(item.folder);
@@ -208,7 +256,7 @@ export const importPage = () => {
     h('p', { class: 'lead' }, 'Works with public playlists from YouTube, YouTube Music, Spotify, Apple Music and Deezer. You get your own copy; changes there won’t follow.'),
     h('p', { class: 'note' }, 'Is your YouTube playlist private? On YouTube, set it to Unlisted, import it here, then make it private again.'),
     h('form', { class: 'filterbar', onsubmit: (e) => { e.preventDefault(); fromLink(input.value.trim()); } }, input, h('button', { type: 'submit', class: 'pill primary' }, 'Import')),
-    h('p', { class: 'note' }, 'Or from a file on your computer:'),
+    h('p', { class: 'note' }, 'Or from a file on your device:'),
     button('Choose a CSV or M3U file', async () => {
       const file = await pickFile('.csv,.m3u,.m3u8,text/csv');
       if (!file) return;

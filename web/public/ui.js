@@ -1,4 +1,8 @@
 // Small helpers for building the page. Text always goes in as text, never as HTML.
+import { APP, APP_ON } from './phoneicons.js';
+
+/** At this width the site looks like the phone app, see phone.css. */
+export const phone = matchMedia('(max-width: 680px)');
 
 export const h = (tag, props = {}, ...children) => {
   const el = document.createElement(tag);
@@ -16,6 +20,7 @@ const PATHS = {
   home: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z',
   library: 'M4 4v16M9 4v16M14 5l5 15',
   heart: 'M12 20S3.5 15 3.5 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 8.5 2.8C20.5 15 12 20 12 20z',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20.5c0-4 3.4-6 7.5-6s7.5 2 7.5 6',
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20.5c0-4 3.4-6 7.5-6s7.5 2 7.5 6',
   install: 'M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5M4 16v4h16v-4',
   phone: 'M7 2.5h10v19H7zM11 18.5h2',
@@ -25,6 +30,8 @@ const PATHS = {
   previous: 'M19 5v14L9 12zM5 5v14',
   shuffle: 'M3 7h4l10 10h4m0 0-3-3m3 3-3 3M3 17h4l3-3m4-4 3-3h4m0 0-3-3m3 3-3 3',
   repeat: 'M4 12V7h15m0 0-3-3m3 3-3 3M20 12v5H5m0 0 3-3m-3 3 3 3',
+  repeat1: 'M4 12V7h15m0 0-3-3m3 3-3 3M20 12v5H5m0 0 3-3m-3 3 3 3',
+  forward: 'M4 12h15m0 0-6-6m6 6-6 6',
   volume: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
   muted: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
@@ -87,6 +94,14 @@ export const icon = (name, filled = false) => {
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   path.setAttribute('d', PATHS[name]);
   svg.append(path);
+  const shape = (filled && APP_ON[name]) || APP[name];
+  if (shape) {
+    const app = path.cloneNode();
+    app.setAttribute('class', 'app');
+    app.setAttribute('d', shape.replace('@', ''));
+    if (shape[0] === '@') app.setAttribute('transform', 'scale(.025)');
+    svg.append(app);
+  }
   return svg;
 };
 
@@ -166,7 +181,8 @@ export const openMenu = (owner, entries) => {
   const above = below + menu.offsetHeight > innerHeight - 8;
   menu.style.top = `${above ? Math.max(8, at.top - menu.offsetHeight - 6) : below}px`;
   menu.style.transformOrigin = `${point ? 'left' : 'right'} ${above ? 'bottom' : 'top'}`;
-  animate(menu, [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], 200, SPRING);
+  if (phone.matches) animate(menu, [{ translate: '0 100%' }, { translate: '0 0' }], 260);
+  else animate(menu, [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], 200, SPRING);
   menu.firstElementChild?.focus();
 };
 
@@ -182,6 +198,17 @@ document.addEventListener('contextmenu', (e) => {
   owner.click();
   point = null;
 });
+// iPhones send no such event for a long press, so it is timed here.
+if (CSS.supports('-webkit-touch-callout', 'none')) {
+  let timer;
+  let held = false;
+  document.addEventListener('touchstart', ({ target }) => {
+    held = false;
+    timer = setTimeout(() => { held = true; target.closest?.('.row, .card, .lib')?.querySelector('[aria-haspopup="menu"]')?.click(); }, 500);
+  }, { passive: true });
+  for (const end of ['touchmove', 'touchend', 'touchcancel']) document.addEventListener(end, () => clearTimeout(timer), { passive: true });
+  document.addEventListener('click', (e) => { if (held && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } held = false; }, true);
+}
 document.addEventListener('pointerdown', (e) => {
   if (!menu.contains(e.target) && !menuOwner?.contains(e.target)) closeMenu();
 });

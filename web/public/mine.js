@@ -7,7 +7,7 @@ import { playlistActions } from './playlists.js';
 import { askName, confirm, h, icon, openMenu, toast } from './ui.js';
 
 const KINDS = { playlist: 'Playlist', album: 'Album', artist: 'Artist', podcast: 'Podcast' };
-const SORTS = [['recent', 'Recents'], ['added', 'Recently added'], ['name', 'Alphabetical'], ['creator', 'Creator']];
+export const SORTS = [['recent', 'Recents'], ['added', 'Recently added'], ['name', 'Alphabetical'], ['creator', 'Creator']];
 const VIEWS = [['thin', 'Thin list', 'rows'], ['list', 'List', 'list'], ['grid', 'Grid', 'grid']];
 const ITEM = 'application/x-baaja-item';
 const mine = document.getElementById('mine');
@@ -67,6 +67,14 @@ const folderLine = (f, inside) => {
   accept(row, ITEM, (id) => { store.edit(id, { folder: f.id }); toast(`Moved to ${f.name}`); });
   return [row, ...(open ? inside.map((t) => line(t, true)) : [])];
 };
+
+/** What the library page on a phone lists: one kind of thing, or everything in a folder. */
+export const kept = ({ kind: only, folder, query: q = '' }) => {
+  const known = new Set(store.folders.map((f) => f.id));
+  const wanted = q.trim().toLowerCase();
+  return arrange(things().filter((t) => (folder ? t.folder === folder : t.type === only && (wanted || !known.has(t.folder))) && (!wanted || `${t.title} ${t.by}`.toLowerCase().includes(wanted))));
+};
+export const keptLine = line;
 
 const drawList = () => {
   const q = query.trim().toLowerCase();

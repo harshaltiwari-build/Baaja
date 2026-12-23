@@ -49,7 +49,7 @@ const identify = async (samples) => {
 export const listenPage = () => {
   const result = h('div', { class: 'heard', role: 'status' });
   const dot = h('button', { type: 'button', class: 'listen', 'aria-label': 'Listen now', onclick: () => (busy ? busy.abort() : run()) }, icon('mic'));
-  const label = h('p', { class: 'lead' }, 'Play the song near your computer, then press the button.');
+  const label = h('p', { class: 'lead' }, 'Play the song near your device, then press the button.');
   const run = async () => {
     busy = new AbortController();
     result.replaceChildren();

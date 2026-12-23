@@ -9,7 +9,7 @@ import { needsRomanizing, romanize } from './romanize.js';
 import { onSleepChange, sleepDialog, sleeping } from './timers.js';
 import { button, like, likeButton, markCurrent, menuButton, newPlaylist, people, picture, pickPlaylist, share, songActions } from './kit.js';
 import { canMini, toggleMini } from './mini.js';
-import { animate, clock, glide, h, icon, openDialog, openMenu, pop, setIcon, toast } from './ui.js';
+import { animate, clock, glide, h, icon, openDialog, openMenu, phone, pop, setIcon, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const now = $('now');
@@ -29,9 +29,9 @@ const drawSong = () => {
   // YouTube fills whatever is left with black, so the box takes the shape of what plays: square covers, wide videos.
   now.classList.toggle('square', Boolean(song) && !isVideo(song));
   now.classList.toggle('none', !song);
-  $('from').textContent = song ? player.from || song.album?.name || 'Baaja' : 'Now playing';
+  drawTop();
   const words = () => h('div', { class: 'words' }, h('b', { title: song.title }, song.type === 'episode' ? song.title : h('a', { href: `/song/${song.id}` }, song.title)), h('span', {}, people(song)));
-  $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song), round('plus', 'Add to playlist', () => pickPlaylist(song))] : []));
+  $('who').replaceChildren(...(song ? [picture(song), words(), likeButton(song), round('plus', 'Add to playlist', () => pickPlaylist(song), { class: 'plain to-list' })] : []));
   $('big').replaceChildren(...(song ? [words(), h('div', { class: 'acts' }, round('share', 'Share', () => share(song)), likePill(song))] : []));
   if (song && song.id !== shown) for (const el of [$('who').firstChild, ...document.querySelectorAll('#who .words, #big .words')]) animate(el, [{ opacity: 0, translate: '14px 0' }, { opacity: 1, translate: '0 0' }], 300);
   shown = song?.id;
@@ -43,6 +43,17 @@ const drawSong = () => {
   markCurrent();
   drawTime();
   loadLyrics();
+};
+
+// The line above the cover. With lyrics or the queue open on a phone, it names those instead.
+const drawTop = () => {
+  const { song, from } = player;
+  const source = song ? from || song.album?.name || 'Baaja' : 'Now playing';
+  const panelUp = phone.matches ? open : null;
+  $('from').textContent = !song ? source : panelUp === 'lyrics' ? song.title : panelUp === 'queue' ? 'Up next' : source;
+  $('mode').textContent = panelUp === 'lyrics' ? song?.artists?.map((a) => a.name).join(', ') ?? '' : panelUp === 'queue' ? source : 'Playing from';
+  $('note').replaceChildren(...(panelUp === 'lyrics' && words?.synced ? [h('b', { class: 'tag' }, icon('check'), 'Synced')] : panelUp === 'queue' ? [h('b', {}, `${player.queue.length} song${player.queue.length === 1 ? '' : 's'}`), h('small', {}, clock(player.queue.reduce((sum, s) => sum + (s.duration || 0), 0)))] : []));
+  if (song) $('behind').href = `/song/${song.id}`;
 };
 
 // Music or video, like in YouTube Music.
@@ -57,7 +68,7 @@ const drawForm = () => {
   $('form').hidden = $('form-pill').hidden = none;
   if (none) return;
   const video = isVideo(song);
-  if (!$('form').children.length) $('form').append(...[['music', 'Music'], ['video', 'Video']].map(([form, label]) => h('button', { type: 'button', onclick: () => pickForm(form) }, label)));
+  if (!$('form').children.length) $('form').append(...[['music', 'Music'], ['video', 'Video']].map(([form, label]) => h('button', { type: 'button', onclick: () => pickForm(form), 'aria-label': label }, icon(form), h('span', {}, label))));
   [...$('form').children].forEach((b, i) => b.setAttribute('aria-pressed', String(video === Boolean(i))));
   $('form-pill').replaceChildren(round(video ? 'music' : 'video', video ? 'Play as music' : 'Play the music video', () => pickForm(video ? 'music' : 'video')));
 };
@@ -113,7 +124,7 @@ const drawKeys = () => {
   setKey(play, on ? 'pause' : 'play', on ? 'Pause' : 'Play');
   play.classList.toggle('busy', player.loading);
   play.disabled = !player.song;
-  setKey(repeat, 'repeat', { off: 'Repeat is off', all: 'Repeating all', one: 'Repeating this song' }[player.repeat], player.repeat !== 'off');
+  setKey(repeat, player.repeat === 'one' ? 'repeat1' : 'repeat', { off: 'Repeat is off', all: 'Repeating all', one: 'Repeating this song' }[player.repeat], player.repeat !== 'off');
   repeat.classList.toggle('one', player.repeat === 'one');
   document.body.classList.toggle('playing', player.playing);
 };
@@ -125,6 +136,7 @@ const drawPills = () => {
   for (const [name, label, glyph] of [['lyrics', 'Lyrics', 'lyrics'], ['queue', 'Queue', 'list']]) {
     const spot = $(`${name}-pill`);
     if (!spot.firstChild) spot.append(round(glyph, label, () => togglePanel(name)));
+    if (!spot.querySelector('.name')) spot.firstChild.append(h('span', { class: 'name' }, label));
     spot.firstChild.setAttribute('aria-pressed', String(open === name));
   }
   $('sleep').replaceChildren(left || left === 0 ? (left === 'song' ? '1 song' : clock(left)) : icon('moon'));
@@ -137,6 +149,7 @@ const fill = (input) => {
   const share = `${((input.value - input.min) / (input.max - input.min || 1)) * 100}%`;
   input.style.setProperty('--fill', share);
   input.parentElement.style.setProperty('--fill', share);
+  if (input === seek) $('bar').style.setProperty('--fill', share);
 };
 
 const drawTime = () => {
@@ -228,11 +241,39 @@ const drawNext = () => {
 
 const saveQueue = () => newPlaylist(player.queue);
 
+// Fingers can't use the browser's own dragging, so the handle follows them itself.
+const dragByTouch = (grip, row, key, from) => {
+  let start = null;
+  let to = from;
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    start = e.clientY;
+    grip.setPointerCapture(e.pointerId);
+    row.classList.add('held');
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (start === null) return;
+    const by = e.clientY - start;
+    row.style.translate = `0 ${by}px`;
+    to = Math.max(0, Math.min(player.queue.length - player.index - 2, from + Math.round(by / (row.offsetHeight + 8))));
+  });
+  for (const end of ['pointerup', 'pointercancel']) {
+    grip.addEventListener(end, () => {
+      if (start === null) return;
+      start = null;
+      row.classList.remove('held');
+      row.style.translate = '';
+      if (end === 'pointerup' && to !== from) player.move(key, to);
+    });
+  }
+};
+
 const drawQueue = () => {
   const ahead = player.queue.slice(player.index + 1, player.index + 101);
   const rows = ahead.map((song, i) => {
+    const grip = h('span', { class: 'grip' }, icon('grip'));
     const row = h('li', { draggable: 'true', data: { key: song.key } },
-      h('span', { class: 'grip' }, icon('grip')),
+      grip,
       h('button', { type: 'button', class: 'pick', 'aria-label': `Play ${song.title}. Alt and arrow keys move it.`, onclick: () => player.jump(player.index + 1 + i), onkeydown: (e) => {
         if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
         e.preventDefault();
@@ -240,15 +281,20 @@ const drawQueue = () => {
         player.move(song.key, to);
         panel.querySelectorAll('.pick')[Math.max(0, to)]?.focus();
       } }, picture(song), h('span', { class: 'words' }, h('b', {}, song.title), h('span', {}, song.mixed && icon('spark'), song.artists?.map((a) => a.name).join(', ') ?? ''))),
-      h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${song.title} from queue`, onclick: () => player.remove(song.key) }, icon('close')));
+      h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${song.title} from queue`, onclick: () => player.remove(song.key) }, icon('close')),
+      menuButton(`More for ${song.title}`, () => songActions(song, [['Remove from queue', () => player.remove(song.key), 'trash']])));
+    dragByTouch(grip, row, song.key, i);
     row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', String(song.key)); e.dataTransfer.effectAllowed = 'move'; });
     row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('over'); });
     row.addEventListener('dragleave', () => row.classList.remove('over'));
     row.addEventListener('drop', (e) => { e.preventDefault(); player.move(Number(e.dataTransfer.getData('text/plain')), i); });
     return row;
   });
-  glide(panel, '.queue li', (el) => el.dataset.key, () => panel.replaceChildren(
+  const current = player.song && h('li', { class: 'on' }, h('button', { type: 'button', class: 'pick', 'aria-label': player.playing ? 'Pause' : 'Play', onclick: () => player.toggle() }, picture(player.song), h('span', { class: 'words' }, h('b', {}, player.song.title), h('span', {}, player.song.artists?.map((a) => a.name).join(', ') ?? ''))), menuButton('More for this song', () => songActions(player.song)));
+  drawTop();
+  glide(panel, '.queue li[data-key]', (el) => el.dataset.key, () => panel.replaceChildren(
     h('div', { class: 'head' }, h('h2', {}, 'Up next'), ahead.length > 0 && button('Save', saveQueue, { glyph: 'plus', kind: 'small' }), ahead.length > 0 && button('Clear', () => player.clearAhead(), { kind: 'small' })),
+    current && h('ul', { class: 'queue phone-only' }, current),
     ahead.length ? h('ol', { class: 'queue' }, rows) : h('p', { class: 'quiet' }, player.song ? 'Similar songs will follow this one.' : 'Songs you play or queue show up here.')));
 };
 
@@ -317,7 +363,19 @@ const pickLines = () => {
       button('Copy text', () => { if (!chosen.size) return; navigator.clipboard.writeText([...chosen].sort((a, b) => a - b).map((i) => lines[i]).join('\n')).then(() => toast('Lyrics copied'), () => toast('Copying is blocked in this browser')); close(); })));
 };
 
+const lyricsMenu = () => [
+  ['Share lyrics', pickLines, 'share'],
+  words.synced && ['Show lines earlier', () => shiftLyrics(0.5), 'back'],
+  words.synced && ['Show lines later', () => shiftLyrics(-0.5), 'next'],
+  [store.settings.romanize ? 'Hide English letters' : 'Show English letters', () => { store.set({ romanize: !store.settings.romanize }); drawLyrics(); }, 'edit'],
+  ['Bigger text', () => { store.set({ lyricSize: Math.min(180, store.settings.lyricSize + 15) }); drawLyrics(); }, 'plus'],
+  ['Smaller text', () => { store.set({ lyricSize: Math.max(70, store.settings.lyricSize - 15) }); drawLyrics(); }, 'tune'],
+];
+
 const drawLyrics = () => {
+  drawTop();
+  $('source').textContent = words ? `Source: ${words.source}` : 'No lyrics';
+  $('source').disabled = $('card').disabled = !words;
   if (!words) return panel.replaceChildren(h('p', { class: 'quiet' }, missing));
   nodes = words.lines.map((line) => {
     const latin = spoken(line.words);
@@ -326,14 +384,7 @@ const drawLyrics = () => {
       ? h('button', { type: 'button', class: 'verse', onclick: () => player.seek(line.at - (store.offsets[words.song.id] ?? 0)) }, ...inside)
       : h('p', { class: 'verse' }, ...inside);
   });
-  const tools = menuButton('Lyrics options', () => [
-    ['Share lyrics', pickLines, 'share'],
-    words.synced && ['Show lines earlier', () => shiftLyrics(0.5), 'back'],
-    words.synced && ['Show lines later', () => shiftLyrics(-0.5), 'next'],
-    [store.settings.romanize ? 'Hide English letters' : 'Show English letters', () => { store.set({ romanize: !store.settings.romanize }); drawLyrics(); }, 'edit'],
-    ['Bigger text', () => { store.set({ lyricSize: Math.min(180, store.settings.lyricSize + 15) }); drawLyrics(); }, 'plus'],
-    ['Smaller text', () => { store.set({ lyricSize: Math.max(70, store.settings.lyricSize - 15) }); drawLyrics(); }, 'tune'],
-  ]);
+  const tools = menuButton('Lyrics options', lyricsMenu);
   const list = h('div', { class: `lyrics${words.synced ? ' synced' : ''}` }, nodes);
   list.style.setProperty('--size', store.settings.lyricSize / 100);
   panel.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Lyrics'), h('span', { class: 'tag' }, words.synced ? 'Synced' : 'Not synced'), h('span', { class: 'quiet' }, words.source), tools), list);
@@ -360,8 +411,9 @@ const followLyrics = () => {
 const showPanel = (name) => {
   open = name;
   document.body.classList.toggle('open', Boolean(name));
-  now.dataset.panel = name ?? '';
+  now.dataset.panel = document.body.dataset.panel = name ?? '';
   panel.hidden = !name;
+  drawTop();
   drawPills();
   drawPeek();
   drawArtist();
@@ -382,11 +434,134 @@ const setFull = (on) => {
 };
 // Before moving to a page: on narrow windows lyrics and queue cover it, so they close too.
 export const leaveFull = () => {
-  if (document.body.classList.contains('full')) setFull(false);
+  if (up()) closePlayer();
+  else if (document.body.classList.contains('full')) setFull(false);
   else if (open && matchMedia('(max-width: 1000px)').matches) showPanel(null);
 };
-export const togglePanel = (name) => showPanel(open === name ? null : name);
-export const toggleFull = () => setFull(!document.body.classList.contains('full'));
+export const togglePanel = (name) => {
+  if (!phone.matches) return showPanel(open === name ? null : name);
+  openPlayer();
+  if (!up()) return;
+  if (open === name) return history.back();
+  const first = !open;
+  showPanel(name);
+  if (first) mark();
+};
+export const toggleFull = () => {
+  if (!phone.matches) setFull(!document.body.classList.contains('full'));
+  else if (up()) history.go(open ? -2 : -1);
+  else openPlayer();
+};
+
+// ---------- On a phone ----------
+// The small player opens into one that fills the screen, and lyrics or the queue open over that. Each is a step in the
+// history, so the phone's Back closes them one by one.
+
+const parts = [now, $('bar')];
+const up = () => document.body.classList.contains('player-up');
+const mark = () => history.pushState({ n: (history.state?.n ?? 0) + 1, sheet: open ? 2 : 1 }, '');
+const behind = document.querySelectorAll('.top, .side, main');
+
+const openPlayer = () => {
+  if (!phone.matches || !player.song || up()) return;
+  document.body.classList.add('player-up');
+  for (const el of behind) el.inert = true;
+  for (const el of parts) { el.style.translate = ''; animate(el, [{ translate: '0 100vh' }, { translate: '0 0' }], 340); }
+  mark();
+};
+
+let closing = false;
+const closePlayer = async (from = 0) => {
+  if (closing) return;
+  closing = true;
+  const moves = parts.map((el) => animate(el, [{ translate: `0 ${from}px` }, { translate: '0 100vh' }], 240)).filter(Boolean);
+  await Promise.allSettled(moves.map((m) => m.finished));
+  closing = false;
+  for (const el of parts) el.style.translate = '';
+  document.body.classList.remove('player-up');
+  for (const el of behind) el.inert = false;
+  showPanel(null);
+  animate($('bar'), [{ opacity: 0, translate: '0 20px' }, { opacity: 1, translate: '0 0' }], 220);
+};
+
+/** After Back: closes what is open over the page, and says whether there was anything. */
+export const sheetBack = () => {
+  const want = history.state?.sheet ?? 0;
+  if (up() && !closing) {
+    if (want < 1) closePlayer();
+    else if (want < 2 && open) showPanel(null);
+    return true;
+  }
+  // A step left behind by a player that was closed another way.
+  if (want) history.back();
+  return want > 0;
+};
+
+// Follows a finger across [el]. [done] gets how far it went, and answers whether that meant something.
+const onSwipe = (el, done, moving = () => {}) => {
+  let from = null;
+  let used = false;
+  el.addEventListener('pointerdown', (e) => {
+    used = false;
+    if (phone.matches && e.isPrimary && !e.target.closest('input, #panel')) from = { x: e.clientX, y: e.clientY, at: Date.now() };
+  });
+  el.addEventListener('pointermove', (e) => { if (from) moving(e.clientX - from.x, e.clientY - from.y); });
+  el.addEventListener('pointerup', (e) => {
+    if (!from) return;
+    const [x, y] = [e.clientX - from.x, e.clientY - from.y];
+    const fast = Date.now() - from.at < 300 ? 2 : 1;
+    from = null;
+    used = done(x, y, fast) || Math.hypot(x, y) > 12;
+  });
+  el.addEventListener('pointercancel', () => { from = null; done(0, 0, 1); });
+  el.addEventListener('click', (e) => { if (used) { e.preventDefault(); e.stopPropagation(); } used = false; }, true);
+};
+const sideways = (x, y, fast) => {
+  if (Math.abs(x) * fast < 90 || Math.abs(x) < Math.abs(y) * 1.5 || player.guest) return false;
+  if (x < 0) player.next(); else player.previous();
+  return true;
+};
+
+const startPhone = () => {
+  const bar = $('bar');
+  bar.addEventListener('click', (e) => {
+    if (!phone.matches || up() || e.target.closest('button, input')) return;
+    e.preventDefault();
+    openPlayer();
+  });
+  onSwipe(bar, (x, y, fast) => {
+    if (up()) return false;
+    if (y * fast < -60 && Math.abs(y) > Math.abs(x)) { openPlayer(); return true; }
+    return sideways(x, y, fast);
+  });
+  onSwipe(now, (x, y, fast) => {
+    if (!up()) return false;
+    if (!open && sideways(x, y, fast)) { for (const el of parts) el.style.translate = ''; return true; }
+    if (y * fast > 160 && y > Math.abs(x)) { history.go(open ? -2 : -1); return true; }
+    for (const el of parts) { if (el.style.translate) animate(el, [{ translate: el.style.translate }, { translate: '0 0' }], 200); el.style.translate = ''; }
+    return false;
+  }, (x, y) => { if (up() && !closing && y > 8 && y > Math.abs(x)) for (const el of parts) el.style.translate = `0 ${y}px`; });
+  for (const id of ['shut', 'fold']) $(id).addEventListener('click', () => history.back());
+  $('shut').append(icon('open'));
+  $('fold').append(icon('open'));
+  $('behind').append(icon('info'));
+  $('source').addEventListener('click', () => openMenu($('source'), lyricsMenu()));
+  $('card').append(icon('share'), 'Share card');
+  $('card').addEventListener('click', pickLines);
+  $('menu-pill').append(moreButton());
+  phone.addEventListener('change', () => {
+    document.body.classList.remove('player-up', 'full');
+    for (const el of behind) el.inert = false;
+    showPanel(null);
+  });
+  if (history.state?.sheet) history.replaceState({ n: history.state.n }, '');
+};
+
+const moreButton = () => menuButton('More for this song', () => [
+  ...(player.song ? songActions(player.song) : []),
+  [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
+  player.started && ['Use YouTube’s controls', () => { handOver(); toast(phone.matches ? 'Tap the picture' : 'Move the mouse onto the picture'); }, 'video'],
+]);
 
 // YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it. So a click pauses or plays
 // here, and YouTube only gets the mouse when the song isn't moving, which is when "Skip ad" may be waiting, or from the menu.
@@ -411,13 +586,10 @@ export const startNowPlaying = () => {
   $('small').hidden = !canMini;
   $('small').addEventListener('click', toggleMini);
   $('grow').addEventListener('click', toggleFull);
-  $('peek').addEventListener('click', () => showPanel('lyrics'));
+  $('peek').addEventListener('click', () => togglePanel('lyrics'));
   $('sleep').addEventListener('click', sleepDialog);
-  $('extra').append(menuButton('More for this song', () => [
-    ...(player.song ? songActions(player.song) : []),
-    [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
-    player.started && ['Use YouTube’s controls', () => { handOver(); toast('Move the mouse onto the picture'); }, 'video'],
-  ]));
+  $('extra').append(moreButton());
+  startPhone();
   onSleepChange(drawPills);
   wide.addEventListener('change', loadArtist);
   onStore((what) => { if (what === 'artists' || what === 'full') drawArtist(); });
