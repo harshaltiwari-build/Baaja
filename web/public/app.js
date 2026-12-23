@@ -4,6 +4,7 @@ import { onStore, store } from './store.js';
 import { accountPage, privacyPage } from './account.js';
 import { startSync } from './sync.js';
 import { antakshariPage } from './antakshari.js';
+import { canAsk, install, installed } from './install.js';
 import { drawRows, empty, like, markCurrent, picture } from './kit.js';
 import { historyPage, importPage, libraryPage, likedPage, recapPage, statsPage, topPage } from './library.js';
 import { heardPage, listenPage } from './listen.js';
@@ -27,9 +28,6 @@ const loading = () => h('div', { class: 'loading', role: 'status', 'aria-label':
 
 // ---------- Install ----------
 
-let installPrompt = null;
-const installed = () => matchMedia('(display-mode: standalone)').matches;
-
 const steps = (title, lines) => h('div', { class: 'box' }, h('h2', {}, title), h('ol', {}, lines.map((l) => h('li', {}, l))));
 
 const installPage = () => {
@@ -37,12 +35,7 @@ const installPage = () => {
   return [
     h('h1', {}, 'Get the Baaja app'),
     h('p', { class: 'lead' }, phone.matches ? 'It opens full screen from its own icon. Nothing to download.' : 'It opens in its own window with its own icon, on Mac and Windows. Nothing to download.'),
-    installPrompt && h('button', { type: 'button', class: 'pill primary large', onclick: async () => {
-      const prompt = installPrompt;
-      installPrompt = null;
-      await prompt.prompt();
-      show();
-    } }, icon('install'), 'Install Baaja'),
+    canAsk() && h('button', { type: 'button', class: 'pill primary large', onclick: install }, icon('install'), 'Install Baaja'),
     phone.matches ? h('div', { class: 'boxes' },
       steps('iPhone (Safari)', ['Tap the Share button.', 'Tap Add to Home Screen, then Add.']),
       steps('Android (Chrome)', ['Tap the ⋮ menu at the top right.', 'Tap Add to Home screen, then Install.'])) : h('div', { class: 'boxes' },
@@ -265,6 +258,7 @@ $('account').addEventListener('click', () => openMenu($('account'), [
   ['Statistics', () => go('/stats'), 'chart'],
   ['Your taste', () => go('/welcome'), 'heart'],
   !phone.matches && ['Keyboard shortcuts', showShortcuts, 'keys'],
+  phone.matches && !installed() && ['Install app', install, 'install'],
   ['Settings', () => go('/settings'), 'gear'],
   signedIn() && ['Sign out', async () => { await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, 'out'],
 ]));
@@ -355,12 +349,7 @@ onStore((what) => {
   if (['liked', 'playlists', 'saved', 'artists', 'episodes', 'folders'].includes(what) && LISTS.test(location.pathname)) refresh();
 });
 
-addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  if (location.pathname === '/install') show();
-});
-addEventListener('appinstalled', () => { installPrompt = null; toast('Baaja is installed'); drawNav(); });
+addEventListener('appinstalled', () => { toast('Baaja is installed'); drawNav(); refresh(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 

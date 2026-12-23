@@ -9,10 +9,10 @@ const KEYS = {
 const DEFAULTS = {
   language: 'Hindi', languages: [], theme: null, level: 100, black: false, welcomed: false, name: '',
   hideExplicit: true, hideVideos: true, hidePodcasts: true, hideShort: true,
-  form: 'music', quality: 'auto', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true, motion: true,
+  form: 'music', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true, motion: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
-  libSort: 'recent', libView: 'list', slimSide: false, slimRows: false,
+  libSort: 'recent', libView: 'list', slimSide: false, installCard: true, slimRows: false,
 };
 // Full is as loud as the device is set. It used to start at 80, saved as `volume` whether or not anyone chose it.
 // The filters started out off, under the names left out here.

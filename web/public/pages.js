@@ -2,6 +2,7 @@
 import { related } from './similar.js';
 import { api, player } from './player.js';
 import { store } from './store.js';
+import { install, installed } from './install.js';
 import { browsePath, go, refresh } from './nav.js';
 import { button, card, chips, empty, hero, heading, isTrack, markCurrent, picture, playButtons, playPage, radio, section, share, songList, songRow, songTable } from './kit.js';
 import { clock, h, icon, phone, toast } from './ui.js';
@@ -105,6 +106,8 @@ export const homePage = async () => {
   return [
     h('div', { class: 'head hello' }, h('h1', {}, greeting(), name && `, ${name}`), h('a', { class: 'pill small', href: '/recap' }, icon('chart'), 'Recap')),
     h('div', { class: 'chip-rows' }, kindChips('/'), on('moods') && later(moodChips)),
+    phone.matches && !installed() && store.settings.installCard && h('div', { class: 'box install-card' }, h('img', { src: '/icons/icon-192.png', alt: '' }), h('div', {}, h('h2', {}, 'Install Baaja'), h('p', {}, 'Opens full screen, like an app')),
+      button('Install', install, { kind: 'small primary' }), h('button', { type: 'button', class: 'plain', 'aria-label': 'Hide this', onclick: () => { store.set({ installCard: false }); refresh(); } }, icon('close'))),
     !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
     on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
     on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12), own: true }),

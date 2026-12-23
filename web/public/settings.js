@@ -1,6 +1,7 @@
 // Settings, grouped like the phone app: listening, your music, app.
 import { player } from './player.js';
 import { store } from './store.js';
+import { install, installed } from './install.js';
 import { refresh } from './nav.js';
 import { button, heading, picture } from './kit.js';
 import { HOME_PARTS } from './pages.js';
@@ -79,7 +80,6 @@ export const settingsPage = () => {
       flag('motion', 'Animations', 'Pages, buttons and lists move. Off when your device asks for less movement', { after: retheme }),
       flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme })),
     group('Playback',
-      pick('quality', 'Quality', 'YouTube picks it for your connection and screen. To choose yourself, open the full player, press the picture, then the gear', [['auto', 'Automatic'], ['choose', 'Let me choose']], () => toast('Refresh the page to use this')),
       pick('rate', 'Speed', '', [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => [r, `${r}×`]), (r) => player.setRate(r)),
       pick('seekStep', 'Seek step', 'How far the arrow keys jump', [5, 10, 15, 30].map((s) => [s, `${s} seconds`])),
       flag('skipBroken', 'Skip songs that won’t play', 'Move on when a song is blocked'),
@@ -112,6 +112,7 @@ export const settingsPage = () => {
     group('YouTube', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Google account'), h('span', {}, 'Brings in your YouTube likes and playlists, and keeps your library the same on all your devices')), h('a', { class: 'pill small', href: '/account' }, store.account ? 'Open' : 'Sign in')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'YouTube history'), h('span', {}, 'Bring in what you already listened to, from a file Google gives you')), h('a', { class: 'pill small', href: '/import' }, 'Import'))),
     group('About',
+      phone.matches && !installed() && h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Install app'), h('span', {}, 'Puts Baaja on your home screen. It opens full screen')), button('Install', install, { kind: 'small' })),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Privacy'), h('span', {}, 'What stays in your browser, and what doesn’t')), h('a', { class: 'pill small', href: '/privacy' }, 'Read')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Baaja for the web'), h('span', {}, 'Free and open source, GPL-3.0. Not made by or connected to YouTube or Google')), h('a', { class: 'pill small', href: 'https://github.com/harshaltiwari-build/Baaja', target: '_blank', rel: 'noopener' }, 'GitHub')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Android app'), h('span', {}, 'Adds downloads, equalizer and offline play')), h('a', { class: 'pill small', href: RELEASES, target: '_blank', rel: 'noopener' }, 'Get it')),

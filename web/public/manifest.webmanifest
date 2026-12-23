@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Baaja",
   "short_name": "Baaja",
-  "description": "Play music from YouTube on your Mac or Windows PC.",
+  "description": "Play music from YouTube on your phone or computer.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

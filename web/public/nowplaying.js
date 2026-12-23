@@ -90,7 +90,7 @@ const bigCover = (song) => {
 };
 
 // While nothing plays, Baaja shows the cover itself and puts YouTube's player away: paused, that keeps its title and logo
-// on the picture. A paused video stays, and so does the player while its own controls are in use.
+// on the picture. A paused video stays.
 // On a phone the picture stands at the top of the page and scrolls with it. It can't move into the page, since that would
 // restart YouTube's player, so the page leaves room and the picture follows.
 const page = $('main');
@@ -114,7 +114,7 @@ page.addEventListener('click', (e) => {
 
 const drawIdle = () => {
   const song = player.song;
-  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !isVideo(song) && !screen.classList.contains('hands-on');
+  const resting = Boolean(song) && player.started && !player.playing && !player.loading && !isVideo(song);
   const own = !song || !player.started || resting;
   screen.classList.toggle('resting', resting);
   $('idle').hidden = !own;
@@ -588,34 +588,9 @@ const moreButton = () => menuButton('More for this song', () => [
   [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
 ]);
 
-// YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it. So a click pauses or plays
-// here, and YouTube only gets the mouse while the song isn't moving, which is when "Skip ad" may be waiting, or in the
-// player of someone who chose to pick the quality.
-const handOver = (on = true) => { screen.classList.toggle('hands-on', on); drawIdle(); };
-const calmScreen = () => {
-  let position = 0;
-  let movedAt = 0;
-  let loading = false;
-  const choosing = () => store.settings.quality === 'choose' && (!phone.matches || up());
-  player.addEventListener('time', () => {
-    if (player.position === position) return;
-    position = player.position;
-    movedAt = Date.now();
-    if (player.playing && screen.classList.contains('hands-on') && !choosing()) handOver(false);
-  });
-  player.addEventListener('state', () => { if (player.loading && !loading) movedAt = Date.now(); loading = player.loading; });
-  screen.addEventListener('click', () => {
-    if (!player.song || screen.classList.contains('hands-on')) return;
-    const stuck = (player.loading || player.playing) && Date.now() - movedAt > 3000;
-    if (player.started && (stuck || choosing())) handOver();
-    else player.toggle();
-  });
-  screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') handOver(false); });
-  document.addEventListener('pointerdown', (e) => { if (!screen.contains(e.target)) handOver(false); });
-};
-
 export const startNowPlaying = () => {
-  calmScreen();
+  // The picture only plays and pauses. Nothing reaches YouTube's own buttons, not even an ad's, as asked for by the owner.
+  screen.addEventListener('click', () => { if (player.song) player.toggle(); });
   $('small').append(icon('mini'));
   $('small').hidden = !canMini;
   $('small').addEventListener('click', toggleMini);

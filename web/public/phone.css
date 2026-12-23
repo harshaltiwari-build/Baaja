@@ -71,6 +71,7 @@ main > section:only-of-type > .shelf, .shelf.tiles { display: grid; grid-templat
 
 .dials { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .dial { height: 54px; gap: 10px; padding-right: 8px; border-width: 1.5px; border-radius: 12px; background: var(--page); } .dial:hover { transform: none; box-shadow: none; } .dial .art { border-right: 0; } .dial > span:last-child:not(.art) { font-size: 13px; line-height: 15px; font-weight: 700; } .dial:nth-child(n + 8):not(.surprise) { display: none; }
 .dial.surprise, .dial.surprise:hover { gap: 10px; background: var(--purple); color: var(--on-purple); box-shadow: 2px 2px 0 var(--line); } .surprise b { font-size: 13px; font-weight: 700; } .dial.surprise .icon { width: 26px; height: 26px; margin: 0 2px 0 13px; }
+.install-card { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 12px 8px 12px 12px; } .install-card img { flex: none; width: 46px; height: 46px; border-radius: 12px; } .install-card > div { flex: 1; min-width: 0; } .install-card h2 { margin: 0; font-size: 17px; line-height: 22px; } .install-card p { margin: 0; font-size: 13px; line-height: 17px; } .install-card .pill { flex: none; margin: 0; } .install-card .plain { flex: none; width: 36px; height: 36px; }
 .invite { flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 8px; padding: 18px; }
 
 .features { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 18px; padding-right: 3px; }
