@@ -67,6 +67,7 @@ const phoneLibrary = (show) => {
 export const libraryPage = (params) => {
   if (phone.matches) return phoneLibrary(params.get('show') || 'playlists');
   const show = params.get('show') ?? '';
+  if (show === 'songs') return likedPage(); // only the phone's library has this part
   const folders = new Set(show ? [] : store.folders.map((f) => f.id));
   const loose = (item) => !folders.has(item.folder);
   const saved = (type) => store.saved.filter((s) => s.type === type && loose(s));

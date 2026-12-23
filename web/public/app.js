@@ -33,17 +33,19 @@ const installed = () => matchMedia('(display-mode: standalone)').matches;
 const steps = (title, lines) => h('div', { class: 'box' }, h('h2', {}, title), h('ol', {}, lines.map((l) => h('li', {}, l))));
 
 const installPage = () => {
-  if (installed()) return [h('h1', {}, 'Baaja is installed'), h('p', { class: 'lead' }, 'You’re using the app now. Find it in Launchpad on a Mac, or the Start menu on Windows.')];
+  if (installed()) return [h('h1', {}, 'Baaja is installed'), h('p', { class: 'lead' }, `You’re using the app now. ${phone.matches ? 'Its icon is with your other apps.' : 'Find it in Launchpad on a Mac, or the Start menu on Windows.'}`)];
   return [
     h('h1', {}, 'Get the Baaja app'),
-    h('p', { class: 'lead' }, 'It opens in its own window with its own icon, on Mac and Windows. Nothing to download.'),
+    h('p', { class: 'lead' }, phone.matches ? 'It opens full screen from its own icon. Nothing to download.' : 'It opens in its own window with its own icon, on Mac and Windows. Nothing to download.'),
     installPrompt && h('button', { type: 'button', class: 'pill primary large', onclick: async () => {
       const prompt = installPrompt;
       installPrompt = null;
       await prompt.prompt();
       show();
     } }, icon('install'), 'Install Baaja'),
-    h('div', { class: 'boxes' },
+    phone.matches ? h('div', { class: 'boxes' },
+      steps('iPhone (Safari)', ['Tap the Share button.', 'Tap Add to Home Screen, then Add.']),
+      steps('Android (Chrome)', ['Tap the ⋮ menu at the top right.', 'Tap Add to Home screen, then Install.'])) : h('div', { class: 'boxes' },
       steps('Chrome (Mac or Windows)', ['Click the install icon at the right end of the address bar.', 'Click Install.']),
       steps('Edge (Windows)', ['Click the app icon at the right end of the address bar.', 'Click Install, then choose to pin it to the taskbar.']),
       steps('Safari (Mac)', ['Open the File menu.', 'Click Add to Dock, then Add.'])),
@@ -262,7 +264,7 @@ $('account').addEventListener('click', () => openMenu($('account'), [
   ['Recently played', () => go('/history'), 'clock'],
   ['Statistics', () => go('/stats'), 'chart'],
   ['Your taste', () => go('/welcome'), 'heart'],
-  ['Keyboard shortcuts', showShortcuts, 'keys'],
+  !phone.matches && ['Keyboard shortcuts', showShortcuts, 'keys'],
   ['Settings', () => go('/settings'), 'gear'],
   signedIn() && ['Sign out', async () => { await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, 'out'],
 ]));

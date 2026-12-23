@@ -9,7 +9,7 @@ import { needsRomanizing, romanize } from './romanize.js';
 import { onSleepChange, sleepDialog, sleeping } from './timers.js';
 import { button, like, likeButton, markCurrent, menuButton, newPlaylist, people, picture, pickPlaylist, share, songActions } from './kit.js';
 import { canMini, toggleMini } from './mini.js';
-import { animate, clock, glide, h, icon, openDialog, openMenu, phone, pop, setIcon, toast } from './ui.js';
+import { animate, clock, glide, h, icon, openDialog, openMenu, phone, pop, setIcon, startedIn, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const now = $('now');
@@ -91,12 +91,34 @@ const bigCover = (song) => {
 
 // While nothing plays, Baaja shows the cover itself and puts YouTube's player away: paused, that keeps its title and logo
 // on the picture. A paused video stays, and so does the player while its own controls are in use.
+// On a phone the picture stands at the top of the page and scrolls with it. It can't move into the page, since that would
+// restart YouTube's player, so the page leaves room and the picture follows.
+const page = $('main');
+const ROOM = 222;
+const follow = () => { if (phone.matches) screen.style.setProperty('--y', `${page.getBoundingClientRect().top - page.scrollTop}px`); };
+const makeRoom = (on) => {
+  const was = document.body.classList.contains('with-pic');
+  if (was === on) return;
+  const at = page.scrollTop;
+  document.body.classList.toggle('with-pic', on);
+  // Further down the page, what is being read stays where it is.
+  if (phone.matches && at > (on ? 100 : 0)) page.scrollTop = at + (on ? ROOM : -ROOM);
+  follow();
+};
+page.addEventListener('scroll', follow, { passive: true });
+new ResizeObserver(follow).observe(page);
+page.addEventListener('click', (e) => {
+  const box = screen.getBoundingClientRect();
+  if (phone.matches && e.target === page && document.body.classList.contains('with-pic') && e.clientX > box.left && e.clientX < box.right && e.clientY < box.bottom) screen.click();
+});
+
 const drawIdle = () => {
   const song = player.song;
   const resting = Boolean(song) && player.started && !player.playing && !player.loading && !isVideo(song) && !screen.classList.contains('hands-on');
   const own = !song || !player.started || resting;
   screen.classList.toggle('resting', resting);
   $('idle').hidden = !own;
+  makeRoom(!own);
   if (!song) $('idle').replaceChildren('Pick a song and it plays here');
   else if (own && $('idle').firstElementChild?.dataset.of !== (song.using?.thumb ?? song.thumb)) $('idle').replaceChildren(bigCover(song));
 };
@@ -116,8 +138,12 @@ const setKey = (b, name, label, on) => {
   b.setAttribute('aria-label', label);
   if (on !== undefined) b.setAttribute('aria-pressed', String(on));
 };
+let slow;
 const drawKeys = () => {
   drawIdle();
+  // An ad plays in the picture, which may be scrolled away on a phone.
+  clearTimeout(slow);
+  if (player.loading && phone.matches) slow = setTimeout(() => { if (player.loading && !up() && screen.getBoundingClientRect().bottom < page.getBoundingClientRect().top) toast('Still loading. If YouTube is showing an ad, it’s at the top of the page'); }, 6000);
   const on = player.playing || player.loading;
   const { shuffle, play, repeat } = keys;
   setKey(shuffle, player.smart ? 'spark' : 'shuffle', player.smart ? 'Shuffling with similar songs' : player.shuffle ? 'Shuffle is on. Press again to mix in similar songs' : 'Shuffle is off', player.shuffle);
@@ -525,7 +551,7 @@ const sideways = (x, y, fast) => {
 const startPhone = () => {
   const bar = $('bar');
   bar.addEventListener('click', (e) => {
-    if (!phone.matches || up() || e.target.closest('button, input')) return;
+    if (!phone.matches || up() || startedIn(e, 'button, input')) return;
     e.preventDefault();
     openPlayer();
   });

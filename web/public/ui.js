@@ -143,6 +143,9 @@ export const clock = (total) => {
   return minutes >= 60 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${tail}` : `${minutes}:${tail}`;
 };
 
+/** Whether an event started inside [selector], even if a handler has replaced that part since. */
+export const startedIn = (e, selector) => e.composedPath().some((el) => el instanceof Element && el.matches(selector));
+
 let toastTimer;
 /** A short message; [undo] adds a button that takes the action back. */
 export const toast = (message, undo) => {

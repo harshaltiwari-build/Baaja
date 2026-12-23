@@ -5,7 +5,7 @@ import { refresh } from './nav.js';
 import { button, heading, picture } from './kit.js';
 import { HOME_PARTS } from './pages.js';
 import { showShortcuts } from './shortcuts.js';
-import { confirm, h, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
+import { confirm, h, icon, openDialog, phone, pickFile, saveFile, toast } from './ui.js';
 
 const RELEASES = 'https://github.com/harshaltiwari-build/Baaja/releases/latest';
 
@@ -79,7 +79,7 @@ export const settingsPage = () => {
       flag('motion', 'Animations', 'Pages, buttons and lists move. Off when your device asks for less movement', { after: retheme }),
       flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme })),
     group('Playback',
-      pick('quality', 'Quality', 'YouTube picks it for your connection and screen. To choose yourself, open the full player, click the picture, then the gear', [['auto', 'Automatic'], ['choose', 'Let me choose']], () => toast('Refresh the page to use this')),
+      pick('quality', 'Quality', 'YouTube picks it for your connection and screen. To choose yourself, open the full player, press the picture, then the gear', [['auto', 'Automatic'], ['choose', 'Let me choose']], () => toast('Refresh the page to use this')),
       pick('rate', 'Speed', '', [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => [r, `${r}×`]), (r) => player.setRate(r)),
       pick('seekStep', 'Seek step', 'How far the arrow keys jump', [5, 10, 15, 30].map((s) => [s, `${s} seconds`])),
       flag('skipBroken', 'Skip songs that won’t play', 'Move on when a song is blocked'),
@@ -108,15 +108,16 @@ export const settingsPage = () => {
       flag('history', 'Keep listening history', 'Used for statistics, recap and suggestions. It stays in this browser'),
       flag('searchHistory', 'Keep search history'),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Clear search history')), button('Clear', () => { store.put('searches', []); toast('Search history cleared'); }, { kind: 'small' }))),
-    group('Backup', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Backup file'), h('span', {}, 'Everything here lives in this browser. Save a copy, or move it to another computer')), h('span', { class: 'pair' }, button('Save', backup, { kind: 'small', glyph: 'download' }), button('Restore', restore, { kind: 'small', glyph: 'upload' })))),
+    group('Backup', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Backup file'), h('span', {}, 'Everything here lives in this browser. Save a copy, or move it to another device')), h('span', { class: 'pair' }, button('Save', backup, { kind: 'small', glyph: 'download' }), button('Restore', restore, { kind: 'small', glyph: 'upload' })))),
     group('YouTube', h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Google account'), h('span', {}, 'Brings in your YouTube likes and playlists, and keeps your library the same on all your devices')), h('a', { class: 'pill small', href: '/account' }, store.account ? 'Open' : 'Sign in')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'YouTube history'), h('span', {}, 'Bring in what you already listened to, from a file Google gives you')), h('a', { class: 'pill small', href: '/import' }, 'Import'))),
     group('About',
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Privacy'), h('span', {}, 'What stays in your browser, and what doesn’t')), h('a', { class: 'pill small', href: '/privacy' }, 'Read')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Baaja for the web'), h('span', {}, 'Free and open source, GPL-3.0. Not made by or connected to YouTube or Google')), h('a', { class: 'pill small', href: 'https://github.com/harshaltiwari-build/Baaja', target: '_blank', rel: 'noopener' }, 'GitHub')),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Android app'), h('span', {}, 'Adds downloads, equalizer and offline play')), h('a', { class: 'pill small', href: RELEASES, target: '_blank', rel: 'noopener' }, 'Get it')),
-      h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Keyboard shortcuts'), h('span', {}, 'Press ? on any page to see them')), button('Show', showShortcuts, { kind: 'small' }))),
+      !phone.matches && h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Keyboard shortcuts'), h('span', {}, 'Press ? on any page to see them')), button('Show', showShortcuts, { kind: 'small' }))),
   ];
+  const none = h('p', { class: 'quiet', hidden: true }, 'No settings match that.');
   const search = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', oninput: () => {
     const q = search.value.trim().toLowerCase();
     for (const g of groups) {
@@ -125,6 +126,7 @@ export const settingsPage = () => {
       for (const s of g.querySelectorAll('.setting')) { s.hidden = !all && !s.textContent.toLowerCase().includes(q); any ||= !s.hidden; }
       g.hidden = !any;
     }
+    none.hidden = groups.some((g) => !g.hidden);
   } });
-  return [h('h1', {}, 'Settings'), h('div', { class: 'filterbar' }, search), ...groups];
+  return [h('h1', {}, 'Settings'), h('div', { class: 'filterbar' }, search), none, ...groups];
 };

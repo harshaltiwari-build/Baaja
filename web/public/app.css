@@ -347,7 +347,8 @@ dialog::backdrop { background: rgb(18 16 22 / .6); }
 .preview { display: block; max-width: 100%; max-height: 56vh; margin: auto; border-radius: 16px; }
 .lines button { text-align: left; } .lines [aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
 .choices { display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; }
-.choices button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: none; font-weight: 500; }
+.sheet, .sheet form { grid-template-columns: minmax(0, 1fr); }
+.choices button { display: flex; text-align: left; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: none; font-weight: 500; }
 .choices button:hover { background: var(--hover); }
 #toast { position: fixed; left: 50%; bottom: 104px; z-index: 15; display: flex; align-items: center; gap: 14px; max-width: min(520px, 90vw); padding: 12px 20px; border-radius: 999px; background: var(--ink); color: #fff; border: 2px solid #fff; font-weight: 500; opacity: 0; translate: -50% 12px; transition: opacity .18s, translate .18s; pointer-events: none; }
 #toast.show { opacity: 1; translate: -50% 0; pointer-events: auto; }

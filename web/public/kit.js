@@ -3,7 +3,7 @@ import { similar } from './similar.js';
 import { api, player } from './player.js';
 import { store } from './store.js';
 import { browsePath, go, refresh } from './nav.js';
-import { animate, askName, clock, glide, h, icon, openDialog, openMenu, phone, pop, toast } from './ui.js';
+import { animate, askName, clock, glide, h, icon, openDialog, openMenu, phone, pop, startedIn, toast } from './ui.js';
 
 export const isTrack = (item) => item.type === 'song' || item.type === 'episode';
 
@@ -163,7 +163,7 @@ export const songRow = (songs, at, { number, extra, from, onpick } = {}) => {
   const song = songs[at];
   // On a phone the whole row is the button.
   const tap = (e) => {
-    if (!phone.matches || e.target.closest('button, label, input')) return;
+    if (!phone.matches || startedIn(e, 'button, label, input')) return;
     e.preventDefault();
     if (onpick) e.currentTarget.querySelector('input').click();
     else playRow(songs, at, from);
@@ -285,7 +285,10 @@ const pageSongs = async (item) => {
 
 /** Plays an album, playlist or podcast without opening it. */
 export const playPage = async (item, shuffle = false) => {
-  const songs = await pageSongs(item);
+  const all = await pageSongs(item);
+  // An artist's page also lists videos and covers, so the filters apply there.
+  const kept = item.type === 'artist' ? store.allowed(all ?? []) : [];
+  const songs = kept.length ? kept : all;
   if (songs?.length) player.play(songs, shuffle ? -1 : 0, { shuffle, from: item.title });
 };
 

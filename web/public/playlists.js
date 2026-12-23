@@ -151,7 +151,7 @@ let adder = null;
 
 export const playlistPage = (id) => {
   const playlist = store.playlist(id);
-  if (!playlist) return [empty('Playlist not found', 'It may have been deleted, or made in another browser.')];
+  if (!playlist) return [empty('Playlist not found', 'It may have been deleted, or made in another browser.', h('a', { class: 'pill primary', href: '/library' }, 'Open your library'))];
   const { name, songs, about } = playlist;
   const without = (ids) => store.editPlaylist(id, (p) => ({ songs: p.songs.filter((s) => !ids.includes(s.id)) }));
   const move = (song, by) => store.editPlaylist(id, (p) => {

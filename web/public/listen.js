@@ -70,13 +70,13 @@ export const listenPage = () => {
           h('div', { class: 'tools' }, song && button('Play', () => radio(song), { kind: 'primary', glyph: 'play' }), song && button('Like', () => { if (!store.isLiked(song.id)) store.toggleLike(song); toast('Added to liked songs'); }, { glyph: 'heart' })));
       }
     } catch (error) {
-      label.textContent = error.name === 'AbortError' ? 'Stopped.' : error.name === 'NotAllowedError' ? 'Baaja needs the microphone for this. Allow it in your browser and try again.' : error.name === 'NotFoundError' ? 'No microphone found on this computer.' : error.message || 'That didn’t work. Try again.';
+      label.textContent = error.name === 'AbortError' ? 'Stopped.' : error.name === 'NotAllowedError' ? 'Baaja needs the microphone for this. Allow it in your browser and try again.' : error.name === 'NotFoundError' ? 'No microphone found on this device.' : error.message || 'That didn’t work. Try again.';
       if (wasPlaying) player.toggle(true);
     }
     dot.classList.remove('on');
     busy = null;
   };
-  return [h('div', { class: 'listening' }, h('h1', {}, 'What’s this song?'), dot, label, result, h('a', { class: 'more', href: '/recognized' }, 'Songs you identified'), h('p', { class: 'quiet' }, 'The recording stays on your computer. Only a sound fingerprint is sent to Shazam.'))];
+  return [h('div', { class: 'listening' }, h('h1', {}, 'What’s this song?'), dot, label, result, h('a', { class: 'more', href: '/recognized' }, 'Songs you identified'), h('p', { class: 'quiet' }, 'The recording stays on your device. Only a sound fingerprint is sent to Shazam.'))];
 };
 
 export const heardPage = () => [
