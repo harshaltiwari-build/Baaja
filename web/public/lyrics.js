@@ -23,7 +23,7 @@ const lookup = async (path, params) => {
 };
 
 const fromLrclib = async (song, duration) => {
-  const artist = (song.artists?.[0]?.name ?? '').replace(/ - Topic$/, '');
+  const artist = song.artists?.[0]?.name ?? '';
   const length = duration || song.duration;
   const found = await lookup('search', { track_name: plainTitle(song.title), artist_name: artist });
   const near = (found ?? []).filter((l) => (l.syncedLyrics || l.plainLyrics) && (!length || Math.abs(l.duration - length) < 12));

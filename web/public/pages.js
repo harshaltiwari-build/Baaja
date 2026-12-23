@@ -227,15 +227,12 @@ export const searchPage = async (params) => {
   document.getElementById('q').value = q;
   if (!q) return explorePage();
   store.searched(q);
-  const data = await api('search', { q, typed: 1, ...(filter && { filter }) });
+  const data = await api('search', { q, ...(filter && { filter }) });
   const mine = filter ? [] : [...store.liked, ...store.playlists.flatMap((p) => p.songs)].filter((s, i, all) => `${s.title} ${s.artists?.map((a) => a.name).join(' ')}`.toLowerCase().includes(q.toLowerCase()) && all.findIndex((x) => x.id === s.id) === i).slice(0, 6);
-  // The official search is mostly videos, so hiding those would leave nothing to play.
-  const kept = (items) => items.filter((i) => store.allowed([{ ...i, video: false }]).length);
-  const found = data.sections.map((s) => section(data.official ? { ...s, items: kept(s.items), own: true } : s)).filter(Boolean);
+  const found = data.sections.map(section).filter(Boolean);
   return [
     h('h1', {}, `Results for “${q}”`),
     chips(FILTERS.filter(([f]) => f === filter || !(HIDES[f] && store.settings[HIDES[f]])), filter, (f) => go(`/search?${new URLSearchParams({ q, ...(f && { filter: f }) })}`), 'Filter results'),
-    data.official && h('p', { class: 'quiet' }, 'YouTube Music isn’t answering right now, so these songs and videos come from YouTube.'),
     mine.length > 0 && section({ title: 'In your library', items: mine, own: true }),
     ...(found.length ? found : data.sections.length
       ? [empty('Your filters hide these results', 'You can change them in Settings, under Filters and blocks.', h('a', { class: 'pill primary', href: '/settings' }, 'Open settings'))]

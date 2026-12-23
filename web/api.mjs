@@ -1,7 +1,7 @@
 // The /api routes as one Request -> Response function, so it runs on Node or any edge host.
 import { parseLink, readPlaylist } from './importer.mjs';
 import { recognize } from './recognize.mjs';
-import { parseBrowse, parseHome, parseLyrics, parseMoods, parseMore, parseOfficial, parseRadio, parseRelated, parseSearch, parseSuggest, parseTabId } from './youtube.mjs';
+import { parseBrowse, parseHome, parseLyrics, parseMoods, parseMore, parseRadio, parseRelated, parseSearch, parseSuggest, parseTabId } from './youtube.mjs';
 
 const FILTERS = {
   songs: 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D',
@@ -24,11 +24,8 @@ const need = (value, pattern, name) => {
   return value;
 };
 
-export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = false, key = '' } = {}) => {
+export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = false } = {}) => {
   const cache = new Map();
-  const official = new Map();
-  let officialAfter = 0;
-  let searchAfter = 0;
   let refusedUntil = 0; // YouTube refuses 'next' to some servers; asking again and again only makes people wait
 
   const youtube = async (endpoint, body, query = '') => {
@@ -56,42 +53,6 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = fa
   };
 
   const search = (query, filter) => youtube('search', { query, ...(filter && { params: FILTERS[filter] }) }).then(parseSearch);
-
-  const google3 = async (path, params) => {
-    const response = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, { headers: { 'X-Goog-Api-Key': key }, signal: AbortSignal.timeout(8000) });
-    if (response.ok) return response.json();
-    const reason = (await response.json().catch(() => null))?.error?.errors?.[0]?.reason;
-    if (response.status === 403 || response.status === 429) officialAfter = Date.now() + 3600_000;
-    throw new Error(`official search answered ${response.status} ${reason ?? ''}`.trim());
-  };
-
-  // YouTube's official search allows only about 100 searches a day for the whole site, so each answer is kept for a day.
-  const searchOfficial = async (query) => {
-    const name = query.toLowerCase().replace(/\s+/g, ' ');
-    const hit = official.get(name);
-    if (hit?.until > Date.now()) return hit.body;
-    if (Date.now() < officialAfter) throw new Error('the official search is used up for now');
-    const found = await google3('search', { part: 'snippet', type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', maxResults: '25', regionCode: region, q: query });
-    const ids = (found.items ?? []).map((i) => i.id?.videoId).filter(Boolean);
-    const lengths = ids.length ? await google3('videos', { part: 'contentDetails', id: ids.join() }).catch(() => null) : null;
-    const body = parseOfficial(found, lengths);
-    if (official.size >= MAX_CACHED) official.delete(official.keys().next().value);
-    official.set(name, { body, until: Date.now() + 864e5 });
-    return body;
-  };
-
-  // For searches a person asked for. YouTube Music refuses some servers now and then; the official search steps in then.
-  const searchSurely = async (query, filter) => {
-    const covered = key && (!filter || filter === 'songs' || filter === 'videos');
-    if (!covered) return search(query, filter);
-    if (Date.now() >= searchAfter) {
-      try { return await search(query, filter); } catch (error) {
-        console.error('search, trying the official one:', error.message);
-        searchAfter = Date.now() + 300_000;
-      }
-    }
-    return searchOfficial(query);
-  };
 
   const besideSong = async (id, tab) => {
     const videoId = need(id, /^[\w-]{11}$/, 'id');
@@ -121,12 +82,12 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = fa
   // [handler, how many seconds the answer stays fresh]
   const routes = {
     recognize: [],
-    config: [() => ({ google, backup: Boolean(key) }), 300],
+    config: [() => ({ google }), 300],
     home: [(p) => home(LANGUAGES.includes(p.get('language')) ? p.get('language') : 'Hindi'), 1800],
     search: [(p) => {
       const filter = p.get('filter');
       if (filter) need(filter, /^(songs|videos|albums|artists|playlists|podcasts|episodes)$/, 'filter');
-      return (p.has('typed') ? searchSurely : search)(need(p.get('q')?.trim(), /^[\s\S]{1,120}$/, 'q'), filter);
+      return search(need(p.get('q')?.trim(), /^[\s\S]{1,120}$/, 'q'), filter);
     }, 1800],
     suggest: [(p) => youtube('music/get_search_suggestions', { input: need(p.get('q'), /^[\s\S]{1,120}$/, 'q') }).then(parseSuggest), 3600],
     browse: [(p) => {
