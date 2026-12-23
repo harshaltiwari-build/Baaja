@@ -252,7 +252,7 @@ export const serveRooms = (server, path, addressOf) => {
         if (socket.writableLength > 4 * MAX.bytes) return socket.destroy();
         if (!socket.destroyed) socket.write(frame(2, Buffer.from(bytes)));
       },
-      hangUp: () => socket.end(frame(8, Buffer.alloc(0))),
+      hangUp: () => stop(1000),
     };
     const mine = person.send;
     let rest = Buffer.alloc(0);
