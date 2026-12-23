@@ -104,7 +104,7 @@ class Player extends EventTarget {
           playerVars: { controls: 0, disablekb: 1, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin },
           events: {
             onReady: () => {
-              this.#yt.getIframe().tabIndex = -1; // the keyboard doesn't reach YouTube's buttons either
+              this.#yt.getIframe().tabIndex = -1; // the keyboard doesn't reach YouTube's buttons either, see guardPicture
               this.#yt.setVolume(store.settings.level);
               if (this.muted) this.#yt.mute();
               resolve();

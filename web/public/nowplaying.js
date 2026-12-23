@@ -588,9 +588,34 @@ const moreButton = () => menuButton('More for this song', () => [
   [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
 ]);
 
+// The picture only plays and pauses, and YouTube's own buttons get no taps. The exception is a song that hasn't moved for
+// three seconds: an ad may be playing then, and its "Skip" button has to work.
+const guardPicture = () => {
+  let position = 0;
+  let stuck;
+  const letThrough = (on) => {
+    if (screen.classList.contains('stuck') === on) return;
+    screen.classList.toggle('stuck', on);
+    const frame = screen.querySelector('iframe');
+    if (frame) frame.tabIndex = on ? 0 : -1;
+  };
+  const watch = () => {
+    clearTimeout(stuck);
+    if (player.playing || player.loading) stuck = setTimeout(letThrough, 3000, true);
+    else letThrough(false);
+  };
+  player.addEventListener('state', watch);
+  player.addEventListener('time', () => {
+    if (player.position === position) return;
+    position = player.position;
+    letThrough(false);
+    watch();
+  });
+  screen.addEventListener('click', () => { if (player.song && !screen.classList.contains('stuck')) player.toggle(); });
+};
+
 export const startNowPlaying = () => {
-  // The picture only plays and pauses. Nothing reaches YouTube's own buttons, not even an ad's, as asked for by the owner.
-  screen.addEventListener('click', () => { if (player.song) player.toggle(); });
+  guardPicture();
   $('small').append(icon('mini'));
   $('small').hidden = !canMini;
   $('small').addEventListener('click', toggleMini);
