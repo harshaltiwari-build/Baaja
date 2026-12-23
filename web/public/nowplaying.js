@@ -94,8 +94,8 @@ const bigCover = (song) => {
 // On a phone the picture stands at the top of the page and scrolls with it. It can't move into the page, since that would
 // restart YouTube's player, so the page leaves room and the picture follows.
 const page = $('main');
-const ROOM = 222;
-const follow = () => { if (phone.matches) screen.style.setProperty('--y', `${page.getBoundingClientRect().top - page.scrollTop}px`); };
+const ROOM = 238;
+const follow = () => { if (phone.matches) now.style.setProperty('--y', `${page.getBoundingClientRect().top - page.scrollTop}px`); };
 const makeRoom = (on) => {
   const was = document.body.classList.contains('with-pic');
   if (was === on) return;
@@ -586,20 +586,28 @@ const startPhone = () => {
 const moreButton = () => menuButton('More for this song', () => [
   ...(player.song ? songActions(player.song) : []),
   [`Speed ${store.settings.rate}×`, () => setTimeout(rates), 'tune'],
-  player.started && ['Use YouTube’s controls', () => { handOver(); toast(phone.matches ? 'Tap the picture' : 'Move the mouse onto the picture'); }, 'video'],
 ]);
 
 // YouTube draws its title, logo and buttons over the picture whenever the mouse moves on it. So a click pauses or plays
-// here, and YouTube only gets the mouse when the song isn't moving, which is when "Skip ad" may be waiting, or from the menu.
+// here, and YouTube only gets the mouse while the song isn't moving, which is when "Skip ad" may be waiting, or in the
+// player of someone who chose to pick the quality.
 const handOver = (on = true) => { screen.classList.toggle('hands-on', on); drawIdle(); };
 const calmScreen = () => {
   let position = 0;
   let movedAt = 0;
-  player.addEventListener('time', () => { if (player.position !== position) { position = player.position; movedAt = Date.now(); } });
+  let loading = false;
+  const choosing = () => store.settings.quality === 'choose' && (!phone.matches || up());
+  player.addEventListener('time', () => {
+    if (player.position === position) return;
+    position = player.position;
+    movedAt = Date.now();
+    if (player.playing && screen.classList.contains('hands-on') && !choosing()) handOver(false);
+  });
+  player.addEventListener('state', () => { if (player.loading && !loading) movedAt = Date.now(); loading = player.loading; });
   screen.addEventListener('click', () => {
     if (!player.song || screen.classList.contains('hands-on')) return;
-    const stuck = player.loading || (player.playing && Date.now() - movedAt > 2500);
-    if (player.started && (stuck || store.settings.quality === 'choose')) handOver();
+    const stuck = (player.loading || player.playing) && Date.now() - movedAt > 3000;
+    if (player.started && (stuck || choosing())) handOver();
     else player.toggle();
   });
   screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') handOver(false); });

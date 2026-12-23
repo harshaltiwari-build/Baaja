@@ -14,6 +14,8 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 // A Google sign-in setup from Google Cloud. Without both the site has no sign-in.
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 const GOOGLE = /^[\w-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_CLIENT_ID?.trim() ?? '') && Boolean(GOOGLE_CLIENT_SECRET?.trim());
+// A YouTube Data API key: the official search, for when YouTube Music refuses this server. Optional.
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY?.trim() ?? '';
 const LIMIT = 120; // API calls per visitor per minute
 
 const TYPES = {
@@ -45,7 +47,7 @@ const HEADERS = {
   'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
 };
 
-const api = createApi({ region: process.env.REGION ?? 'IN', google: GOOGLE });
+const api = createApi({ region: process.env.REGION ?? 'IN', google: GOOGLE, key: /^[\w-]{30,}$/.test(YOUTUBE_API_KEY) ? YOUTUBE_API_KEY : '' });
 const auth = GOOGLE ? createAuth({ id: GOOGLE_CLIENT_ID.trim(), secret: GOOGLE_CLIENT_SECRET.trim() }) : null;
 const calls = new Map();
 setInterval(() => calls.clear(), 60_000).unref();

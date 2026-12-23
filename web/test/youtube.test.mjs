@@ -53,8 +53,55 @@ test('lyrics are read in time order and followed by position', () => {
 
 test('sign-in is only offered when the site has a Google setup', async () => {
   const ask = async (options) => (await createApi(options)(new Request('http://localhost/api/config'))).json();
-  assert.deepEqual(await ask({}), { google: false });
-  assert.deepEqual(await ask({ google: true }), { google: true });
+  assert.deepEqual(await ask({}), { google: false, backup: false });
+  assert.deepEqual(await ask({ google: true }), { google: true, backup: false });
+});
+
+test('the official search steps in only for typed searches that are refused, once per search', async () => {
+  const asked = { music: 0, search: 0, videos: 0 };
+  let music = 403;
+  let quota = 200;
+  const item = (videoId, title, channelTitle) => ({ id: { videoId }, snippet: { title, channelTitle } });
+  const fetch = async (url, init) => {
+    const { hostname, pathname, search } = new URL(url);
+    if (hostname === 'music.youtube.com') { asked.music++; return music === 200 ? Response.json({}) : new Response('', { status: music }); }
+    assert.equal(hostname, 'www.googleapis.com');
+    assert.equal(init.headers['X-Goog-Api-Key'], 'secret');
+    assert.ok(!search.includes('secret'));
+    const name = pathname.split('/').at(-1);
+    asked[name]++;
+    if (quota !== 200) return Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: quota });
+    return Response.json(name === 'search'
+      ? { items: [item('aaaaaaaaaaa', 'Tum &amp; Main &quot;Live&quot;', 'Someone - Topic'), item('bbbbbbbbbbb', 'Video', 'Label'), { id: {} }] }
+      : { items: [{ id: 'aaaaaaaaaaa', contentDetails: { duration: 'PT1H2M3S' } }, { id: 'bbbbbbbbbbb', contentDetails: { duration: 'P0D' } }] });
+  };
+  const get = async (api, path) => { const r = await api(new Request(`http://x/api/${path}`)); return { status: r.status, body: await r.json() }; };
+  const none = createApi({ fetch });
+  assert.equal((await get(none, 'search?q=a&typed=1')).status, 502);
+  const api = createApi({ fetch, key: 'secret' });
+  assert.equal((await get(api, 'search?q=a')).status, 502);
+  assert.equal((await get(api, 'search?q=a&typed=1&filter=albums')).status, 502);
+  assert.equal(asked.search, 0);
+  const { body } = await get(api, 'search?q=Tum+Main&typed=1');
+  assert.equal(body.official, true);
+  assert.deepEqual(body.sections[0].items.map((s) => [s.title, s.artists[0].name, s.duration, s.video]), [['Tum & Main "Live"', 'Someone - Topic', 3723, false], ['Video', 'Label', null, true]]);
+  const before = asked.music;
+  await get(api, 'search?q=tum++main&typed=1&filter=songs');
+  assert.deepEqual([asked.search, asked.videos, asked.music], [1, 1, before]);
+  quota = 403;
+  assert.equal((await get(api, 'search?q=b&typed=1')).status, 502);
+  assert.equal((await get(api, 'search?q=c&typed=1')).status, 502);
+  assert.equal(asked.search, 2);
+  music = 200;
+  const well = createApi({ fetch, key: 'secret' });
+  assert.equal((await get(well, 'search?q=a&typed=1')).body.official, undefined);
+  assert.equal(asked.search, 2);
+});
+
+test('a shared song still opens when the search is refused', async () => {
+  const api = createApi({ fetch: async (url) => (String(url).includes('oembed') ? Response.json({ title: 'Kesariya', author_name: 'Pritam - Topic' }) : new Response('', { status: 403 })) });
+  const { song } = await (await api(new Request('http://x/api/song?id=aaaaaaaaaaa'))).json();
+  assert.deepEqual([song.title, song.artists[0].name, song.video], ['Kesariya', 'Pritam', false]);
 });
 
 test('after YouTube refuses similar songs once, it is not asked again for a while', async () => {

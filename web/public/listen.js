@@ -64,7 +64,7 @@ export const listenPage = () => {
       if (!match) label.textContent = 'No match. Try again closer to the sound.';
       else {
         label.textContent = 'Found it.';
-        const song = (await api('search', { q: `${match.title} ${match.artist}`.slice(0, 120), filter: 'songs' }).catch(() => null))?.sections[0]?.items.find((s) => s.type === 'song');
+        const song = (await api('search', { q: `${match.title} ${match.artist}`.slice(0, 120), filter: 'songs', typed: 1 }).catch(() => null))?.sections[0]?.items.find((s) => s.type === 'song');
         store.put('heard', [{ ...match, song: song ?? null, at: Date.now() }, ...store.heard].slice(0, 100));
         result.replaceChildren(h('img', { src: match.thumb ?? song?.thumb ?? '/icons/icon-192.png', alt: '', referrerpolicy: 'no-referrer' }), h('h2', {}, match.title), h('p', {}, match.artist),
           h('div', { class: 'tools' }, song && button('Play', () => radio(song), { kind: 'primary', glyph: 'play' }), song && button('Like', () => { if (!store.isLiked(song.id)) store.toggleLike(song); toast('Added to liked songs'); }, { glyph: 'heart' })));

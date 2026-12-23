@@ -190,6 +190,23 @@ export const parseSearch = (response) => {
   return { sections: out };
 };
 
+const ENTITIES = { amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' };
+const isoSeconds = (iso) => {
+  const [, d = 0, h = 0, m = 0, s = 0] = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso ?? '') ?? [];
+  return d * 86_400 + h * 3600 + m * 60 + Number(s) || null;
+};
+
+/** Results of YouTube's official search. Google's rules ask for the names as they are, and to say where they come from. */
+export const parseOfficial = (found, lengths) => {
+  const length = new Map((lengths?.items ?? []).map((v) => [v.id, isoSeconds(v.contentDetails?.duration)]));
+  const name = (t = '') => t.replace(/&(amp|quot|#39|lt|gt);/g, (_, code) => ENTITIES[code]);
+  const songs = (found.items ?? []).filter((i) => i.id?.videoId && i.snippet).map(({ id: { videoId: id }, snippet }) => ({
+    type: 'song', id, title: name(snippet.title), artists: [{ name: name(snippet.channelTitle), id: null }], album: null, duration: length.get(id) ?? null,
+    thumb: snippet.thumbnails?.medium?.url ?? `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, explicit: false, video: !snippet.channelTitle?.endsWith(' - Topic'),
+  }));
+  return { sections: songs.length ? [{ title: 'From YouTube', items: songs }] : [], official: true };
+};
+
 export const parseBrowse = (response) => {
   const two = response.contents?.twoColumnBrowseResultsRenderer;
   if (!two) {

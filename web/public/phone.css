@@ -12,7 +12,7 @@
 
 /* The frame: a bar on top, the page, and what floats over its end */
 body { --nav: calc(80px + var(--safe)); --mini: 72px; --pic: 0px; --below: calc(var(--nav) + var(--mini)); height: 100dvh; display: grid; grid-template: "top" auto "main" minmax(0, 1fr) / minmax(0, 1fr); gap: 0; padding: var(--safe-top) 0 0; background: var(--page); }
-body[data-bar="inner"] { --nav: var(--safe); } body:has(.now.none) { --mini: 0px; } body.with-pic { --pic: 222px; }
+body[data-bar="inner"] { --nav: var(--safe); } body:has(.now.none) { --mini: 0px; } body.with-pic { --pic: 238px; }
 main.panel { grid-area: main; padding: calc(4px + var(--pic)) 20px calc(var(--below) + 28px); border: 0; border-radius: 0; overscroll-behavior: contain; }
 .in-bar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -122,7 +122,15 @@ body:has(.now.none) .bar { display: none; }
 /* YouTube asks for its player to stay in view, at least 200 by 200, whenever it plays. Paused, the cover is Baaja's own and makes room. */
 .now, .now.panel { display: contents; }
 .screen { position: fixed; z-index: 2; top: 0; left: 0; right: 0; margin: 6px auto 0; pointer-events: none; transform: translateY(var(--y, 0px)); width: 200px; height: 200px; min-height: 0; aspect-ratio: auto !important; border-width: 2.5px; border-radius: 22px; box-shadow: var(--shadow); } .now:not(.square, .none) .screen { width: min(356px, 100vw - 30px); }
-body:not(.player-up):not(:has(#idle[hidden])) .screen { visibility: hidden; } body:not(.player-up) .now > :not(.screen), .now > :is(#artist, #credits, #upnext) { display: none !important; }
+body:not(.player-up):not(:has(#idle[hidden])) .screen { visibility: hidden; } body:not(.player-up) .now > :not(.screen, #big), .now > :is(#artist, #credits, #upnext) { display: none !important; } body:not(.player-up) #big { display: none; }
+/* In the page a song's picture is part of a card with its name, so the space beside it is used. */
+@media (min-width: 346px) {
+  .with-pic:not(.player-up) .square::before { content: ""; position: fixed; z-index: 1; top: 4px; left: 16px; right: 18px; height: 221px; border: 2.5px solid var(--line); border-radius: 28px; background: var(--lilac); box-shadow: var(--shadow); transform: translateY(var(--y, 0px)); pointer-events: none; }
+  .with-pic:not(.player-up) .square .screen { top: 7px; left: 25px; right: auto; margin: 6px 0 0; border-radius: 20px; box-shadow: none; }
+  .with-pic:not(.player-up) .square #big { position: fixed; z-index: 2; top: 13px; left: 242px; right: 28px; height: 205px; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 12px; padding: 0; transform: translateY(var(--y, 0px)); pointer-events: none; }
+  .with-pic:not(.player-up) #big .words { flex: none; } .with-pic:not(.player-up) #big b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; overflow-wrap: anywhere; font-size: 18px; line-height: 22px; } .with-pic:not(.player-up) #big .words > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; white-space: normal; font-size: 14px; line-height: 18px; } .with-pic:not(.player-up) #big .words > span::after { content: none; } .with-pic:not(.player-up) #big .words a { text-decoration: none; }
+  .with-pic:not(.player-up) #big .acts { display: flex; gap: 8px; } .with-pic:not(.player-up) #big .acts .plain { width: 40px; height: 40px; pointer-events: auto; }
+}
 
 /* The full-screen player */
 .player-up { --ctl: calc(236px + var(--safe)); } .player-up[data-panel="lyrics"] { --ctl: calc(172px + var(--safe)); } .player-up[data-panel="queue"] { --ctl: calc(64px + var(--safe)); }
