@@ -972,6 +972,8 @@
     </plurals>
     <string name="baaja_battery_unrestricted">Run without battery restrictions</string>
     <string name="baaja_battery_unrestricted_desc">Stops Android closing Baaja in the background, so it opens where you left off</string>
+    <string name="baaja_home_failed_title">Home didn\'t load</string>
+    <string name="baaja_home_failed_desc">YouTube Music isn\'t answering right now. Your library and downloads still work.</string>
     <string name="baaja_offline_title">You\'re offline</string>
     <string name="baaja_offline_desc">Play your downloads while there\'s no internet</string>
     <string name="baaja_recap">Recap</string>

@@ -21,6 +21,12 @@ internal class HomeRefresh(private val now: () -> Long = System::currentTimeMill
         loadedAt = now()
     }
 
+    /** YouTube's Home didn't arrive: the next return to the app tries again instead of waiting [STALE_MS]. */
+    @Synchronized
+    fun markFailed() {
+        loadedAt = 1
+    }
+
     @Synchronized
     fun isStale(): Boolean = loadedAt > 0 && now() - loadedAt > STALE_MS
 

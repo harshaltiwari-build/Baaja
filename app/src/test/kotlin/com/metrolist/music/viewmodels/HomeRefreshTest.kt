@@ -35,6 +35,15 @@ class HomeRefreshTest {
         assertFalse(refresh.isStale())
     }
 
+    @Test
+    fun `a failed load is tried again on the next return, and a good one waits as usual`() {
+        refresh.markLoaded()
+        refresh.markFailed()
+        assertTrue(refresh.isStale())
+        refresh.markLoaded()
+        assertFalse(refresh.isStale())
+    }
+
     // ---- unit: account changes ----
 
     @Test

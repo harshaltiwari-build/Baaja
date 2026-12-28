@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.time.LocalDate
@@ -111,6 +112,8 @@ internal fun buildSpeedDialItems(
         .distinctBy { it.id }
         .take(27)
 
+private val HOME_RETRY_DELAYS_MS = listOf(1_500L, 4_000L)
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     @ApplicationContext val context: Context,
@@ -121,6 +124,9 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     val isRefreshing = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
+
+    /** YouTube's Home could not be loaded, so the page has little or nothing to show. */
+    val homeFailed = MutableStateFlow(false)
 
     /** Whether the phone has internet; Home points to downloads while it doesn't. */
     val isOnline get() = networkConnectivity.networkStatus
@@ -465,8 +471,19 @@ class HomeViewModel @Inject constructor(
         communityPlaylists.value = playlists.shuffled()
     }
 
+    /** One failed request, common right after a break or on a weak network, must not leave Home empty. */
+    private suspend fun homeFromYouTube(): Result<HomePage> {
+        HOME_RETRY_DELAYS_MS.forEach { wait ->
+            val result = YouTube.home()
+            if (result.getOrNull()?.sections?.isNotEmpty() == true || !networkConnectivity.networkStatus.value) return result
+            delay(wait)
+        }
+        return YouTube.home()
+    }
+
     private suspend fun load() {
         isLoading.value = true
+        homeFailed.value = false
         homeRefresh.markLoaded()
         val hideExplicit = context.dataStore.get(HideExplicitKey, true)
         val hideVideoSongs = videosHidden()
@@ -500,7 +517,7 @@ class HomeViewModel @Inject constructor(
             }
 
             launch(Dispatchers.IO) {
-                YouTube.home().onSuccess { page ->
+                homeFromYouTube().onSuccess { page ->
                     val sections = page.sections.mapNotNull { section ->
                         val filtered = section.items
                             .filterOutNulls()
@@ -535,6 +552,10 @@ class HomeViewModel @Inject constructor(
         allLocalItems.value = (quickPicks.value.orEmpty() + forgottenFavorites.value.orEmpty() + keepListening.value.orEmpty())
             .filter { it is Song || it is Album }
         isLoading.value = false
+        if (homePage.value?.sections.isNullOrEmpty()) {
+            homeFailed.value = true
+            homeRefresh.markFailed()
+        }
 
         // Phase 2: Heavy multi-request operations — run in background without blocking the UI.
         viewModelScope.launch(Dispatchers.IO) { getDailyDiscover() }
@@ -888,6 +909,9 @@ class HomeViewModel @Inject constructor(
                 load()
             } catch (e: Exception) {
                 isHomeDataLoaded = false
+                isLoading.value = false
+                homeFailed.value = true
+                homeRefresh.markFailed()
                 Timber.e(e, "Failed to load home data")
             }
         }

@@ -688,6 +688,7 @@ fun HomeScreen(
 
     val isLoading: Boolean by viewModel.isLoading.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val homeFailed by viewModel.homeFailed.collectAsStateWithLifecycle()
     val isMoodAndGenresLoading = isLoading && explorePage?.moodAndGenres == null
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val isRandomizing by viewModel.isRandomizing.collectAsStateWithLifecycle()
@@ -1474,6 +1475,11 @@ fun HomeScreen(
                 }
                 item(key = "home_greeting") {
                     BaajaGreeting()
+                }
+                if (homeFailed && isOnline && !isLoading) {
+                    item(key = "home_failed") {
+                        HomeFailedCard(onRetry = viewModel::refresh)
+                    }
                 }
                 item(key = "home_chips") {
  BaajaEntranceBox(0, entranceKey) {
@@ -3026,6 +3032,37 @@ private fun OfflineBanner(onPlayDownloads: () -> Unit) {
                 painterResource(R.drawable.navigate_next),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+}
+
+/** Shown when YouTube's Home didn't arrive, so the page is never just empty. */
+@Composable
+internal fun HomeFailedCard(onRetry: () -> Unit) {
+    com.metrolist.music.ui.theme.BaajaCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        onClick = onRetry,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.baaja_home_failed_title),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+            )
+            Text(
+                stringResource(R.string.baaja_home_failed_desc),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                fontSize = 14.sp,
+            )
+            Text(
+                stringResource(R.string.try_again),
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
     }

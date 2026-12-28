@@ -9,7 +9,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
+import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -26,26 +26,24 @@ class NetworkConnectivityObserver(context: Context) {
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            _networkStatus.value = isCurrentlyConnected()
+            // From Android 10, onBlockedStatusChanged always follows and has the final word.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) _networkStatus.value = true
         }
 
         override fun onLost(network: Network) {
-            _networkStatus.value = isCurrentlyConnected()
+            _networkStatus.value = false
         }
 
-        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            _networkStatus.value = isCurrentlyConnected()
+        // Battery saving can cut off a sleeping app while the phone itself stays online. Android
+        // reports the end of that only here; without it the app stays "offline" until it is restarted.
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            _networkStatus.value = !blocked
         }
     }
 
     init {
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-            .build()
-        
         try {
-            connectivityManager.registerNetworkCallback(request, networkCallback)
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
         } catch (e: Exception) {
             // Fallback: assume connected if registration fails
             _networkStatus.value = true
