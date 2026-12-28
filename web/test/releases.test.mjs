@@ -46,6 +46,14 @@ test('the api only opens the languages it knows', async () => {
   assert.equal((await get('fresh?language=constructor')).status, 400);
   assert.equal(asked.length, 0);
   assert.deepEqual(await (await get('fresh?language=Marathi')).json(), { fresh: false, items: [] });
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 2); // the playlist, then a search in its place
   assert.equal(Object.keys((await (await get('singers')).json()).singers).length, 12);
+});
+
+test('a language whose playlist is missing gets songs from a search, not called new', async () => {
+  const found = { tabbedSearchResultsRenderer: { tabs: [{ tabRenderer: { content: { sectionListRenderer: { contents: [{ musicShelfRenderer: { title: { runs: [{ text: 'Songs' }] }, contents: [
+    { musicResponsiveListItemRenderer: { playlistItemData: { videoId: 'aaaaaaaaaaa' }, flexColumns: [{ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Bulbuli' }] } } }, { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Ritu Raj' }] } } }] } }] } }] } } } }] } };
+  const api = createApi({ fetch: async (url) => Response.json(String(url).includes('/search') ? { contents: found } : {}) });
+  const { fresh, items } = await (await api(new Request('http://x/api/fresh?language=Bengali'))).json();
+  assert.deepEqual([fresh, items.map((i) => i.title)], [false, ['Bulbuli']]);
 });

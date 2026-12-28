@@ -83,7 +83,11 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = fa
   const freshIn = async (language) => {
     const { id, fresh } = NEW_MUSIC[language];
     const { sections } = parseBrowse(await youtube('browse', { browseId: `VL${id}` }));
-    return { fresh, items: sections[0]?.items.filter((i) => i.type === 'song') ?? [] };
+    const items = sections[0]?.items.filter((i) => i.type === 'song') ?? [];
+    if (items.length) return { fresh, items };
+    // YouTube keeps some of these playlists from servers outside India; songs found by searching take their place.
+    const found = await search(`new ${language} songs ${new Date().getFullYear()}`, 'songs');
+    return { fresh: false, items: found.sections.flatMap((s) => s.items).filter((i) => i.type === 'song') };
   };
 
   // Who sings the new music of each language, so a page can tell which languages someone listens to.
