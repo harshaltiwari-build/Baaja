@@ -148,12 +148,12 @@ export const startedIn = (e, selector) => e.composedPath().some((el) => el insta
 
 let toastTimer;
 /** A short message; [undo] adds a button that takes the action back. */
-export const toast = (message, undo) => {
+export const toast = (message, undo, label = 'Undo', stay = false) => {
   const el = document.getElementById('toast');
-  el.replaceChildren(message, undo ? h('button', { type: 'button', onclick: () => { undo(); el.classList.remove('show'); } }, 'Undo') : '');
+  el.replaceChildren(message, undo ? h('button', { type: 'button', onclick: () => { undo(); el.classList.remove('show'); } }, label) : '');
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  if (!stay) toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
 };
 
 const menu = document.getElementById('menu');

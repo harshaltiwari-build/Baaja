@@ -377,9 +377,9 @@ onStore((what) => {
 
 addEventListener('appinstalled', () => { toast('Baaja is installed'); drawNav(); refresh(); });
 
-// The app opens from the copy on this device. A newer one is fetched in the background and used from the next open, or
-// as soon as the app is out of sight with nothing playing.
-const CHECK_EVERY = 3_600_000;
+// The app opens from the copy on this device. A newer one is fetched in the background and used from the next open, as
+// soon as the app is out of sight with nothing playing, or when the listener says so.
+const CHECK_EVERY = 1_800_000;
 const keepUpdated = async () => {
   const saved = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
   const use = (worker) => worker?.postMessage('use');
@@ -391,14 +391,22 @@ const keepUpdated = async () => {
   let newer = false;
   let checked = Date.now();
   const hadOne = Boolean(navigator.serviceWorker.controller);
-  const swap = () => { if (newer && document.hidden && !player.playing && !player.loading) location.reload(); };
+  const swap = () => {
+    if (!newer) return;
+    if (!document.hidden) toast('A new version of Baaja is ready', () => location.reload(), 'Update', true);
+    else if (!player.playing && !player.loading) location.reload();
+  };
   navigator.serviceWorker.addEventListener('controllerchange', () => { newer = hadOne; swap(); });
-  document.addEventListener('visibilitychange', () => {
+  // A window beside another app is never hidden, so time and focus count as well.
+  const look = () => {
     swap();
     if (document.hidden || Date.now() - checked < CHECK_EVERY) return;
     checked = Date.now();
     saved.update().catch(() => {});
-  });
+  };
+  document.addEventListener('visibilitychange', look);
+  addEventListener('focus', look);
+  setInterval(look, CHECK_EVERY);
 };
 if ('serviceWorker' in navigator) keepUpdated().catch(() => {});
 
