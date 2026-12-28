@@ -1,3 +1,11 @@
+---v1.5.7
+# Baaja 1.5.7
+New music in your languages, songs that fit your playlists, and no more empty Home.
+
+- New releases on Home now shows new music in the languages you chose. When you're signed in, it follows your YouTube Music history, with artists you play first
+- Your own playlists now suggest songs that fit at the bottom. Tap + to add one, or Show others for more
+- Fixed: after Baaja hadn't been used for a while, Home could open white and empty and keep saying "You're offline". It now reloads by itself, and offers Try again if YouTube Music doesn't answer
+
 ---v1.5.6
 # Baaja 1.5.6
 Downloads run at full speed again.
