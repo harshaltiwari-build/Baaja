@@ -51,10 +51,25 @@ const pack = (shape, value) => {
 };
 
 const EMPTY = { s: '', i: 0, b: false, f: 0 };
+const MAX_FIELDS = 30_000; // room for a queue of thousands of songs
 
-const unpack = (shape, bytes) => {
-  const out = Object.fromEntries(Object.entries(shape).map(([name, [, kind]]) => [name, Array.isArray(kind) ? [] : EMPTY[kind] ?? null]));
-  const fields = new Map(Object.entries(shape).map(([name, [number, kind]]) => [number, [name, kind]]));
+const tables = new Map();
+const tableOf = (shape) => {
+  if (!tables.has(shape)) {
+    const entries = Object.entries(shape);
+    tables.set(shape, {
+      lists: entries.filter(([, [, kind]]) => Array.isArray(kind)).map(([name]) => name),
+      blank: Object.fromEntries(entries.map(([name, [, kind]]) => [name, EMPTY[kind] ?? null])),
+      fields: new Map(entries.map(([name, [number, kind]]) => [number, [name, kind]])),
+    });
+  }
+  return tables.get(shape);
+};
+
+const unpack = (shape, bytes, budget = { left: MAX_FIELDS }) => {
+  const { lists, blank, fields } = tableOf(shape);
+  const out = { ...blank };
+  for (const name of lists) out[name] = [];
   let at = 0;
   const number = () => {
     let value = 0n;
@@ -67,6 +82,7 @@ const unpack = (shape, bytes) => {
     return Number(BigInt.asIntN(64, value));
   };
   while (at < bytes.length) {
+    if (--budget.left < 0) throw new RangeError('Too many fields');
     const tag = number();
     const [name, kind] = fields.get(tag >>> 3) ?? [];
     const type = Array.isArray(kind) ? kind[0] : kind;
@@ -76,9 +92,11 @@ const unpack = (shape, bytes) => {
     else if ((tag & 7) === 1) at += 8;
     else if ((tag & 7) === 2) {
       const size = number();
+      // A negative size would move backwards and read the same bytes forever.
+      if (size < 0 || size > bytes.length - at) throw new RangeError('Bad field size');
       const part = bytes.subarray(at, at + size);
       at += size;
-      value = type === 's' ? new TextDecoder().decode(part) : type && typeof type === 'object' ? unpack(type, part) : part;
+      value = type === 's' ? new TextDecoder().decode(part) : type && typeof type === 'object' ? unpack(type, part, budget) : part;
     } else break;
     if (!name) continue;
     if (Array.isArray(kind)) out[name].push(value);

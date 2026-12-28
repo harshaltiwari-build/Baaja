@@ -92,3 +92,12 @@ test('a dropped guest gets their seat back, and a leaving host hands over', asyn
   again.say('leave_room', {});
   assert.equal(rooms.has(code), false);
 });
+
+test('malformed and overstuffed messages are refused', async () => {
+  const negative = [122, 245, 255, 255, 255, 255, 255, 255, 255, 255, 1];
+  await assert.rejects(decode(Uint8Array.from(negative)), RangeError);
+  await assert.rejects(decode(Uint8Array.from([10, 50, 1])), RangeError);
+  await assert.rejects(decode(encode('playback_action', action({ queue: Array(31_000).fill({}) }))), RangeError);
+  const [, { queue }] = await decode(encode('playback_action', action({ queue: Array(500).fill(TRACK) })));
+  assert.equal(queue.length, 500);
+});
