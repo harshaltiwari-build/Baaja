@@ -32,6 +32,21 @@ const varint = (value) => {
   return out;
 };
 
+const join = (parts) => {
+  const out = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+};
+
+// The room server freezes its songs, so a long queue sent to many people is only written once.
+const written = new WeakMap();
+const packItem = (shape, item) => {
+  if (!Object.isFrozen(item)) return pack(shape, item);
+  if (!written.has(item)) written.set(item, pack(shape, item));
+  return written.get(item);
+};
+
 const pack = (shape, value) => {
   const out = [];
   for (const [name, [number, kind]] of Object.entries(shape)) {
@@ -39,15 +54,15 @@ const pack = (shape, value) => {
     for (const item of list ? value[name] ?? [] : [value[name]]) {
       if (item === undefined || item === null || (!list && (item === '' || item === 0 || item === false))) continue;
       const type = list ? kind[0] : kind;
-      if (type === 'i' || type === 'b') out.push(...varint(number << 3), ...varint(Number(item)));
-      else if (type === 'f') out.push(...varint((number << 3) | 5), ...new Uint8Array(new Float32Array([item]).buffer));
+      if (type === 'i' || type === 'b') out.push(varint(number << 3), varint(Number(item)));
+      else if (type === 'f') out.push(varint((number << 3) | 5), new Uint8Array(new Float32Array([item]).buffer));
       else {
-        const bytes = type === 's' ? new TextEncoder().encode(item) : type === 'y' ? item : pack(type, item);
-        out.push(...varint((number << 3) | 2), ...varint(bytes.length), ...bytes);
+        const bytes = type === 's' ? new TextEncoder().encode(item) : type === 'y' ? item : packItem(type, item);
+        out.push(varint((number << 3) | 2), varint(bytes.length), bytes);
       }
     }
   }
-  return out;
+  return join(out);
 };
 
 const EMPTY = { s: '', i: 0, b: false, f: 0 };
@@ -98,14 +113,19 @@ const unpack = (shape, bytes, budget = { left: MAX_FIELDS }) => {
       at += size;
       value = type === 's' ? new TextDecoder().decode(part) : type && typeof type === 'object' ? unpack(type, part, budget) : part;
     } else break;
-    if (!name) continue;
+    // A value of the wrong kind, such as a fraction where a whole number belongs, is left out.
+    if (!name || (tag & 7) !== (type === 'f' ? 5 : type === 'i' || type === 'b' ? 0 : 2)) continue;
     if (Array.isArray(kind)) out[name].push(value);
     else out[name] = value;
   }
   return out;
 };
 
-export const encode = (type, value = {}) => Uint8Array.from(pack(ENVELOPE, { type, payload: pack(MESSAGES[type], value) }));
+export const encode = (type, value = {}) => pack(ENVELOPE, { type, payload: pack(MESSAGES[type], value) });
+
+const COVERS = /^https:\/\/([\w-]+\.)*(ytimg|ggpht|googleusercontent)\.com\//;
+/** Covers from other people in a room load only from YouTube's image servers, so nobody can learn a listener's address. */
+export const coverOf = (url) => (COVERS.test(url) ? url : '');
 
 const MAX_UNPACKED = 1024 * 1024;
 const gunzip = async (bytes) => {

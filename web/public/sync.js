@@ -97,10 +97,13 @@ const upload = async (id, content) => {
 const syncLibrary = async () => {
   if (full) return say({ library: 'This browser’s storage is full, so your library can’t sync.' });
   if (!allows('drive.appdata')) return say({ library: 'To sync your library, sign in again and allow Baaja’s own folder in Google Drive.' });
+  const owner = store.account.id;
+  const left = () => !signedIn() || store.account.id !== owner;
   const file = await find();
   let known = load(MARKS);
-  if (known?.owner !== store.account.id) known = null;
+  if (known?.owner !== owner) known = null;
   const cloud = !file ? { lists: {}, songs: {} } : file.md5Checksum === known?.sum ? null : await download(file.id);
+  if (left()) return;
   // From here to the save nothing may wait, or a change made in between would be lost.
   const all = gather();
   const result = merge(all, known?.marks ?? {}, cloud?.lists ?? null, Date.now(), !known);
@@ -108,7 +111,7 @@ const syncLibrary = async () => {
   apply(all, result.changed, songs);
   if (full) return say({ library: 'This browser’s storage is full, so your library can’t sync.' });
   const wanted = result.upload || !file || Boolean(known?.waiting);
-  const now = { owner: store.account.id, marks: result.marks, sum: file?.md5Checksum, waiting: wanted };
+  const now = { owner, marks: result.marks, sum: file?.md5Checksum, waiting: wanted };
   if (!keep(MARKS, now)) { full = true; return say({ library: 'This browser’s storage is full, so your library can’t sync.' }); }
   if (wanted) {
     const used = Object.fromEntries([...all.plays.values()].map(([id]) => [id, songs[id]]).filter(([, song]) => song));

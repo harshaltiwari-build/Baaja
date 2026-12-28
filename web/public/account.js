@@ -78,7 +78,7 @@ export const accountPage = async () => {
   if (result) history.replaceState(null, '', '/account');
   if (result === 'ok') {
     found = null;
-    await arrive().then(() => { syncNow(true); }, (error) => { problem = signedIn() || store.account ? error.message : 'Your browser didn’t keep the sign-in. Allow cookies for this site and try again.'; });
+    await arrive().then(() => { syncNow(true); }, (error) => { problem = !error.ended ? error.message : 'Your browser didn’t keep the sign-in. Allow cookies for this site and try again.'; });
   }
 
   const who = store.account;
@@ -89,7 +89,7 @@ export const accountPage = async () => {
       h('a', { class: 'pill primary large', href: '/auth/google' }, icon('person'), who ? 'Sign in again' : 'Sign in with Google'),
       problem && h('p', { class: 'problem', role: 'status' }, problem),
       h('ul', { class: 'steps' }, h('li', {}, 'Baaja can only look at YouTube. It can’t change, post or delete anything there.'), h('li', {}, 'You sign in on Google’s own page, so Baaja never sees your password.'), h('li', {}, 'Your library is saved in Baaja’s own hidden folder in your Google Drive. Baaja can’t see your other files. ', h('a', { href: '/privacy' }, 'Privacy'))),
-      HISTORY(), who && button('Forget this account', async () => { await signOut(); refresh(); }, { kind: 'small' })];
+      HISTORY(), who && button('Forget this account', async () => { try { await signOut(); } catch (error) { return toast(error.message); } refresh(); }, { kind: 'small' })];
   }
   drawStatus();
   const more = h('div', {}, h('p', { class: 'quiet note' }, 'Looking at the artists you follow…'));
@@ -107,7 +107,7 @@ export const accountPage = async () => {
   };
   showMore();
   return [title,
-    h('div', { class: 'head note' }, picture({ type: 'artist', title: who.name, thumb: who.thumb }, 'mini'), h('p', { class: 'lead' }, who.name), button('Sign out', async () => { found = null; await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, { kind: 'small' })),
+    h('div', { class: 'head note' }, picture({ type: 'artist', title: who.name, thumb: who.thumb }, 'mini'), h('p', { class: 'lead' }, who.name), button('Sign out', async () => { try { await signOut(); } catch (error) { return toast(error.message); } found = null; toast('Signed out. Everything stays in this browser.'); refresh(); }, { kind: 'small' })),
     problem && h('p', { class: 'problem' }, problem), status, more, HISTORY()];
 };
 

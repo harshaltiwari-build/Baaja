@@ -1,6 +1,6 @@
 // The person's Google account: their YouTube likes, playlists and artists, and a private folder in their Drive.
 // auth.mjs keeps the sign-in. This page only gets access for an hour at a time, and uses it with Google directly.
-import { store } from './store.js';
+import { onStore, store } from './store.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/';
 const TOPIC = / - Topic$/;
@@ -8,8 +8,10 @@ const MUSIC = '10'; // YouTube's category for music
 const MAX_PAGES = 40;
 export const MOST = MAX_PAGES * 50; // songs read from one playlist
 
-let access = null; // { token, until, scopes }
+let access = null; // { token, until, scopes, owner }
 let asking = null;
+// Another tab may have signed out or switched to another account.
+onStore((what) => { if (what === 'account' && access && access.owner !== store.account?.id) access = null; });
 
 export const signedIn = () => Boolean(store.account?.on);
 export const allows = (what) => Boolean(access?.scopes.includes(SCOPE + what));
@@ -17,18 +19,19 @@ const offline = () => { throw new Error('No connection. Check your internet and 
 const over = () => {
   access = null;
   if (store.account?.on) store.put('account', { ...store.account, on: false });
-  throw new Error('Your sign-in has ended. Sign in again.');
+  throw Object.assign(new Error('Your sign-in has ended. Sign in again.'), { ended: true });
 };
 
 /** Access that works now. */
 export const token = async () => {
   if (access?.until > Date.now()) return access.token;
   asking ??= (async () => {
+    const owner = store.account?.id;
     const response = await fetch('/auth/token', { method: 'POST' }).catch(offline);
     if (response.status === 401) over();
     if (!response.ok) throw new Error('Google is not answering right now. Try again in a minute.');
     const { token: value, seconds: left, scopes } = await response.json();
-    access = { token: value, until: Date.now() + (left - 60) * 1000, scopes };
+    access = { token: value, until: Date.now() + (left - 60) * 1000, scopes, owner };
   })().finally(() => { asking = null; });
   await asking;
   return access.token;
@@ -37,18 +40,32 @@ export const token = async () => {
 /** After coming back from Google's page: remembers whose account it is. */
 export const arrive = async () => {
   access = null;
+  try {
+    await recognise();
+  } catch (error) {
+    // Without this the sign-in would stay open while the page says nobody is signed in.
+    // If even that fails, the account is remembered, so the page keeps offering to forget it.
+    await signOut().catch(() => store.put('account', { id: 'unknown', name: 'your Google account', thumb: null, ...store.account, on: false }));
+    throw error;
+  }
+};
+
+const recognise = async () => {
   await token();
   const { items: [channel] = [] } = allows('youtube.readonly') ? await call('channels', { part: 'snippet', mine: true }) : {};
   // Drive knows who this is even without a YouTube channel, and it is Drive that holds the library.
   const { user } = allows('drive.appdata') ? await google('drive/v3/about?fields=user(permissionId,displayName)').then((r) => (r.ok ? r.json() : Promise.reject(new Error('Google Drive is not answering right now. Sign in again in a minute.')))) : {};
-  store.put('account', { on: true, id: user?.permissionId ?? channel?.id ?? 'unknown', name: channel?.snippet.title ?? user?.displayName ?? 'Your Google account', thumb: channel?.snippet.thumbnails?.default?.url ?? null });
+  const id = user?.permissionId ?? channel?.id ?? 'unknown';
+  access.owner = id;
+  store.put('account', { on: true, id, name: channel?.snippet.title ?? user?.displayName ?? 'Your Google account', thumb: channel?.snippet.thumbnails?.default?.url ?? null });
 };
 
-/** Ends the access, here and at Google. What was copied stays. */
+/** Ends the access, here and at Google. What was copied stays. Throws when the sign-in could not be ended. */
 export const signOut = async () => {
+  const response = await fetch('/auth/signout', { method: 'POST' }).catch(() => null);
+  if (!response?.ok) throw new Error('Could not sign out. Check your internet and try again.');
   access = null;
   store.put('account', null);
-  await fetch('/auth/signout', { method: 'POST' }).catch(() => {});
 };
 
 /** A request to Google as this person. A sign-in that just ran out is renewed once. */

@@ -212,7 +212,7 @@ export const store = {
     return added;
   },
 
-  backup: () => JSON.stringify({ app: 'baaja-web', version: 1, made: new Date().toISOString(), data: { ...data, session: null, account: null } }),
+  backup: () => JSON.stringify({ app: 'baaja-web', version: 1, made: new Date().toISOString(), data: { ...data, session: null, account: null, settings: { ...data.settings, room: null } } }),
   /** Throws when the file is not a Baaja website backup. */
   restore(text) {
     const file = JSON.parse(text);
@@ -221,7 +221,7 @@ export const store = {
       const value = file.data[key];
       if (key === 'session' || key === 'account' || value === undefined || value === null || Array.isArray(value) !== Array.isArray(empty) || typeof value !== 'object') continue;
       const good = (item) => (key === 'searches' ? typeof item === 'string' : item && typeof item === 'object' && (key !== 'playlists' || Array.isArray(item.songs)) && (key !== 'alarms' || Array.isArray(item.days)));
-      write(key, key === 'settings' ? withDefaults(value) : Array.isArray(value) ? value.filter(good) : value);
+      write(key, key === 'settings' ? withDefaults({ ...value, server: data.settings.server, room: data.settings.room }) : Array.isArray(value) ? value.filter(good) : value);
     }
   },
 };

@@ -25,6 +25,8 @@ const need = (value, pattern, name) => {
   return value;
 };
 
+const ASKED = ['id', 'q', 'filter', 'language', 'params', 'token', 'url']; // anything else in the address changes nothing
+
 export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = false } = {}) => {
   const cache = new Map();
   let refusedUntil = 0; // YouTube refuses 'next' to some servers; asking again and again only makes people wait
@@ -173,7 +175,7 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = fa
     }
     if (request.method !== 'GET') return json({ error: 'Only GET is supported' }, 405);
     const [handler, maxAge] = routes[name];
-    const key = `${name}?${url.searchParams}`;
+    const key = JSON.stringify([name, ...ASKED.map((field) => url.searchParams.get(field))]);
     const hit = cache.get(key);
     if (hit && hit.until > Date.now()) return json(hit.body, 200, maxAge);
     try {

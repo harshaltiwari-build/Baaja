@@ -285,7 +285,7 @@ $('account').addEventListener('click', () => openMenu($('account'), [
   !phone.matches && ['Keyboard shortcuts', showShortcuts, 'keys'],
   phone.matches && !installed() && ['Install app', install, 'install'],
   ['Settings', () => go('/settings'), 'gear'],
-  signedIn() && ['Sign out', async () => { await signOut(); toast('Signed out. Everything stays in this browser.'); refresh(); }, 'out'],
+  signedIn() && ['Sign out', async () => { try { await signOut(); } catch (error) { return toast(error.message); } toast('Signed out. Everything stays in this browser.'); refresh(); }, 'out'],
 ]));
 drawAccount();
 const drawHint = () => { box.placeholder = phone.matches ? 'Songs, artists, podcasts' : 'What do you want to play?'; };

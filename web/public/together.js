@@ -1,7 +1,7 @@
 // Listen Together: one person hosts, everyone hears the same song at the same moment. Speaks the phone app's protocol.
 import { player } from './player.js';
 import { store } from './store.js';
-import { decode, encode } from './proto.js';
+import { coverOf, decode, encode } from './proto.js';
 import { refresh } from './nav.js';
 import { button, names, picture, room as roomHook } from './kit.js';
 import { askName, h, icon, phone, toast } from './ui.js';
@@ -23,7 +23,7 @@ const serverNow = () => (offset === null ? null : Date.now() + offset);
 
 const idOf = (song) => song.using?.id ?? song.id; // guests hear the version the host picked
 const toTrack = (song) => ({ id: idOf(song), title: song.title, artist: names(song), album: song.album?.name ?? '', duration: (song.using?.duration || song.duration || 180) * 1000, thumbnail: song.using?.video ? `https://i.ytimg.com/vi/${song.using.id}/mqdefault.jpg` : song.thumb ?? '' });
-const toSong = (t) => ({ type: 'song', id: t.id, title: t.title, artists: t.artist ? [{ name: t.artist, id: null }] : [], album: t.album ? { name: t.album, id: null } : null, duration: Math.round(t.duration / 1000) || null, thumb: t.thumbnail || null });
+const toSong = (t) => ({ type: 'song', id: t.id, title: t.title, artists: t.artist ? [{ name: t.artist, id: null }] : [], album: t.album ? { name: t.album, id: null } : null, duration: Math.round(t.duration / 1000) || null, thumb: coverOf(t.thumbnail) || null });
 
 const ping = () => send('ping', { clientTime: Date.now(), sequence: Date.now() % 1e6 });
 const onPong = ({ clientTime, receivedAt, sentAt }) => {
@@ -118,7 +118,7 @@ const onState = ({ currentTrack, isPlaying, position, lastUpdate, queue, revisio
 
 const enter = ({ code, me, host, token, users }) => {
   Object.assign(state, { step: 'in', code, me, host, users, token: token || state.token, asking: [], ideas: [] });
-  store.set({ room: { code, token: state.token, at: Date.now() } });
+  store.set({ room: { code, token: state.token, at: Date.now(), server: store.settings.server ?? '' } });
   tries = 0;
   revision = 0;
   lastSong = null;
@@ -160,7 +160,7 @@ const on = {
   join_approved: (m) => { enter({ code: m.roomCode, me: m.userId, token: m.sessionToken, host: false, users: m.state?.users ?? [] }); if (m.state) onState(m.state); },
   reconnected: (m) => { enter({ code: m.roomCode, me: m.userId, host: m.isHost, users: m.state?.users ?? [] }); if (!m.isHost && m.state) onState(m.state); },
   join_rejected: () => leave('The host didn’t let you in'),
-  join_request: (m) => { state.asking.push(m); toast(`${m.username} wants to join the room`); },
+  join_request: (m) => { state.asking = [...state.asking.filter((a) => a.userId !== m.userId), m].slice(-30); toast(`${m.username} wants to join the room`); },
   user_joined: (m) => { without(m.userId); state.users.push({ ...m, isConnected: true }); state.asking = state.asking.filter((a) => a.userId !== m.userId); toast(`${m.username} joined`); },
   user_left: (m) => { toast(`${m.username || nameOf(m.userId) || 'Someone'} left`); without(m.userId); },
   user_disconnected: (m) => { state.users = state.users.map((u) => (u.userId === m.userId ? { ...u, isConnected: false } : u)); },
@@ -170,7 +170,7 @@ const on = {
   sync_playback: (m) => { if (!state.host) onSync(m); },
   sync_state: (m) => { if (!state.host) onState(m); },
   buffer_complete: () => { if (!state.host) send('request_sync'); },
-  suggestion_received: (m) => { state.ideas.push(m); toast(`${m.fromUsername} suggested ${m.trackInfo?.title}`); },
+  suggestion_received: (m) => { state.ideas = [...state.ideas, m].slice(-20); toast(`${m.fromUsername} suggested ${m.trackInfo?.title}`); },
   suggestion_approved: (m) => toast(`The host added ${m.trackInfo?.title ?? 'your song'}`),
   suggestion_rejected: () => toast('The host passed on your suggestion'),
   error: (m) => {
@@ -184,9 +184,10 @@ const SILENT = new Set(['pong', 'sync_playback', 'sync_state', 'buffer_complete'
 const connect = (then) => {
   offset = null;
   bestTrip = Infinity;
+  const server = store.settings.server || HERE;
   let mine;
   try {
-    mine = new WebSocket(store.settings.server || HERE);
+    mine = new WebSocket(server);
   } catch {
     return leave('That server address doesn’t work');
   }
@@ -213,7 +214,12 @@ const connect = (then) => {
     if ((state.step !== 'in' && state.step !== 'back') || tries >= 8) return leave('Lost the connection to the room');
     state.step = 'back';
     draw();
-    setTimeout(() => { if (socket === mine) connect(() => send('reconnect', { sessionToken: state.token })); }, Math.min(30_000, 1000 * 2 ** tries++));
+    setTimeout(() => {
+      if (socket !== mine) return;
+      // The room belongs to the server it was opened on.
+      if (server !== (store.settings.server || HERE)) return leave('You changed the room server, so you left the room');
+      connect(() => send('reconnect', { sessionToken: state.token }));
+    }, Math.min(30_000, 1000 * 2 ** tries++));
   };
 };
 
@@ -287,7 +293,7 @@ export const togetherPage = (params) => {
       !state.host && button('Sync now', () => send('request_sync'), { glyph: 'repeat' }), button('Leave room', () => leave('You left the room')))),
     h('p', { class: 'lead' }, state.host ? 'You’re the host. Whatever you play, everyone hears.' : 'The host picks the music. Use ••• on any song to suggest it.'),
     state.asking.length > 0 && h('section', {}, h('h2', {}, 'Wants to join'), h('ul', { class: 'guests' }, state.asking.map((a) => h('li', {}, h('span', { class: 'face' }, a.username[0]?.toUpperCase()), h('span', { class: 'words' }, h('b', {}, a.username)), ...answer('asking', a, () => send('approve_join', { userId: a.userId }), () => send('reject_join', { userId: a.userId, reason: '' })))))),
-    state.ideas.length > 0 && h('section', {}, h('h2', {}, 'Suggestions'), h('ul', { class: 'guests' }, state.ideas.map((s) => h('li', {}, picture({ thumb: s.trackInfo.thumbnail }), h('span', { class: 'words' }, h('b', {}, s.trackInfo.title), h('span', {}, `From ${s.fromUsername}`)), ...answer('ideas', s, () => { send('approve_suggestion', { suggestionId: s.suggestionId }); player.playNext(toSong(s.trackInfo)); }, () => send('reject_suggestion', { suggestionId: s.suggestionId, reason: '' })))))),
+    state.ideas.length > 0 && h('section', {}, h('h2', {}, 'Suggestions'), h('ul', { class: 'guests' }, state.ideas.map((s) => h('li', {}, picture({ thumb: coverOf(s.trackInfo.thumbnail) }), h('span', { class: 'words' }, h('b', {}, s.trackInfo.title), h('span', {}, `From ${s.fromUsername}`)), ...answer('ideas', s, () => { send('approve_suggestion', { suggestionId: s.suggestionId }); player.playNext(toSong(s.trackInfo)); }, () => send('reject_suggestion', { suggestionId: s.suggestionId, reason: '' })))))),
     h('section', {}, h('h2', {}, `In the room (${state.users.length})`), h('ul', { class: 'guests' }, state.users.map(person))),
   ];
 };
@@ -295,7 +301,8 @@ export const togetherPage = (params) => {
 // Coming back within ten minutes puts you back in the room.
 export const resumeRoom = () => {
   const { room } = store.settings;
-  if (!room?.token || Date.now() - room.at > 600_000) return;
+  const age = Date.now() - room?.at;
+  if (!room?.token || !(age >= 0 && age <= 600_000) || (room.server ?? '') !== (store.settings.server ?? '')) return;
   Object.assign(state, { step: 'back', code: room.code, token: room.token });
   connect(() => send('reconnect', { sessionToken: room.token }));
 };

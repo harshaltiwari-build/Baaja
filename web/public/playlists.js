@@ -16,10 +16,11 @@ const lengthOf = (songs) => {
 // ---------- Files and links ----------
 
 const fileName = (name) => name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'playlist';
-const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+// Spreadsheets run text that starts like a formula, so those get a quote mark in front.
+const cell = (value) => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
 
 const exportCsv = ({ name, songs }) => saveFile(`${fileName(name)}.csv`, [['Title', 'Artist', 'Album', 'URL'], ...songs.map((s) => [s.title, names(s), s.album?.name, `https://music.youtube.com/watch?v=${s.id}`])].map((row) => row.map(cell).join(',')).join('\n'), 'text/csv');
-const exportM3u = ({ name, songs }) => saveFile(`${fileName(name)}.m3u`, ['#EXTM3U', ...songs.flatMap((s) => [`#EXTINF:${s.duration ?? -1},${names(s)} - ${s.title}`, `https://music.youtube.com/watch?v=${s.id}`])].join('\n'), 'audio/x-mpegurl');
+const exportM3u = ({ name, songs }) => saveFile(`${fileName(name)}.m3u`, ['#EXTM3U', ...songs.flatMap((s) => [`#EXTINF:${s.duration ?? -1},${names(s)} - ${s.title}`.replace(/[\r\n]+/g, ' '), `https://music.youtube.com/watch?v=${s.id}`])].join('\n'), 'audio/x-mpegurl');
 
 const shareLink = async (p) => {
   const link = `${location.origin}/shared#${await packPlaylist(p)}`;

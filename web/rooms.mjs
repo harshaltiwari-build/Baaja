@@ -1,18 +1,18 @@
 // Listen Together rooms, speaking the phone app's protocol. Rooms live in memory and end with the server.
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { decode, encode } from './public/proto.js';
+import { coverOf, decode, encode } from './public/proto.js';
 
-const MAX = { rooms: 2000, people: 30, queue: 200, bytes: 256 * 1024, perSecond: 40, sockets: 5000, perAddress: 40, ideas: 20 };
+const MAX = { rooms: 2000, people: 30, queue: 200, bytes: 256 * 1024, perSecond: 40, sockets: 5000, perAddress: 40, ideas: 20, roomsPerAddress: 20, waiting: 30, waitingPerAddress: 5 };
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const AWAY = 10 * 60_000; // how long a dropped guest keeps their place
 const EMPTY_ROOM = 2 * 60_000; // how long a room waits when everyone dropped out
 const BUFFER = 8000; // the longest a room waits for slow guests
 
 const clean = (value, max = 200) => String(value ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max);
-const cleanTrack = (t) => (t && clean(t.id, 64) ? {
+const cleanTrack = (t) => (t && clean(t.id, 64) ? Object.freeze({
   id: clean(t.id, 64), title: clean(t.title), artist: clean(t.artist), album: clean(t.album),
-  duration: Math.max(0, Math.min(Number(t.duration) || 0, 864e5)), thumbnail: /^https:\/\//.test(t.thumbnail) ? clean(t.thumbnail, 500) : '', suggestedBy: clean(t.suggestedBy, 24),
-} : null);
+  duration: Math.max(0, Math.min(Number(t.duration) || 0, 864e5)), thumbnail: coverOf(clean(t.thumbnail, 500)), suggestedBy: clean(t.suggestedBy, 24),
+}) : null);
 const cleanQueue = (queue) => queue.slice(0, MAX.queue).map(cleanTrack).filter(Boolean);
 
 export const createRooms = ({ now = Date.now } = {}) => {
@@ -20,10 +20,13 @@ export const createRooms = ({ now = Date.now } = {}) => {
   const seats = new Map(); // session token -> person
 
   const tell = (person, type, value) => person.send?.(encode(type, value));
-  const everyone = (room, type, value, except) => { for (const p of room.people.values()) if (p !== except) tell(p, type, value); };
+  const everyone = (room, type, value, except) => {
+    const bytes = encode(type, value);
+    for (const p of room.people.values()) if (p !== except) p.send?.(bytes);
+  };
   const card = (p) => ({ userId: p.id, username: p.name });
   const position = (room) => (room.playing ? room.position + Math.max(0, now() - room.at) : room.position);
-  const setPlace = (room, place, playing) => { room.position = Math.max(0, Math.round(place)); room.playing = playing; room.at = now(); };
+  const setPlace = (room, place, playing) => { room.position = Number.isFinite(place) ? Math.max(0, Math.round(place)) : 0; room.playing = playing; room.at = now(); };
   const stateOf = (room) => ({
     roomCode: room.code, hostId: room.host.id, users: [...room.people.values()].map((p) => ({ ...card(p), isHost: p === room.host, isConnected: Boolean(p.send) })),
     currentTrack: room.track, isPlaying: room.playing, position: Math.round(position(room)), lastUpdate: now(), volume: 1, queue: room.queue, revision: room.revision,
@@ -105,7 +108,7 @@ export const createRooms = ({ now = Date.now } = {}) => {
     playback_action: act,
     approve_join: ({ room }, m) => {
       const guest = room.waiting.get(m.userId);
-      if (!guest) return;
+      if (!guest || room.people.size >= MAX.people) return;
       room.waiting.delete(guest.id);
       room.people.set(guest.id, guest);
       seats.set(guest.token, guest);
@@ -142,6 +145,8 @@ export const createRooms = ({ now = Date.now } = {}) => {
   const MEMBER = {
     leave_room: drop,
     request_sync: (person) => {
+      if (now() - (person.syncedAt ?? 0) < 250) return;
+      person.syncedAt = now();
       const s = stateOf(person.room);
       tell(person, 'sync_state', { currentTrack: s.currentTrack, isPlaying: s.isPlaying, position: s.position, lastUpdate: s.lastUpdate, queue: s.queue, volume: 1, revision: s.revision });
     },
@@ -162,9 +167,9 @@ export const createRooms = ({ now = Date.now } = {}) => {
     if (type === 'ping') tell(person, 'pong', { clientTime: m.clientTime, receivedAt: at, sentAt: now(), sequence: m.sequence });
     else if (type === 'create_room') {
       drop(person);
-      if (rooms.size >= MAX.rooms) return refuse(person, 'server_full', 'Too many rooms are open. Try again later'), person;
+      if (rooms.size >= MAX.rooms || (person.from && [...rooms.values()].filter((r) => r.from === person.from).length >= MAX.roomsPerAddress)) return refuse(person, 'server_full', 'Too many rooms are open. Try again later'), person;
       seat(person, m.username);
-      const room = { code: code(), host: person, people: new Map([[person.id, person]]), waiting: new Map(), ideas: new Map(), loading: new Set(), buffer: null, empty: null, track: null, queue: [], position: 0, playing: false, at: now(), revision: 0 };
+      const room = { code: code(), from: person.from, host: person, people: new Map([[person.id, person]]), waiting: new Map(), ideas: new Map(), loading: new Set(), buffer: null, empty: null, track: null, queue: [], position: 0, playing: false, at: now(), revision: 0 };
       rooms.set(room.code, room);
       person.room = room;
       seats.set(person.token, person);
@@ -173,7 +178,8 @@ export const createRooms = ({ now = Date.now } = {}) => {
       drop(person);
       const room = rooms.get(clean(m.roomCode, 12).toUpperCase());
       if (!room) return refuse(person, 'room_not_found', 'No room has that code'), person;
-      if (room.people.size + room.waiting.size >= MAX.people) return refuse(person, 'room_full', 'That room is full'), person;
+      const sameDoor = person.from && [...room.waiting.values()].filter((p) => p.from === person.from).length;
+      if (room.people.size >= MAX.people || room.waiting.size >= MAX.waiting || sameDoor >= MAX.waitingPerAddress) return refuse(person, 'room_full', 'That room is full'), person;
       seat(person, m.username);
       person.room = room;
       room.waiting.set(person.id, person);
@@ -238,20 +244,23 @@ export const serveRooms = (server, path, addressOf) => {
   server.on('upgrade', (req, socket) => {
     const key = req.headers['sec-websocket-key'];
     const who = addressOf(req);
+    const turnAway = (status) => { socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`); socket.setTimeout(5000, () => socket.destroy()); };
     socket.on('error', () => socket.destroy());
-    if (req.url.split('?')[0] !== path || !key || req.headers['sec-websocket-version'] !== '13') return socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
-    if (sockets >= MAX.sockets || (open.get(who) ?? 0) >= MAX.perAddress) return socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+    if (req.url.split('?')[0] !== path || !key || req.headers['sec-websocket-version'] !== '13') return turnAway('400 Bad Request');
+    if (sockets >= MAX.sockets || (open.get(who) ?? 0) >= MAX.perAddress) return turnAway('503 Service Unavailable');
     sockets++;
     open.set(who, (open.get(who) ?? 0) + 1);
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64')}\r\n\r\n`);
     socket.setNoDelay(true);
 
+    const reply = (code, bytes) => {
+      // Someone who stopped reading would otherwise fill the server's memory.
+      if (socket.writableLength > 4 * MAX.bytes) return socket.destroy();
+      if (!socket.destroyed) socket.write(frame(code, Buffer.from(bytes)));
+    };
     let person = {
-      send: (bytes) => {
-        // Someone who stopped reading would otherwise fill the server's memory.
-        if (socket.writableLength > 4 * MAX.bytes) return socket.destroy();
-        if (!socket.destroyed) socket.write(frame(2, Buffer.from(bytes)));
-      },
+      from: who,
+      send: (bytes) => reply(2, bytes),
       hangUp: () => stop(1000),
     };
     const mine = person.send;
@@ -284,6 +293,7 @@ export const serveRooms = (server, path, addressOf) => {
         if (size === 126) { if (rest.length < 4) return; size = rest.readUInt16BE(2); from = 4; }
         else if (size === 127) { if (rest.length < 10) return; size = Number(rest.readBigUInt64BE(2)); from = 10; }
         if (!(rest[1] & 128)) return stop(1002);
+        if (op > 7 && (size > 125 || !final)) return stop(1002);
         if (size + partSize > MAX.bytes) return stop(1009);
         if (rest.length < from + 4 + size) return;
         const mask = rest.subarray(from, from + 4);
@@ -293,7 +303,7 @@ export const serveRooms = (server, path, addressOf) => {
         alive = true;
         if (++count > MAX.perSecond) return stop(1008);
         if (op === 8) return stop(1000);
-        if (op === 9) socket.write(frame(10, data));
+        if (op === 9) reply(10, data);
         else if (op === 10) continue;
         else if (op <= 2) {
           parts.push(data);
