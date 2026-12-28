@@ -276,8 +276,9 @@ const cardMenu = (item) => menuButton(`More for ${item.title}`, () => itemAction
 const pageSongs = async (item) => {
   try {
     const songs = (await api('browse', { id: item.id })).sections.flatMap((s) => s.items).filter(isTrack);
-    if (!songs.length) toast('Nothing to play there');
-    return songs;
+    const kept = item.type === 'podcast' ? songs : store.allowed(songs, item.type !== 'artist');
+    if (!kept.length) toast(songs.length ? 'Your filters hide everything there' : 'Nothing to play there');
+    return kept;
   } catch (error) {
     toast(error.message);
   }
@@ -285,10 +286,7 @@ const pageSongs = async (item) => {
 
 /** Plays an album, playlist or podcast without opening it. */
 export const playPage = async (item, shuffle = false) => {
-  const all = await pageSongs(item);
-  // An artist's page also lists videos and covers, so the filters apply there.
-  const kept = item.type === 'artist' ? store.allowed(all ?? []) : [];
-  const songs = kept.length ? kept : all;
+  const songs = await pageSongs(item);
   if (songs?.length) player.play(songs, shuffle ? -1 : 0, { shuffle, from: item.title });
 };
 

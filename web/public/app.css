@@ -157,7 +157,7 @@ abbr { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4
 /* More pages */
 .more { font-weight: 600; font-size: 15px; color: var(--purple); }
 .head .more { margin-left: auto; }
-.more:hover { text-decoration: underline; }
+.more:hover { text-decoration: underline; } .filtered { margin: 14px 0 8px; font-size: 15px; }
 .card { position: relative; }
 .card > a { display: block; border-radius: var(--round); }
 .card a b, .card a > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

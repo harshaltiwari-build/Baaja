@@ -100,7 +100,7 @@ export const settingsPage = () => {
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Languages and artists'), h('span', {}, (store.settings.languages.length ? store.settings.languages : [store.settings.language]).join(', '))), h('a', { class: 'pill small', href: '/welcome' }, 'Change')),
       ...HOME_PARTS.map(([part, label]) => row(`Show ${label.replace(/^[A-Z](?![A-Z]|ouTube)/, (c) => c.toLowerCase())} on Home`, '', h('input', { type: 'checkbox', role: 'switch', checked: !store.settings.homeOff.includes(part), onchange: (e) => store.set({ homeOff: e.target.checked ? store.settings.homeOff.filter((p) => p !== part) : [...store.settings.homeOff, part] }) })))),
     group('Filters and blocks',
-      flag('hideExplicit', 'Hide explicit songs'), flag('hideVideos', 'Hide video songs', 'Keeps album versions only'),
+      flag('hideExplicit', 'Hide explicit songs'), flag('hideVideos', 'Hide video songs', 'In a playlist they stay, and play as the album version'),
       flag('hidePodcasts', 'Hide podcasts'), flag('hideShort', 'Hide short songs', 'Previews and clips under a minute'),
       h('div', { class: 'setting' }, h('span', { class: 'words' }, h('b', {}, 'Left out of suggestions'), h('span', {}, store.aside.length ? `${store.aside.length} song${store.aside.length === 1 ? '' : 's'}` : 'No songs. Use ••• on a song to leave it out')), store.aside.length > 0 && button('Use all again', () => { store.put('aside', []); refresh(); }, { kind: 'small' })),
       listOf('blocked', 'Blocked artists', 'None. Use ••• on a song or artist to block them.'), listOf('hidden', 'Hidden from Home', 'Nothing hidden.')),

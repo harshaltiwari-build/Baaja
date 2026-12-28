@@ -117,10 +117,11 @@ export const store = {
     return songs.filter((s) => !has('aside', s.id) && (!quiet.has(s.id) || has('liked', s.id)));
   },
 
-  /** What the person allows to be suggested: filters, blocked artists and hidden items applied. */
-  allowed(items) {
+  /** What the person allows to be shown: filters, blocked artists and hidden items applied. In a playlist or album they
+   *  open, [opened], video songs stay: they play as the album version, and hit playlists are made of little else. */
+  allowed(items, opened = false) {
     const { hideExplicit, hideVideos, hidePodcasts, hideShort } = data.settings;
-    return items.filter((i) => !(hideExplicit && i.explicit) && !(hideVideos && i.video) && !(hidePodcasts && (i.type === 'podcast' || i.type === 'episode'))
+    return items.filter((i) => !(hideExplicit && i.explicit) && !(hideVideos && !opened && i.video) && !(hidePodcasts && (i.type === 'podcast' || i.type === 'episode'))
       && (!hideShort || !i.duration || i.duration >= 60) && !has('hidden', i.id) && !(i.type === 'artist' && has('blocked', i.id)) && !i.artists?.some((a) => a.id && has('blocked', a.id)));
   },
 

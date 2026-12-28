@@ -93,4 +93,6 @@ test('the filters start on, whatever was saved before they did, and a later choi
   const shown = (settings) => { store.restore(JSON.stringify({ app: 'baaja-web', data: { settings } })); return store.allowed(songs).map((s) => s.id).join(''); };
   assert.equal(shown({ explicit: true, videos: true, podcasts: true, short: true }), 'a');
   assert.equal(shown({ hideExplicit: false, hideVideos: false, hidePodcasts: false, hideShort: false }), 'abcde');
+  shown({});
+  assert.equal(store.allowed(songs, true).map((s) => s.id).join(''), 'ac', 'an opened playlist keeps its video songs');
 });

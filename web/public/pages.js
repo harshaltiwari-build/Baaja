@@ -292,8 +292,11 @@ export const browsePage = async (id, query) => {
   if (id.startsWith('FEmusic') || id.startsWith('MPAD')) return [h('h1', {}, data.title || 'Browse'), ...data.sections.map(section)];
 
   const first = data.sections.find((s) => s.items.some(isTrack));
-  const songs = first?.items.filter(isTrack) ?? [];
   const isShow = id.startsWith('MPSP');
+  let hidden = 0;
+  // A podcast someone opens is what they came for, whatever the filters say.
+  const allowed = (items) => { const all = items.filter(isTrack); const kept = isShow ? all : store.allowed(all, !isArtist); hidden += all.length - kept.length; return kept; };
+  const songs = allowed(first?.items ?? []);
   const item = { type: isArtist ? 'artist' : isShow ? 'podcast' : id.startsWith('MPRE') ? 'album' : 'playlist', id, title: data.title, subtitle: data.subtitle, thumb: data.thumb ?? songs[0]?.thumb };
   const top = hero({ ...data, thumb: item.thumb, type: item.type }, ...(songs.length ? playButtons(() => songs, data.title) : []),
     isArtist
@@ -306,14 +309,18 @@ export const browsePage = async (id, query) => {
   const numbered = id.startsWith('MPRE');
   const addRows = (from) => { for (let i = from; i < songs.length; i++) list.append(songRow(songs, i, { number: numbered, from: data.title })); };
   addRows(0);
+  const note = h('p', { class: 'quiet filtered' });
+  const count = () => { note.hidden = !hidden; note.replaceChildren(`${hidden} song${hidden === 1 ? ' is' : 's are'} hidden by your filters. `, h('a', { class: 'more', href: '/settings' }, 'Settings')); };
+  count();
   let token = first?.more;
   const more = button('Show more songs', async () => {
     more.disabled = true;
     try {
       const page = await api('more', { token });
       const from = songs.length;
-      songs.push(...page.items.filter(isTrack));
+      songs.push(...allowed(page.items));
       addRows(from);
+      count();
       token = page.more;
       more.hidden = !token;
       markCurrent();
@@ -322,7 +329,7 @@ export const browsePage = async (id, query) => {
     }
     more.disabled = false;
   }, { hidden: !token });
-  return [top, list, more, ...data.sections.filter((s) => s !== first).map(section)];
+  return [top, note, list, more, ...data.sections.filter((s) => s !== first).map(section)];
 };
 
 // ---------- Behind the song ----------
