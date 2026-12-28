@@ -12,7 +12,7 @@ import { drawLibrary, drawSide, markPage } from './mine.js';
 import { toggleMini } from './mini.js';
 import { go, onShow, refresh } from './nav.js';
 import { drawLike, leaveFull, onSong, sheetBack, startNowPlaying, toggleFull, togglePanel } from './nowplaying.js';
-import { browsePage, explorePage, homePage, moodsPage, newPage, podcastsPage, searchPage, songPage, welcomePage } from './pages.js';
+import { browsePage, explorePage, homePage, moodsPage, newPage, podcastsPage, releasesPage, searchPage, songPage, welcomePage } from './pages.js';
 import { playlistPage, sharedPage } from './playlists.js';
 import { settingsPage } from './settings.js';
 import { resumeRoom, togetherPage } from './together.js';
@@ -76,6 +76,7 @@ const PAGES = {
   moods: ['Moods and genres', moodsPage],
   podcasts: ['Podcasts', podcastsPage],
   new: ['New for you', newPage],
+  releases: ['New releases', releasesPage],
   shared: ['', sharedPage],
   search: ['Search', (_, query) => searchPage(query)],
   library: ['Library', (_, query) => libraryPage(query)],

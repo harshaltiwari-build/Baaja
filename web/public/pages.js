@@ -1,16 +1,17 @@
 // Home, explore, search and everything that comes from YouTube Music.
 import { related } from './similar.js';
 import { api, player } from './player.js';
+import { newReleases } from './releases.js';
 import { store } from './store.js';
 import { iconPath, install, installed } from './install.js';
 import { browsePath, go, refresh } from './nav.js';
-import { button, card, chips, empty, hero, heading, isTrack, markCurrent, picture, playButtons, playPage, radio, section, share, songList, songRow, songTable } from './kit.js';
+import { button, card, chips, empty, hero, heading, isTrack, markCurrent, menuButton, picture, playButtons, playPage, radio, section, share, songActions, songRow } from './kit.js';
 import { clock, h, icon, phone, toast } from './ui.js';
 
 export const LANGUAGES = ['Hindi', 'Punjabi', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Bengali', 'Kannada', 'Bhojpuri', 'Malayalam', 'Urdu', 'English'];
 const FILTERS = [['', 'All'], ['songs', 'Songs'], ['videos', 'Videos'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists'], ['podcasts', 'Podcasts'], ['episodes', 'Episodes']];
 /** Home sections people can switch off in Settings. */
-export const HOME_PARTS = [['moods', 'Moods'], ['dial', 'Speed dial'], ['again', 'Listen again'], ['artists', 'Your artists'], ['because', 'Because you listened to'], ['mix', 'Artist mixes'], ['language', 'Songs in your language'], ['shelves', 'YouTube Music shelves']];
+export const HOME_PARTS = [['moods', 'Moods'], ['dial', 'Speed dial'], ['fresh', 'New releases'], ['again', 'Listen again'], ['artists', 'Your artists'], ['because', 'Because you listened to'], ['mix', 'Artist mixes'], ['language', 'Songs in your language'], ['shelves', 'YouTube Music shelves']];
 
 const quiet = (job) => job.catch(() => null);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -56,6 +57,36 @@ const because = async () => {
   const song = any(store.tasted(store.recent.filter((s) => s.type === 'song')).slice(0, 8));
   if (!song) return null;
   return (await related(song)).slice(0, 2).map((s, i) => section({ ...s, title: i ? `More for fans of ${song.title}` : `Because you listened to ${song.title}`, limit: 12 }));
+};
+
+const RELEASES = '/releases';
+const releaseCard = (item, at, all) => {
+  const badge = item.isNew && h('em', {}, 'New');
+  if (item.type !== 'song') { const el = card(item); if (badge) el.append(badge); return el; }
+  const songs = all.filter((i) => i.type === 'song');
+  return h('div', { class: 'card', data: { song: item.id } },
+    h('button', { type: 'button', class: 'songface', 'aria-label': `Play ${item.title}`, onclick: () => (player.song?.id === item.id ? player.toggle() : player.play(songs, songs.indexOf(item), { from: 'New releases' })) },
+      picture(item), h('b', {}, item.title), h('span', {}, item.artists.map((a) => a.name).join(', ')), h('i', { class: 'go quick' }, icon('play'))),
+    badge, menuButton(`More for ${item.title}`, () => songActions(item)));
+};
+// The row keeps its place while it loads, so nothing below it jumps.
+const freshRow = () => {
+  const row = h('section', {}, heading('New releases', h('a', { class: 'more', href: RELEASES }, h('span', {}, 'See all'), icon('forward'))), h('div', { class: 'shelf empty-shelf' }, Array.from({ length: 8 }, () => h('div', { class: 'card' }, h('span', { class: 'art' }), h('b', {}, '\u00a0'), h('span', {}, '\u00a0')))));
+  quiet(newReleases()).then((found) => {
+    if (!found?.length) return row.remove();
+    row.lastElementChild.replaceWith(h('div', { class: 'shelf' }, found.slice(0, phone.matches ? 12 : 8).map(releaseCard)));
+    markCurrent();
+  });
+  return row;
+};
+
+export const releasesPage = async () => {
+  const found = await newReleases();
+  const songs = found.filter((i) => i.type === 'song');
+  if (!found.length) return [h('h1', {}, 'New releases'), empty('New music isn’t loading', 'YouTube Music isn’t answering right now. Try again in a minute.')];
+  return [h('h1', {}, 'New releases'), h('p', { class: 'lead' }, store.account?.on ? 'New music that goes with what you play and like.' : 'New music in your languages.'),
+    h('div', { class: 'links' }, songs.length > 0 && button('Play all', () => player.play(songs, 0, { shuffle: false, from: 'New releases' }), { glyph: 'play', kind: 'primary' }), h('a', { class: 'pill', href: '/welcome' }, 'Change languages'), h('a', { class: 'pill', href: browsePath('FEmusic_new_releases_albums') }, 'All albums and singles')),
+    h('section', {}, h('div', { class: 'shelf tiles' }, found.map(releaseCard)))];
 };
 
 const artistMixes = () => h('section', {}, heading('Artist mixes'), h('div', { class: 'shelf' }, store.artists.slice(0, 8).map((a) =>
@@ -110,6 +141,7 @@ export const homePage = async () => {
       button('Install', install, { kind: 'small primary' }), h('button', { type: 'button', class: 'plain', 'aria-label': 'Hide this', onclick: () => { store.set({ installCard: false }); refresh(); } }, icon('close'))),
     !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
     on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
+    on('fresh') && freshRow(),
     on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12), own: true }),
     on('artists') && store.artists.length > 0 && h('section', {}, heading('Your artists', h('a', { class: 'more', href: '/library?show=artists' }, 'See all')), h('div', { class: 'faces' }, store.artists.slice(0, 12).map((a) => h('a', { href: browsePath(a.id) }, picture(a), a.title)))),
     on('because') && store.recent.length > 0 && later(because),
@@ -195,8 +227,8 @@ const moodTiles = (moods) => h('div', { class: 'moods' }, moods.map((m) => {
 }));
 
 export const explorePage = async () => {
-  const [moods, charts, fresh] = await Promise.all([api('moods'), quiet(api('browse', { id: 'FEmusic_charts' })), quiet(api('browse', { id: 'FEmusic_new_releases_albums' }))]);
-  const thumbs = (page) => [...new Set(page?.sections.flatMap((s) => s.items).map((i) => i.thumb).filter(Boolean))];
+  const [moods, charts, fresh] = await Promise.all([api('moods'), quiet(api('browse', { id: 'FEmusic_charts' })), quiet(newReleases())]);
+  const thumbs = (page) => [...new Set((page?.sections?.flatMap((s) => s.items) ?? page ?? []).map((i) => i.thumb).filter(Boolean))];
   if (phone.matches) {
     return [
       h('h1', {}, 'Explore'),
@@ -204,7 +236,7 @@ export const explorePage = async () => {
       h('section', {}, heading('Moods & genres', h('a', { class: 'more', href: '/moods' }, 'See all')), moodTiles(moods.groups[0].moods.slice(0, 8))),
       h('div', { class: 'features' },
         feature('Top charts this week', 'Trending songs and videos', 'Charts', browsePath('FEmusic_charts'), thumbs(charts)),
-        feature('New releases', 'Fresh albums and singles', 'New', browsePath('FEmusic_new_releases_albums'), thumbs(fresh)),
+        feature('New releases', 'Fresh music in your languages', 'New', RELEASES, thumbs(fresh)),
         !store.settings.hidePodcasts && feature('Podcasts', 'Popular shows and episodes', 'Listen', '/podcasts', []),
         feature('Antakshari', 'The song game, for two or more teams', 'Play', '/antakshari', [])),
     ];
@@ -214,7 +246,7 @@ export const explorePage = async () => {
     store.searches.length > 0 && h('div', { class: 'chips' }, store.searches.slice(0, 10).map((q) => h('a', { class: 'chip', href: `/search?${new URLSearchParams({ q })}` }, q)), button('Clear', () => { store.put('searches', []); refresh(); }, { kind: 'small' })),
     h('div', { class: 'features' },
       feature('Top charts', 'What India is playing now', 'Charts', browsePath('FEmusic_charts'), thumbs(charts)),
-      feature('New releases', 'Albums and singles out this week', 'New', browsePath('FEmusic_new_releases_albums'), thumbs(fresh)),
+      feature('New releases', 'Fresh music in your languages', 'New', RELEASES, thumbs(fresh)),
       !store.settings.hidePodcasts && feature('Podcasts', 'Popular shows and episodes', 'Listen', '/podcasts', []),
       feature('Antakshari', 'The song game, for two or more teams', 'Play', '/antakshari', [])),
     ...moods.groups.map((g) => h('section', {}, heading(g.title), moodTiles(g.moods))),

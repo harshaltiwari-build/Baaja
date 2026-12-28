@@ -175,7 +175,9 @@ abbr { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4
 .dial.surprise { background: var(--yellow); color: var(--ink); font-weight: 600; font-size: 15px; } .dial.surprise .icon { width: 30px; height: 30px; margin-left: 14px; stroke-width: 2.6; }
 .quick { position: absolute; right: 10px; top: 0; display: grid; place-items: center; width: 44px; height: 44px; margin-top: calc(100cqw - 56px); padding: 0; border: 2.5px solid var(--line); border-radius: 50%; background: #7b4dff; color: #fff; box-shadow: var(--shadow); opacity: 0; translate: 0 6px; transition: opacity .12s, translate .12s; }
 .card:has(.quick) { container-type: inline-size; }
-.card:hover .quick, .quick:focus-visible { opacity: 1; translate: 0 0; } @media (hover: none) { .quick { display: none; } }
+.songface { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--round); background: none; text-align: left; font: inherit; color: inherit; } .songface b, .songface > span:not(.art) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .songface > span:not(.art) { color: var(--quiet); font-size: 14px; margin-top: 3px; } .songface .quick { inset: 0 10px auto auto; } .card.current b { color: var(--purple); }
+.card > em { position: absolute; top: 10px; left: 10px; padding: 1px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--yellow); color: var(--ink); font-size: 13px; font-weight: 700; font-style: normal; pointer-events: none; } .empty-shelf .card { opacity: .5; }
+.card:hover .quick, .quick:focus-visible, .songface:focus-visible .quick, .card.current .quick { opacity: 1; translate: 0 0; } @media (hover: none) { .quick { display: none; } }
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 20px 14px; }
 .faces > * { align-items: center; padding: 0; border: 0; background: none; text-align: center; font-size: 15px; font-weight: 500; }
 .faces .art { width: 92px; margin: 0 auto 8px; border-width: 3px; border-radius: 50%; }

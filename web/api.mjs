@@ -1,6 +1,7 @@
 // The /api routes as one Request -> Response function, so it runs on Node or any edge host.
 import { parseLink, readPlaylist } from './importer.mjs';
 import { recognize } from './recognize.mjs';
+import { NEW_MUSIC } from './releases.mjs';
 import { parseBrowse, parseHome, parseLyrics, parseMoods, parseMore, parseRadio, parseRelated, parseSearch, parseSuggest, parseTabId } from './youtube.mjs';
 
 const FILTERS = {
@@ -12,7 +13,7 @@ const FILTERS = {
   podcasts: 'EgWKAQJQAWoOEBEQEBAEEAMQChAVEAk%3D',
   episodes: 'EgWKAQJIAWoOEBEQEBAEEAMQChAVEAk%3D',
 };
-const LANGUAGES = ['Hindi', 'Punjabi', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Bengali', 'Kannada', 'Bhojpuri', 'Malayalam', 'Urdu', 'English'];
+const LANGUAGES = Object.keys(NEW_MUSIC);
 const MAX_CACHED = 500;
 
 const clientVersion = () => `1.${new Date(Date.now() - 864e5).toISOString().slice(0, 10).replaceAll('-', '')}.01.00`;
@@ -79,11 +80,35 @@ export const createApi = ({ fetch = globalThis.fetch, region = 'IN', google = fa
     return { sections };
   };
 
+  const freshIn = async (language) => {
+    const { id, fresh } = NEW_MUSIC[language];
+    const { sections } = parseBrowse(await youtube('browse', { browseId: `VL${id}` }));
+    return { fresh, items: sections[0]?.items.filter((i) => i.type === 'song') ?? [] };
+  };
+
+  // Who sings the new music of each language, so a page can tell which languages someone listens to.
+  const singers = async () => {
+    const out = {};
+    const waiting = [...LANGUAGES];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let language = waiting.shift(); language; language = waiting.shift()) {
+        const { items } = await freshIn(language);
+        out[language] = [...new Set(items.flatMap((s) => s.artists.map((a) => a.name.trim().toLowerCase())))];
+      }
+    }));
+    return { singers: out };
+  };
+
   // [handler, how many seconds the answer stays fresh]
   const routes = {
     recognize: [],
     config: [() => ({ google }), 300],
     home: [(p) => home(LANGUAGES.includes(p.get('language')) ? p.get('language') : 'Hindi'), 1800],
+    fresh: [(p) => {
+      if (!LANGUAGES.includes(p.get('language'))) throw new BadRequest('This link or search is not valid (language)');
+      return freshIn(p.get('language'));
+    }, 3600],
+    singers: [singers, 86_400],
     search: [(p) => {
       const filter = p.get('filter');
       if (filter) need(filter, /^(songs|videos|albums|artists|playlists|podcasts|episodes)$/, 'filter');
