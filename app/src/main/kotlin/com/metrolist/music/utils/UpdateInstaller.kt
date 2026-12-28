@@ -52,7 +52,7 @@ class UpdateInstaller(
             fail("No download for this build")
             return
         }
-        if (ALLOWED_PREFIXES.none { asset.downloadUrl.startsWith(it) }) {
+        if (!asset.downloadUrl.startsWith(ALLOWED_PREFIX)) {
             fail("Unexpected download address")
             return
         }
@@ -170,11 +170,6 @@ class UpdateInstaller(
     }
 
     private companion object {
-        // Baaja's repository moved to a new GitHub username; GitHub reports download links under the new name.
-        val ALLOWED_PREFIXES =
-            listOf(
-                "https://github.com/harshaltiwari-build/Baaja/releases/download/",
-                "https://github.com/harshaltiwari47-dot/Baaja/releases/download/",
-            )
+        const val ALLOWED_PREFIX = "https://github.com/harshaltiwari-build/Baaja/releases/download/"
     }
 }
