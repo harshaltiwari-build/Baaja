@@ -2,6 +2,8 @@
 # Baaja 1.5.8
 Small safety fixes.
 
+- Backup files no longer contain your YouTube Music sign-in. Backups made before 1.5.8 still do, so keep those private or delete them
+- Restoring a backup never changes the account on your phone
 - On Android 11 and older, your YouTube Music sign-in and settings now stay on your phone and are left out of cloud backups
 - Updates are only downloaded from Baaja's current GitHub page
 - Updated a library that had a known low-risk problem
