@@ -12,7 +12,7 @@ const DEFAULTS = {
   form: 'music', similar: true, noDuplicates: false, keepQueue: true, skipBroken: true, seekStep: 10, rate: 1, wavy: true, motion: true,
   sponsor: false, history: true, searchHistory: true,
   fade: true, romanize: true, lyricSize: 100, lyricTap: true, lyricFollow: true, homeOff: [], room: null, server: '',
-  libSort: 'recent', libView: 'list', slimSide: false, installCard: true, slimRows: false,
+  libSort: 'recent', libView: 'list', slimSide: false, installCard: true, appIcon: 'original', slimRows: false,
 };
 // Full is as loud as the device is set. It used to start at 80, saved as `volume` whether or not anyone chose it.
 // The filters started out off, under the names left out here.
@@ -21,7 +21,9 @@ const MAX_PLAYS = 6000;
 
 const read = (key, fallback) => {
   try {
-    return JSON.parse(localStorage.getItem(`baaja.${key}`)) ?? fallback;
+    const saved = JSON.parse(localStorage.getItem(`baaja.${key}`)) ?? fallback;
+    // Something of another kind would stop the app from opening every time.
+    return typeof saved === 'object' && (!fallback || Array.isArray(saved) === Array.isArray(fallback)) ? saved : fallback;
   } catch {
     return fallback;
   }

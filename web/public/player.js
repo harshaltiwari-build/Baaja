@@ -10,11 +10,17 @@ const UNSTARTED = -1;
 const CUED = 5;
 const MAX_FAILURES = 3;
 
+const WAKING = 12; // tries, five seconds apart
 export const api = async (path, params = {}) => {
-  const response = await fetch(`/api/${path}?${new URLSearchParams(params)}`).catch(() => { throw new Error('No connection. Check your internet and try again.'); });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? 'Something went wrong');
-  return body;
+  for (let tries = 1; ; tries++) {
+    const response = await fetch(`/api/${path}?${new URLSearchParams(params)}`).catch(() => { throw new Error('No connection. Check your internet and try again.'); });
+    const body = await response.json().catch(() => null);
+    if (body && !response.ok) throw new Error(body.error ?? 'Something went wrong');
+    if (body) return body;
+    // Not Baaja's answer but the host's own page: the server is still starting.
+    if (tries === WAKING) throw new Error('Baaja’s server is not answering. Try again in a minute.');
+    await new Promise((done) => setTimeout(done, 5000));
+  }
 };
 
 // Parts of a video that aren't music, from the SponsorBlock community. Only four letters of a hash are sent,

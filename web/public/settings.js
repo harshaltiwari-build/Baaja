@@ -1,7 +1,7 @@
 // Settings, grouped like the phone app: listening, your music, app.
 import { player } from './player.js';
 import { store } from './store.js';
-import { install, installed } from './install.js';
+import { iconPicker, install, installed } from './install.js';
 import { refresh } from './nav.js';
 import { button, heading, picture } from './kit.js';
 import { HOME_PARTS } from './pages.js';
@@ -78,7 +78,8 @@ export const settingsPage = () => {
       pick('theme', 'Theme', '', [[null, 'Same as device'], ['light', 'Light'], ['dark', 'Dark']], retheme),
       flag('black', 'Pure black', 'Makes the dark theme fully black', { after: retheme }),
       flag('motion', 'Animations', 'Pages, buttons and lists move. Off when your device asks for less movement', { after: retheme }),
-      flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme })),
+      flag('wavy', 'Wavy progress', 'The progress line moves while music plays', { after: retheme }),
+      h('div', { class: 'setting icon-setting' }, h('span', { class: 'words' }, h('b', {}, 'App icon'), h('span', {}, installed() ? 'To change the installed app’s icon, pick one, then remove Baaja and install it again. Signed in, your library comes back by itself' : 'Used when you install Baaja')), iconPicker())),
     group('Playback',
       pick('rate', 'Speed', '', [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => [r, `${r}×`]), (r) => player.setRate(r)),
       pick('seekStep', 'Seek step', 'How far the arrow keys jump', [5, 10, 15, 30].map((s) => [s, `${s} seconds`])),

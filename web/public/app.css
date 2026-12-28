@@ -143,6 +143,7 @@ abbr { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4
 .tools { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
 .empty { max-width: 480px; margin: 9vh auto; text-align: center; display: grid; gap: 12px; justify-items: center; }
 .empty p { color: var(--quiet); font-size: 17px; }
+.loading p { grid-column: 1 / -1; margin: 0; color: var(--quiet); }
 .loading { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 24px 20px; margin-top: 60px; }
 .loading i { aspect-ratio: 1; border-radius: var(--round); background: var(--hover); animation: breathe 1.2s ease-in-out infinite alternate; }
 @keyframes breathe { to { opacity: .4; } }
@@ -446,3 +447,13 @@ input[type="range"]::-webkit-slider-thumb { transition: scale .2s var(--spring);
 
 [data-still] *, [data-still] ::before, [data-still] ::after, [data-still] ::backdrop { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
+
+/* Installing, and the app's icons */
+.get { margin-top: 0 !important; display: flex; align-items: center; gap: 32px; padding: 32px; border: 2.5px solid var(--line); border-radius: 28px; box-shadow: var(--shadow); background: var(--soft); }
+.get img { flex: none; width: 148px; height: 148px; border-radius: 34px; } .get > div { min-width: 0; } .get .lead { margin-top: 6px; } .get .pill.large { margin: 20px 0 0; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 16px 20px; margin: 28px 4px 34px; } .points li { display: flex; gap: 12px; } .points .icon { flex: none; color: var(--purple); } .points span { color: var(--quiet); } .points b { display: block; color: var(--text); }
+.icons { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 34px; } .icons label { position: relative; display: grid; justify-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.icons input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .icons img { width: 72px; height: 72px; border-radius: 17px; box-shadow: 0 0 0 1px var(--hover); transition: translate .2s var(--spring); }
+.icons :hover > img { translate: 0 -2px; } .icons input:checked + img { box-shadow: 0 0 0 3px var(--page), 0 0 0 6px var(--purple); } .icons input:focus-visible + img { outline: 3px solid var(--text); outline-offset: 7px; }
+.setting.icon-setting { display: grid; gap: 14px; padding-bottom: 18px; } .setting .icons { margin: 0; padding: 6px; }
+.boxes h3 { font-size: 19px; margin: 0 0 10px; } .more-ways { margin: 8px 0 28px; } .more-ways summary { width: max-content; padding: 10px 4px; font-weight: 600; cursor: pointer; } .more-ways .boxes { margin: 12px 0; }

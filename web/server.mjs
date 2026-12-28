@@ -1,6 +1,7 @@
 // Serves the site and its /api. No packages needed: `node server.mjs`, then open http://localhost:4173
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApi } from './api.mjs';
@@ -25,8 +26,16 @@ const TYPES = {
   '.svg': 'image/svg+xml',
 };
 
+// Names this exact set of files, so a saved copy of the app knows when there is a newer one.
+const fingerprint = createHash('sha256');
+for (const file of (await readdir(ROOT, { recursive: true })).sort()) if (extname(file)) fingerprint.update(file).update(await readFile(join(ROOT, file)));
+const VERSION = fingerprint.digest('hex').slice(0, 12);
+
 // YouTube's player refuses to start without a referrer, so it must not be stripped.
 const HEADERS = {
+  'X-Baaja': VERSION,
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Cross-Origin-Opener-Policy': 'same-origin',
   'Content-Security-Policy': [
     "default-src 'self'",
     "script-src 'self' https://www.youtube.com",
@@ -72,12 +81,15 @@ const readBody = async (req) => {
 };
 
 const sendFile = async (res, path, head) => {
-  const file = normalize(join(ROOT, path));
+  const icon = path.match(/^\/manifest-(ink|light|sunset|ocean)\.webmanifest$/)?.[1];
+  const file = normalize(join(ROOT, icon ? 'manifest.webmanifest' : path));
   const inside = file.startsWith(ROOT + sep) && (await stat(file).catch(() => null))?.isFile();
   // Pages like /library exist only in the browser, so any unknown path without an extension gets the app.
   if (!inside && extname(path)) return res.writeHead(404, HEADERS).end('Not found');
   const target = inside ? file : join(ROOT, 'index.html');
-  const body = await readFile(target);
+  let body = await readFile(target);
+  if (icon) body = body.toString().replaceAll('"/icons/', `"/icons/${icon}/`);
+  if (path === '/sw.js') body = body.toString().replace('__VERSION__', VERSION);
   res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[extname(target)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(head ? undefined : body);
 };
 

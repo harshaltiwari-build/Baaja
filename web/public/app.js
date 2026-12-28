@@ -4,7 +4,7 @@ import { onStore, store } from './store.js';
 import { accountPage, privacyPage } from './account.js';
 import { startSync } from './sync.js';
 import { antakshariPage } from './antakshari.js';
-import { canAsk, install, installed } from './install.js';
+import { canAsk, iconPath, iconPicker, install, installed } from './install.js';
 import { drawRows, empty, like, markCurrent, picture } from './kit.js';
 import { historyPage, importPage, libraryPage, likedPage, recapPage, statsPage, topPage } from './library.js';
 import { heardPage, listenPage } from './listen.js';
@@ -24,25 +24,47 @@ const $ = (id) => document.getElementById(id);
 const main = $('main');
 const RELEASES = 'https://github.com/harshaltiwari-build/Baaja/releases/latest';
 
-const loading = () => h('div', { class: 'loading', role: 'status', 'aria-label': 'Loading' }, Array.from({ length: 8 }, () => h('i')));
+const loading = () => h('div', { class: 'loading', role: 'status', 'aria-label': 'Loading' }, h('p', { hidden: true }, 'Waking Baaja up. The first open after a break can take a minute.'), Array.from({ length: 8 }, () => h('i')));
+const SLOW = 4000; // when a wait needs explaining
 
 // ---------- Install ----------
 
-const steps = (title, lines) => h('div', { class: 'box' }, h('h2', {}, title), h('ol', {}, lines.map((l) => h('li', {}, l))));
+const HOW = {
+  chrome: ['Chrome', ['Open the ⋮ menu at the top right.', 'Click Cast, save and share, then Install page as app.', 'Click Install.']],
+  edge: ['Edge', ['Open the ⋯ menu at the top right.', 'Click More tools, then Apps, then Install this site as an app.', 'Click Install.']],
+  safari: ['Safari on Mac', ['Open the File menu.', 'Click Add to Dock, then Add.']],
+  iphone: ['iPhone and iPad', ['Tap the Share button.', 'Tap Add to Home Screen, then Add.']],
+  android: ['Android', ['Open the ⋮ menu at the top right.', 'Tap Add to Home screen, then Install.']],
+};
+const browser = () => {
+  const { userAgent: ua, maxTouchPoints: touch } = navigator;
+  if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'iphone';
+  if (/Android/.test(ua)) return 'android';
+  if (/Edg\//.test(ua)) return 'edge';
+  return /Chrome\//.test(ua) ? 'chrome' : /Safari\//.test(ua) ? 'safari' : null;
+};
+const steps = ([title, lines]) => h('div', { class: 'box' }, h('h3', {}, title), h('ol', {}, lines.map((l) => h('li', {}, l))));
 
 const installPage = () => {
-  if (installed()) return [h('h1', {}, 'Baaja is installed'), h('p', { class: 'lead' }, `You’re using the app now. ${phone.matches ? 'Its icon is with your other apps.' : 'Find it in Launchpad on a Mac, or the Start menu on Windows.'}`)];
+  const mine = browser();
+  const done = installed();
+  const others = Object.keys(HOW).filter((key) => key !== mine).map((key) => steps(HOW[key]));
+  const point = (glyph, title, text) => h('li', {}, icon(glyph), h('span', {}, h('b', {}, title), text));
   return [
-    h('h1', {}, 'Get the Baaja app'),
-    h('p', { class: 'lead' }, phone.matches ? 'It opens full screen from its own icon. Nothing to download.' : 'It opens in its own window with its own icon, on Mac and Windows. Nothing to download.'),
-    canAsk() && h('button', { type: 'button', class: 'pill primary large', onclick: install }, icon('install'), 'Install Baaja'),
-    phone.matches ? h('div', { class: 'boxes' },
-      steps('iPhone (Safari)', ['Tap the Share button.', 'Tap Add to Home Screen, then Add.']),
-      steps('Android (Chrome)', ['Tap the ⋮ menu at the top right.', 'Tap Add to Home screen, then Install.'])) : h('div', { class: 'boxes' },
-      steps('Chrome (Mac or Windows)', ['Click the install icon at the right end of the address bar.', 'Click Install.']),
-      steps('Edge (Windows)', ['Click the app icon at the right end of the address bar.', 'Click Install, then choose to pin it to the taskbar.']),
-      steps('Safari (Mac)', ['Open the File menu.', 'Click Add to Dock, then Add.'])),
-    h('div', { class: 'box phone' }, icon('phone'), h('p', {}, 'On an Android phone, use the ', h('a', { href: RELEASES, target: '_blank', rel: 'noopener' }, 'Baaja Android app'), ' instead.')),
+    h('section', { class: 'get' },
+      h('img', { src: iconPath(), alt: '', width: 148, height: 148, data: { appIcon: '' } }),
+      h('div', {},
+        h('h1', {}, done ? 'Baaja is installed' : 'Get the Baaja app'),
+        h('p', { class: 'lead' }, done ? `You’re using the app now. ${phone.matches ? 'Its icon is with your other apps.' : 'Find it in Launchpad on a Mac, or the Start menu on Windows.'}` : 'Your music in its own window, with its own icon.'),
+        !done && canAsk() && h('button', { type: 'button', class: 'pill primary large', onclick: install }, icon('install'), 'Install Baaja'))),
+    h('ul', { class: 'points' },
+      point('spark', 'Opens right away', 'It starts from your device, even when the internet is slow.'),
+      point('download', 'Nothing to download', 'It’s ready in seconds and updates itself.'),
+      point('heart', 'Keeps your music', 'Your likes and playlists are the same as here.')),
+    h('section', {}, h('h2', {}, 'Pick your icon'), iconPicker()),
+    !done && mine && h('section', {}, h('h2', {}, canAsk() ? 'Or do it from the menu' : 'How to install'), h('div', { class: 'boxes' }, steps(HOW[mine]))),
+    !done && h('details', { class: 'more-ways', open: !mine }, h('summary', {}, mine ? 'Other browsers and devices' : 'Choose your browser'), h('div', { class: 'boxes' }, others)),
+    mine !== 'iphone' && h('div', { class: 'box phone' }, icon('phone'), h('p', {}, 'On an Android phone, the ', h('a', { href: RELEASES, target: '_blank', rel: 'noopener' }, 'Baaja Android app'), ' can also download songs.')),
   ];
 };
 
@@ -122,6 +144,7 @@ const show = async ({ keepScroll = false, moved = false } = {}) => {
   const opened = location.pathname.match(/^\/(?:playlist|browse)\/(.+)$/)?.[1];
   if (opened && !keepScroll && [...store.playlists, ...store.saved, ...store.artists].some((i) => i.id === decoded(opened))) store.opening(decoded(opened));
   const slow = setTimeout(() => mine === visit && !keepScroll && main.replaceChildren(loading()), 120);
+  const note = setTimeout(() => { const words = mine === visit && main.querySelector('.loading p'); if (words) words.hidden = false; }, SLOW);
   let content;
   try {
     content = await render();
@@ -131,6 +154,7 @@ const show = async ({ keepScroll = false, moved = false } = {}) => {
       h('button', { type: 'button', class: 'pill primary', onclick: () => show() }, 'Try again'))];
   }
   clearTimeout(slow);
+  clearTimeout(note);
   if (mine !== visit) return;
   main.replaceChildren(...content.flat().filter(Boolean));
   const heading = main.querySelector('h1');
@@ -267,6 +291,7 @@ const drawHint = () => { box.placeholder = phone.matches ? 'Songs, artists, podc
 drawHint();
 phone.addEventListener('change', () => { drawHint(); refresh(); });
 $('install').append(icon('install'), 'Install app');
+$('install').addEventListener('click', (e) => { if (canAsk()) { e.preventDefault(); install(); } });
 
 // ---------- Theme, keyboard, changes ----------
 
@@ -351,7 +376,30 @@ onStore((what) => {
 
 addEventListener('appinstalled', () => { toast('Baaja is installed'); drawNav(); refresh(); });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// The app opens from the copy on this device. A newer one is fetched in the background and used from the next open, or
+// as soon as the app is out of sight with nothing playing.
+const CHECK_EVERY = 3_600_000;
+const keepUpdated = async () => {
+  const saved = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+  const use = (worker) => worker?.postMessage('use');
+  const watch = (worker) => worker?.addEventListener('statechange', () => { if (worker.state === 'installed' && navigator.serviceWorker.controller) use(worker); });
+  use(saved.waiting);
+  watch(saved.installing);
+  saved.addEventListener('updatefound', () => watch(saved.installing));
+
+  let newer = false;
+  let checked = Date.now();
+  const hadOne = Boolean(navigator.serviceWorker.controller);
+  const swap = () => { if (newer && document.hidden && !player.playing && !player.loading) location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { newer = hadOne; swap(); });
+  document.addEventListener('visibilitychange', () => {
+    swap();
+    if (document.hidden || Date.now() - checked < CHECK_EVERY) return;
+    checked = Date.now();
+    saved.update().catch(() => {});
+  });
+};
+if ('serviceWorker' in navigator) keepUpdated().catch(() => {});
 
 onSong(drawTitle);
 drawTheme();

@@ -2,20 +2,72 @@
   "id": "/",
   "name": "Baaja",
   "short_name": "Baaja",
-  "description": "Play music from YouTube on your phone or computer.",
+  "description": "Songs, playlists and lyrics from YouTube Music, in an app of its own.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#7B4DFF",
-  "categories": ["music", "entertainment"],
+  "categories": [
+    "music",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Search", "url": "/search" },
-    { "name": "Library", "url": "/library" }
+    {
+      "name": "Search",
+      "url": "/search"
+    },
+    {
+      "name": "Library",
+      "url": "/library"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/shots/wide-home.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Home: music for you"
+    },
+    {
+      "src": "/shots/wide-playing.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Search and play anything"
+    },
+    {
+      "src": "/shots/phone-home.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Home: music for you"
+    },
+    {
+      "src": "/shots/phone-playing.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Search and play anything"
+    }
   ]
 }
