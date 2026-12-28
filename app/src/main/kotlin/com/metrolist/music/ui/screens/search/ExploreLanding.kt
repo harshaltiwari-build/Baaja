@@ -87,7 +87,7 @@ fun ExploreLanding(
     val chartsViewModel: ChartsViewModel = hiltViewModel()
     val newReleaseViewModel: NewReleaseViewModel = hiltViewModel()
     val chartsPage by chartsViewModel.chartsPage.collectAsStateWithLifecycle()
-    val newReleases by newReleaseViewModel.newReleaseAlbums.collectAsStateWithLifecycle()
+    val newReleases by newReleaseViewModel.newReleases.collectAsStateWithLifecycle()
     // Loaded once per back-stack entry; the ViewModel keeps the result so re-opening Explore is instant.
     // A first load that fails (slow network, YouTube hiccup) is retried a few times instead of leaving a blank tile.
     LaunchedEffect(chartsViewModel) {
@@ -101,9 +101,9 @@ fun ExploreLanding(
     // New releases can also come back empty on the first try; ask again a few times.
     LaunchedEffect(newReleaseViewModel) {
         var attempt = 0
-        while (newReleaseViewModel.newReleaseAlbums.value.isEmpty() && attempt < 4) {
+        while (newReleaseViewModel.newReleases.value.isEmpty() && attempt < 4) {
             delay(8_000L)
-            if (newReleaseViewModel.newReleaseAlbums.value.isEmpty()) newReleaseViewModel.load()
+            if (newReleaseViewModel.newReleases.value.isEmpty()) newReleaseViewModel.load()
             attempt++
         }
     }

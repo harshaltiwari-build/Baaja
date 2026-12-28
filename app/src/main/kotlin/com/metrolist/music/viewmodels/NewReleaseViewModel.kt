@@ -5,23 +5,17 @@
 
 package com.metrolist.music.viewmodels
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.innertube.YouTube
-import com.metrolist.innertube.models.AlbumItem
-import com.metrolist.innertube.models.filterExplicit
-import com.metrolist.music.constants.HideExplicitKey
-import com.metrolist.music.db.MusicDatabase
-import com.metrolist.music.utils.dataStore
-import com.metrolist.music.utils.get
+import com.metrolist.innertube.models.YTItem
+import com.metrolist.music.utils.NewReleaseFinder
 import com.metrolist.music.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -29,11 +23,10 @@ import javax.inject.Inject
 class NewReleaseViewModel
 @Inject
 constructor(
-    @ApplicationContext val context: Context,
-    private val database: MusicDatabase,
+    private val newReleaseFinder: NewReleaseFinder,
 ) : ViewModel() {
-    private val _newReleaseAlbums = MutableStateFlow<List<AlbumItem>>(emptyList())
-    val newReleaseAlbums = _newReleaseAlbums.asStateFlow()
+    private val _newReleases = MutableStateFlow<List<YTItem>>(emptyList())
+    val newReleases = _newReleases.asStateFlow()
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading = _isLoading.asStateFlow()
@@ -44,71 +37,28 @@ constructor(
     private var loadJob: Job? = null
 
     init {
-        load()
+        viewModelScope.launch {
+            newReleaseFinder.chosenLanguages.collect {
+                loadJob?.cancel()
+                loadJob = null
+                load()
+            }
+        }
     }
 
     fun load() {
         if (loadJob?.isActive == true) return
-        loadJob = viewModelScope.launch {
+        loadJob = viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             _hasError.value = false
-            // The dedicated page sometimes comes back empty (especially when signed in), so fall back to the
-            // Explore feed and then to an album search; New releases should never be blank.
-            var failure: Throwable? = null
-            val loaded: Result<List<AlbumItem>> =
-                YouTube.newReleaseAlbums().let { first ->
-                    first.exceptionOrNull()?.let { failure = it }
-                    if (first.getOrNull().orEmpty().isNotEmpty()) {
-                        first
-                    } else {
-                        val fromExplore = YouTube.explore().getOrNull()?.newReleaseAlbums.orEmpty()
-                        if (fromExplore.isNotEmpty()) {
-                            Result.success(fromExplore)
-                        } else {
-                            val searched =
-                                YouTube
-                                    .search("new albums 2026", YouTube.SearchFilter.FILTER_ALBUM)
-                                    .getOrNull()
-                                    ?.items
-                                    ?.filterIsInstance<AlbumItem>()
-                                    .orEmpty()
-                            if (searched.isNotEmpty()) Result.success(searched) else failure?.let { Result.failure(it) } ?: first
-                        }
-                    }
-                }
-            loaded
-                .onSuccess { albums ->
-                    val artists: MutableMap<Int, String> = mutableMapOf()
-                    val favouriteArtists: MutableMap<Int, String> = mutableMapOf()
-                    database.allArtistsByPlayTime().first().let { list ->
-                        var favIndex = 0
-                        for ((artistsIndex, artist) in list.withIndex()) {
-                            artists[artistsIndex] = artist.id
-                            if (artist.artist.bookmarkedAt != null) {
-                                favouriteArtists[favIndex] = artist.id
-                                favIndex++
-                            }
-                        }
-                    }
-                    _newReleaseAlbums.value =
-                        albums
-                            .sortedBy { album ->
-                                val artistIds = album.artists.orEmpty().mapNotNull { it.id }
-                                val firstArtistKey =
-                                    artistIds.firstNotNullOfOrNull { artistId ->
-                                        if (artistId in favouriteArtists.values) {
-                                            favouriteArtists.entries.firstOrNull { it.value == artistId }?.key
-                                        } else {
-                                            artists.entries.firstOrNull { it.value == artistId }?.key
-                                        }
-                                    } ?: Int.MAX_VALUE
-                                firstArtistKey
-                            }.filterExplicit(context.dataStore.get(HideExplicitKey, true))
-                    if (_newReleaseAlbums.value.isEmpty()) _hasError.value = true
-                }.onFailure {
-                    _hasError.value = true
-                    reportException(it)
-                }
+            try {
+                _newReleases.value = newReleaseFinder.find().map { it.item }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
+            }
+            _hasError.value = _newReleases.value.isEmpty()
             _isLoading.value = false
         }
     }

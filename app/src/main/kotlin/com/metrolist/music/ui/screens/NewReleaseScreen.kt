@@ -26,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.metrolist.innertube.models.AlbumItem
+import com.metrolist.innertube.models.SongItem
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
@@ -36,11 +38,14 @@ import com.metrolist.music.ui.component.home.BaajaLoadingLabel
 import com.metrolist.music.constants.GridItemSize
 import com.metrolist.music.constants.GridItemsSizeKey
 import com.metrolist.music.constants.GridThumbnailHeight
+import com.metrolist.music.models.toMediaMetadata
+import com.metrolist.music.playback.queues.YouTubeQueue
 import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.ui.component.YouTubeGridItem
 import com.metrolist.music.ui.component.shimmer.GridItemPlaceHolder
 import com.metrolist.music.ui.component.shimmer.ShimmerHost
 import com.metrolist.music.ui.menu.YouTubeAlbumMenu
+import com.metrolist.music.ui.menu.YouTubeSongMenu
 import com.metrolist.music.ui.utils.backToMain
 import com.metrolist.music.ui.component.home.BaajaBrowseTopBar
 import com.metrolist.music.utils.rememberEnumPreference
@@ -58,14 +63,14 @@ fun NewReleaseScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
-    val newReleaseAlbums by viewModel.newReleaseAlbums.collectAsStateWithLifecycle()
+    val newReleases by viewModel.newReleases.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val hasError by viewModel.hasError.collectAsStateWithLifecycle()
 
     val coroutineScope = rememberCoroutineScope()
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
 
-    if (newReleaseAlbums.isEmpty() && !isLoading && hasError) {
+    if (newReleases.isEmpty() && !isLoading && hasError) {
         BaajaErrorState(
             title = stringResource(R.string.baaja_new_releases_error_title),
             body = stringResource(R.string.baaja_charts_error_body),
@@ -77,12 +82,12 @@ fun NewReleaseScreen(
         contentPadding = LocalPlayerAwareWindowInsets.current.add(WindowInsets(left = 4.dp, right = 4.dp)).asPaddingValues(),
     ) {
         items(
-            items = newReleaseAlbums.distinctBy { it.id },
+            items = newReleases,
             key = { "newrelease_${it.id}" },
-        ) { album ->
+        ) { item ->
             YouTubeGridItem(
-                item = album,
-                isActive = mediaMetadata?.album?.id == album.id,
+                item = item,
+                isActive = item.id == mediaMetadata?.id || item.id == mediaMetadata?.album?.id,
                 isPlaying = isPlaying,
                 fillMaxWidth = true,
                 coroutineScope = coroutineScope,
@@ -90,22 +95,27 @@ fun NewReleaseScreen(
                     Modifier
                         .combinedClickable(
                             onClick = {
-                                navController.navigate("album/${album.id}")
+                                when {
+                                    item !is SongItem -> navController.navigate("album/${item.id}")
+                                    item.id == mediaMetadata?.id -> playerConnection.togglePlayPause()
+                                    else -> playerConnection.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
+                                }
                             },
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menuState.show {
-                                    YouTubeAlbumMenu(
-                                        albumItem = album,
-                                        onDismiss = menuState::dismiss,
-                                    )
+                                    when (item) {
+                                        is SongItem -> YouTubeSongMenu(song = item, onDismiss = menuState::dismiss)
+                                        is AlbumItem -> YouTubeAlbumMenu(albumItem = item, onDismiss = menuState::dismiss)
+                                        else -> Unit
+                                    }
                                 }
                             },
                         ),
             )
         }
 
-        if (newReleaseAlbums.isEmpty()) {
+        if (newReleases.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "newrelease_loading_label") {
                 BaajaLoadingLabel()
             }
@@ -118,7 +128,7 @@ fun NewReleaseScreen(
     }
 
     BaajaBrowseTopBar(
-        title = stringResource(R.string.new_release_albums),
+        title = stringResource(R.string.baaja_home_new_releases),
         onBack = navController::navigateUp,
         onBackLongClick = navController::backToMain,
     )

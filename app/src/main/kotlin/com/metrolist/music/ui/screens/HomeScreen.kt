@@ -596,6 +596,7 @@ fun HomeScreen(
     val accountPlaylists by viewModel.accountPlaylists.collectAsStateWithLifecycle()
     val homePageRaw by viewModel.homePage.collectAsStateWithLifecycle()
     val explorePage by viewModel.explorePage.collectAsStateWithLifecycle()
+    val newReleases by viewModel.newReleases.collectAsStateWithLifecycle()
     val dailyDiscover by viewModel.dailyDiscover.collectAsStateWithLifecycle()
     val communityPlaylistsRaw by viewModel.communityPlaylists.collectAsStateWithLifecycle()
     val chartSongsRaw by viewModel.chartSongs.collectAsStateWithLifecycle()
@@ -1028,7 +1029,7 @@ fun HomeScreen(
             homePage?.sections,
             hasYouTubeQuickPicks,
             explorePage?.moodAndGenres,
-            explorePage?.newReleaseAlbums,
+            newReleases,
             chartSongs,
             chartVideos,
             isLoggedIn,
@@ -1054,7 +1055,7 @@ fun HomeScreen(
             }
 
             if (explorePage?.moodAndGenres != null) list.add(HomeSection.MoodAndGenres)
-            if (!chipActive && explorePage?.newReleaseAlbums?.isNotEmpty() == true) list.add(HomeSection.NewReleases)
+            if (!chipActive && newReleases.isNotEmpty()) list.add(HomeSection.NewReleases)
             if (!chipActive && chartSongs?.isNotEmpty() == true) list.add(HomeSection.TopCharts)
             if (!chipActive && chartVideos?.isNotEmpty() == true) list.add(HomeSection.MusicVideos)
 
@@ -2703,7 +2704,7 @@ fun HomeScreen(
                         }
 
                         HomeSection.NewReleases -> {
-                            explorePage?.newReleaseAlbums?.takeIf { it.isNotEmpty() }?.let { albums ->
+                            newReleases.takeIf { it.isNotEmpty() }?.let { releases ->
                                 item(key = "new_releases_title", contentType = HomeTitleContentType) {
                                     BaajaHomeSectionTitle(
                                         title = stringResource(R.string.baaja_home_new_releases),
@@ -2715,10 +2716,10 @@ fun HomeScreen(
                                     LazyRow(
                                         contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
                                     ) {
-                                        items(albums.distinctBy { it.id }.take(12), key = { "home_new_release_${it.id}" }) { album ->
+                                        items(releases.take(12), key = { "home_new_release_${it.item.id}" }) { release ->
                                             Box {
-                                                ytGridItem(album)
-                                                Box(Modifier.padding(20.dp)) { BaajaNewBadge(stringResource(R.string.baaja_home_new)) }
+                                                ytGridItem(release.item)
+                                                if (release.isNew) Box(Modifier.padding(20.dp)) { BaajaNewBadge(stringResource(R.string.baaja_home_new)) }
                                             }
                                         }
                                     }

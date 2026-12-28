@@ -28,6 +28,9 @@ val BaajaProfileAvatarVersionKey = longPreferencesKey("baajaProfileAvatarVersion
 /** Music languages picked during first run or in Settings, as comma-separated codes (see BaajaLanguages). */
 val BaajaMusicLanguagesKey = stringPreferencesKey("baajaMusicLanguages")
 
+/** Languages worked out from the signed-in account's history: account name, day and codes on separate lines. */
+val BaajaHistoryLanguagesKey = stringPreferencesKey("baajaHistoryLanguages")
+
 /** Artists the user picked, one per line: id, name and thumbnail separated by tabs. */
 val BaajaPickedArtistsKey = stringPreferencesKey("baajaPickedArtists")
 

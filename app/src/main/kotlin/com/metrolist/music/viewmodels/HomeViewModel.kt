@@ -43,6 +43,8 @@ import com.metrolist.music.extensions.toEnum
 import com.metrolist.music.models.SimilarRecommendation
 import com.metrolist.music.models.toMediaMetadata
 import com.metrolist.music.utils.NetworkConnectivityObserver
+import com.metrolist.music.utils.NewRelease
+import com.metrolist.music.utils.NewReleaseFinder
 import com.metrolist.music.utils.SyncUtils
 import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.safeDataStoreEdit
@@ -51,12 +53,14 @@ import com.metrolist.music.utils.reportException
 import kotlinx.coroutines.plus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
@@ -113,6 +117,7 @@ class HomeViewModel @Inject constructor(
     val database: MusicDatabase,
     val syncUtils: SyncUtils,
     private val networkConnectivity: NetworkConnectivityObserver,
+    private val newReleaseFinder: NewReleaseFinder,
 ) : ViewModel() {
     val isRefreshing = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
@@ -138,6 +143,8 @@ class HomeViewModel @Inject constructor(
     /** The signed-in account's own Speed dial from YouTube Music, shown in Baaja's Speed dial rather than twice. */
     private val youTubeSpeedDial = MutableStateFlow<List<YTItem>>(emptyList())
     val explorePage = MutableStateFlow<ExplorePage?>(null)
+    /** New music in the listener's languages, or matched to their history when signed in. */
+    val newReleases = MutableStateFlow<List<NewRelease>>(emptyList())
 
     /** YouTube's public charts, split into songs and music videos; they need no sign-in, so Home stays full. */
     val chartSongs = MutableStateFlow<List<SongItem>?>(null)
@@ -563,10 +570,11 @@ class HomeViewModel @Inject constructor(
                 }
         }
 
+        viewModelScope.launch(Dispatchers.IO) { loadNewReleases() }
+
         viewModelScope.launch(Dispatchers.IO) {
             YouTube.explore().onSuccess { page ->
                 explorePage.value = page.copy(
-                    newReleaseAlbums = page.newReleaseAlbums.filterOutNulls().filterExplicit(hideExplicit),
                     moodAndGenres = page.moodAndGenres.filterOutNulls()
                 )
             }.onFailure { reportException(it) }
@@ -726,6 +734,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private suspend fun loadNewReleases() {
+        try {
+            newReleaseFinder.find().takeIf { it.isNotEmpty() }?.let { newReleases.value = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            reportException(e)
+        }
+    }
+
     private suspend fun loadAccountInfo() {
         YouTube.accountInfo().onSuccess { info ->
             accountName.value = info.name
@@ -826,6 +844,11 @@ class HomeViewModel @Inject constructor(
                     }
                     if (accountChanged) refresh()
                 }
+        }
+
+        // Languages are chosen after Home has loaded on the first run, and can change later in Settings
+        viewModelScope.launch(Dispatchers.IO) {
+            newReleaseFinder.chosenLanguages.drop(1).collect { loadNewReleases() }
         }
 
         // Listen for HideYoutubeShorts preference changes and reload account playlists instantly
