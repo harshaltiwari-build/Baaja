@@ -37,6 +37,7 @@ class HomeRefreshTest {
 
     @Test
     fun `a failed load is tried again on the next return, and a good one waits as usual`() {
+        now = 1_800_000_000_000L // a phone's real clock; the test clock starts minutes after 1970
         refresh.markLoaded()
         refresh.markFailed()
         assertTrue(refresh.isStale())
