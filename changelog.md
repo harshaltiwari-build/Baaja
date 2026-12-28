@@ -1,3 +1,11 @@
+---v1.5.8
+# Baaja 1.5.8
+Small safety fixes.
+
+- On Android 11 and older, your YouTube Music sign-in and settings now stay on your phone and are left out of cloud backups
+- Updates are only downloaded from Baaja's current GitHub page
+- Updated a library that had a known low-risk problem
+
 ---v1.5.7
 # Baaja 1.5.7
 New music in your languages, songs that fit your playlists, and no more empty Home.
