@@ -997,4 +997,9 @@
     <string name="baaja_downloads_waiting_wifi">Waiting for Wi-Fi</string>
     <string name="baaja_downloads_failed_reason">Couldn\'t download · tap retry</string>
     <string name="baaja_home_music_videos">Music videos for you</string>
+    <string name="baaja_playlist_suggestions_title">Songs that fit</string>
+    <string name="baaja_playlist_suggestions_others">Show others</string>
+    <string name="baaja_playlist_suggestions_none">Nothing new to suggest right now</string>
+    <string name="baaja_playlist_suggestions_add">Add %s to this playlist</string>
+    <string name="baaja_playlist_suggestions_added">%s is in this playlist</string>
 </resources>

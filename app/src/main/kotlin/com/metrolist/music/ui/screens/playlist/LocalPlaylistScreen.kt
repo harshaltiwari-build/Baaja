@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.screens.playlist
 
+import android.widget.Toast
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -128,7 +129,9 @@ import com.metrolist.music.db.entities.PlaylistSong
 import com.metrolist.music.db.entities.PlaylistSongMap
 import com.metrolist.music.extensions.move
 import com.metrolist.music.extensions.toMediaItem
+import com.metrolist.music.models.toMediaMetadata
 import com.metrolist.music.playback.queues.ListQueue
+import com.metrolist.music.playback.queues.YouTubeQueue
 import com.metrolist.music.ui.component.ActionPromptDialog
 import com.metrolist.music.ui.component.DefaultDialog
 import com.metrolist.music.ui.component.DraggableScrollbar
@@ -144,6 +147,7 @@ import com.metrolist.music.ui.menu.CustomThumbnailMenu
 import com.metrolist.music.ui.menu.LocalPlaylistMenu
 import com.metrolist.music.ui.menu.SelectionSongMenu
 import com.metrolist.music.ui.menu.SongMenu
+import com.metrolist.music.ui.menu.YouTubeSongMenu
 import com.metrolist.music.ui.screens.settings.DarkMode
 import com.metrolist.music.ui.utils.backToMain
 import com.metrolist.music.utils.makeTimeString
@@ -179,6 +183,9 @@ fun LocalPlaylistScreen(
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.playlistSongs.collectAsStateWithLifecycle()
     val onlinePlaylist by viewModel.onlinePlaylist.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val isLoadingSuggestions by viewModel.isLoadingSuggestions.collectAsStateWithLifecycle()
+    val songIds = remember(songs) { songs.mapTo(HashSet()) { it.song.id } }
     val mutableSongs = remember { mutableStateListOf<PlaylistSong>() }
     val playlistLength =
         remember(songs) {
@@ -708,6 +715,34 @@ fun LocalPlaylistScreen(
                         }
                     }
                 }
+            }
+
+            if (editable && songs.isNotEmpty() && !isSearching && !inSelectMode) {
+                playlistSuggestions(
+                    suggestions = suggestions,
+                    isLoading = isLoadingSuggestions,
+                    addedIds = songIds,
+                    playingId = mediaMetadata?.id,
+                    isPlaying = isPlaying,
+                    onLoad = { viewModel.loadSuggestions() },
+                    onShowOthers = {
+                        viewModel.loadSuggestions {
+                            Toast.makeText(context, R.string.baaja_playlist_suggestions_none, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onAdd = viewModel::addSuggestion,
+                    onPlay = { song ->
+                        if (song.id == mediaMetadata?.id) {
+                            playerConnection.togglePlayPause()
+                        } else {
+                            playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+                        }
+                    },
+                    onShowMenu = { song ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuState.show { YouTubeSongMenu(song, menuState::dismiss) }
+                    },
+                )
             }
         }
 
