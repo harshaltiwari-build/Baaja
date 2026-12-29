@@ -2,6 +2,7 @@
 // The library lives in one file in the private app folder of their own Google Drive. merge.js has the rules.
 import { allows, google, MOST, peekLiked, readLiked, readPlaylist, readPlaylists, signedIn, token, unliked } from './google.js';
 import { merge, pack } from './merge.js';
+import { send, waiting } from './send.js';
 import { onStore, store } from './store.js';
 import { toast } from './ui.js';
 
@@ -10,18 +11,20 @@ const TABLES = ['offsets', 'copied', 'settings'];
 const SYNCED = [...LISTS, ...TABLES, 'plays'];
 const LOCAL = new Set(['volume', 'level', 'server', 'room', 'slimSide', 'installCard', 'appIcon']); // settings that belong to a device
 const MARKS = 'baaja.sync';
-const YOUTUBE = 'baaja.youtube'; // what YouTube had at the last look, and when all of it was read
+const YOUTUBE = 'baaja.youtube';
 const FILE = 'baaja-library';
 const LOOK = 60_000;
 // Google allows this site a fixed number of YouTube requests a day, for everyone together.
 const LOOK_EVERY = 120_000;
 const RETURN_EVERY = 15_000;
 const READ_EVERY = 3_600_000;
+const AT_ONCE = 4;
 
 const events = new EventTarget();
 export const onSync = (listener) => events.addEventListener('change', listener);
-/** [library] and [playlists] (everything from YouTube) say how it is going. [other]: this browser holds the library of another account. */
-export const sync = { library: '', playlists: '', busy: false, other: false };
+/** [library], [playlists] (everything from YouTube) and [changes] (what goes to YouTube) say how it is going. [ask]: YouTube
+ *  can't be changed without signing in again. [other]: this browser holds the library of another account. */
+export const sync = { library: '', playlists: '', changes: '', ask: false, busy: false, other: false };
 const say = (changes) => { Object.assign(sync, changes); events.dispatchEvent(new Event('change')); };
 const count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
 
@@ -138,53 +141,69 @@ const syncYouTube = async (now) => {
   if (!allows('youtube.readonly')) return say({ playlists: 'To add your liked songs and playlists, sign in again and allow Baaja to view your YouTube account.' });
   const owner = store.account.id;
   const saved = load(YOUTUBE);
-  const known = saved?.owner === owner ? saved : { lists: {} };
-  // A quick look finds nearly everything. Reading it all finds the rest, like a song swapped for another in a playlist.
-  const whole = now || !store.copied.liked || !(Date.now() - known.at < READ_EVERY);
+  // What YouTube had when each part was last read: [print, time]. Kept part by part, so a page closed halfway goes on from there.
+  const known = saved?.owner === owner && saved.parts ? saved : { owner, parts: {} };
   const since = Date.now() - looked;
   if (!now && since < (back ? RETURN_EVERY : LOOK_EVERY)) return;
   looked = Date.now();
   back = false;
-  if (whole) say({ playlists: 'Looking for new liked songs and playlists on YouTube…' });
+  // A change of print shows nearly everything. Reading a part again after a while finds the rest, like a song swapped for another.
+  const stale = (part, print) => now || known.parts[part]?.[0] !== print || !(Date.now() - known.parts[part][1] < READ_EVERY);
+  const done = (part, print) => { known.parts[part] = [print, Date.now()]; keep(YOUTUBE, known); };
   const left = () => !signedIn() || store.account.id !== owner;
+  if (now || !sync.playlists) say({ playlists: 'Looking for new liked songs and playlists on YouTube…' });
   const [likes, lists] = await Promise.all([peekLiked(), readPlaylists()]);
   let liked = 0;
   let gone = [];
-  if (whole || likes !== known.likes) {
+  if (!store.copied.liked || stale('liked', likes)) {
     const read = await readLiked();
     const missing = store.missingLikes(read.all);
     if (missing.length) gone = await unliked(missing);
     if (left()) return;
     liked = store.copyLiked(read, { gone, missing });
+    done('liked', likes);
   }
   if (left()) return;
   for (const p of lists) {
     const mine = store.playlists.find((m) => m.youtube === p.id);
-    const before = known.lists[p.id]?.replace(/^\d+ /, '');
+    const before = known.parts[p.id]?.[0].replace(/^\d+ /, '');
     if (mine && before && before !== p.title && mine.name === before) store.editPlaylist(mine.id, () => ({ name: p.title }));
   }
-  const wanted = lists.filter((p) => p.count && !removed(p) && (whole || !inLibrary(p) || known.lists[p.id] !== printOf(p))).reverse(); // new ones go on top, so the first comes last
+  const wanted = lists.filter((p) => p.count && !removed(p) && (!inLibrary(p) || stale(p.id, printOf(p)))).reverse(); // new ones go on top, so the first comes last
   let songs = 0;
   let fresh = 0;
   try {
-    for (const [i, p] of wanted.entries()) {
-      const isNew = !inLibrary(p);
-      if (isNew) say({ playlists: `Adding “${p.title}” to your library (${i + 1} of ${wanted.length})…` });
-      const list = await readPlaylist(p.id);
+    for (let i = 0; i < wanted.length; i += AT_ONCE) {
+      const some = wanted.slice(i, i + AT_ONCE);
+      const news = some.find((p) => !inLibrary(p));
+      if (news) say({ playlists: `Adding “${news.title}” to your library (${i + 1} of ${wanted.length})…` });
+      const read = await Promise.all(some.map((p) => readPlaylist(p.id)));
       if (left()) return;
-      const added = store.copyPlaylist(p, list, { whole: list.length < MOST });
-      songs += added;
-      if (isNew && added) fresh++;
+      for (const [n, p] of some.entries()) {
+        const isNew = !inLibrary(p);
+        const added = store.copyPlaylist(p, read[n], { whole: read[n].length < MOST });
+        songs += added;
+        if (isNew && added) fresh++;
+        done(p.id, printOf(p));
+      }
     }
   } catch (error) {
     throw new Error(`${error.message}${fresh ? ` ${count(fresh, 'playlist')} made it to your library.` : ''}`);
   }
-  keep(YOUTUBE, { owner, at: whole ? Date.now() : known.at, likes, lists: Object.fromEntries(lists.map((p) => [p.id, printOf(p)])) });
   const added = [liked && count(liked, 'liked song'), fresh && count(fresh, 'playlist'), songs && !fresh && count(songs, 'playlist song')].filter(Boolean);
   const news = [added.length && `Added ${added.join(' and ')} from YouTube.`, gone.length && `Removed ${count(gone.length, 'song')} you unliked on YouTube.`].filter(Boolean).join(' ');
   const none = !store.copied.liked?.length && !lists.length;
   say({ playlists: news || (none ? 'This YouTube account has no liked songs or playlists.' : 'Your YouTube likes and playlists are up to date.') });
   if (news) toast(news);
+};
+
+const sendChanges = async () => {
+  const report = (problem) => {
+    const left = waiting();
+    say(!allows('youtube') ? { ask: true, changes: 'What you like or change here stays in Baaja. To send it to YouTube too, sign in again and allow it.' }
+      : { ask: false, changes: left ? `${count(left, 'change')} still to go to YouTube. ${problem ?? 'Baaja sends the rest tomorrow.'}` : 'What you like or change here goes to YouTube too.' });
+  };
+  await send().then(() => report(), (error) => { console.error(error); report('Baaja tries again later.'); });
 };
 
 // ---------- When ----------
@@ -212,6 +231,7 @@ export const syncNow = async (now = false) => {
   const outcome = await alone(async () => {
     try { await token(); } catch (error) { return failed('library')(error); }
     await syncLibrary().catch(failed('library'));
+    if (signedIn()) await sendChanges();
     if (signedIn()) await syncYouTube(now).catch(failed('playlists'));
   }).finally(() => say({ busy: false }));
   if (!signedIn() && store.account) toast('Google ended your sign-in. Sign in again to keep syncing.');

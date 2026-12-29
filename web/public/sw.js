@@ -3,7 +3,7 @@
 const VERSION = '__VERSION__'; // the server fills this in from the files themselves, so every change is a new version
 const CACHE = `baaja-${VERSION}`;
 const SHELL = ['/', '/app.css', '/phone.css', '/wave.svg', '/moods.svg', '/manifest.webmanifest', '/icons/icon-192.png',
-  ...['account', 'antakshari', 'app', 'boot', 'cards', 'google', 'install', 'kit', 'library', 'listen', 'lyrics', 'merge', 'mine', 'mini', 'nav', 'nowplaying', 'pages', 'phoneicons', 'player', 'playlists', 'proto', 'releases', 'romanize', 'settings', 'share', 'shazam', 'shortcuts', 'similar', 'store', 'sync', 'takeout', 'timers', 'together', 'ui', 'versions'].map((name) => `/${name}.js`)];
+  ...['account', 'antakshari', 'app', 'boot', 'cards', 'google', 'install', 'kit', 'library', 'listen', 'lyrics', 'merge', 'mine', 'mini', 'nav', 'nowplaying', 'pages', 'phoneicons', 'player', 'playlists', 'proto', 'releases', 'romanize', 'send', 'settings', 'share', 'shazam', 'shortcuts', 'similar', 'store', 'sync', 'takeout', 'timers', 'together', 'ui', 'versions'].map((name) => `/${name}.js`)];
 
 // A host that is starting up answers with a page of its own, and an update can be half way: only this version's files count.
 const save = async () => {

@@ -14,7 +14,7 @@ let asking = null;
 onStore((what) => { if (what === 'account' && access && access.owner !== store.account?.id) access = null; });
 
 export const signedIn = () => Boolean(store.account?.on);
-export const allows = (what) => Boolean(access?.scopes.includes(SCOPE + what));
+export const allows = (what) => Boolean(access?.scopes.includes(SCOPE + what) || (what === 'youtube.readonly' && access?.scopes.includes(`${SCOPE}youtube`)));
 const offline = () => { throw new Error('No connection. Check your internet and try again.'); };
 const over = () => {
   access = null;
@@ -76,11 +76,14 @@ export const google = async (path, init = {}, again = true) => {
   return again ? google(path, init, false) : over();
 };
 
-const call = async (path, params) => {
-  const response = await google(`youtube/v3/${path}?${new URLSearchParams(params)}`);
+const call = async (path, params, { method = 'GET', body } = {}) => {
+  const response = await google(`youtube/v3/${path}?${new URLSearchParams(params)}`, { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  if (response.status === 204) return null;
   if (response.ok) return response.json();
   const reason = (await response.json().catch(() => ({}))).error?.errors?.[0]?.reason;
-  throw new Error(/quota|limit/i.test(reason) ? 'Today’s limit for reading YouTube accounts is used up. Try again tomorrow.' : 'YouTube did not let Baaja read that. Try again later.');
+  const spent = response.status === 429 || /quota|limit/i.test(reason);
+  // [never]: asking again won't help
+  throw Object.assign(new Error(spent ? 'Today’s limit for YouTube accounts is used up. Try again tomorrow.' : `YouTube did not let Baaja ${method === 'GET' ? 'read' : 'change'} that. Try again later.`), { never: !spent && [400, 403, 404].includes(response.status) });
 };
 
 const everything = async (path, params) => {
@@ -142,3 +145,21 @@ export const readArtists = async () => (await everything('subscriptions', { part
 export const readPlaylist = async (id) => (await everything('playlistItems', { part: 'snippet', playlistId: id }))
   .filter(({ snippet: s }) => s.videoOwnerChannelTitle)
   .map(({ snippet: s }) => ({ ...toSong(s.resourceId.videoId, s, s.videoOwnerChannelTitle, s.videoOwnerChannelId), ...(s.publishedAt && { at: Date.parse(s.publishedAt) }) }));
+
+// ---------- Changes in their account ----------
+
+export const rate = (id, liked) => call('videos/rate', { id, rating: liked ? 'like' : 'none' }, { method: 'POST' });
+
+/** Puts a song in a playlist, or takes it out. Looks first, so it is never in there twice. */
+export const setInPlaylist = async (playlistId, videoId, there) => {
+  const { items = [] } = await call('playlistItems', { part: 'id', playlistId, videoId, maxResults: 50 });
+  if (!there) for (const { id } of items) await call('playlistItems', { id }, { method: 'DELETE' });
+  else if (!items.length) await call('playlistItems', { part: 'snippet' }, { method: 'POST', body: { snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } } });
+};
+
+export const renamePlaylist = async (id, title) => {
+  const { items: [playlist] = [] } = await call('playlists', { part: 'snippet', id });
+  if (!playlist || playlist.snippet.title === title) return;
+  const { description, defaultLanguage } = playlist.snippet; // YouTube clears what is left out
+  await call('playlists', { part: 'snippet' }, { method: 'PUT', body: { id, snippet: { title, description, ...(defaultLanguage && { defaultLanguage }) } } });
+};

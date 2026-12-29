@@ -2,7 +2,8 @@
 // this server stores nothing about anyone. The browser gets hour-long access and talks to Google itself.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 
-export const SCOPES = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/drive.appdata'];
+// Viewing and changing YouTube are asked for apart, so people can allow the first without the second.
+export const SCOPES = ['youtube.readonly', 'youtube', 'drive.appdata'].map((scope) => `https://www.googleapis.com/auth/${scope}`);
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const KEEP = 180 * 86_400; // seconds; Google may end it sooner
 const LOGIN = 600;

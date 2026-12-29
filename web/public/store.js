@@ -31,6 +31,9 @@ const read = (key, fallback) => {
 
 const events = new EventTarget();
 export const onStore = (listener) => events.addEventListener('change', (e) => listener(e.detail));
+/** Changes the person made here that also belong on YouTube, not what sync or a backup brought. */
+export const onEdit = (listener) => events.addEventListener('edit', (e) => listener(e.detail));
+const edited = (edit) => events.dispatchEvent(new CustomEvent('edit', { detail: edit }));
 
 const data = Object.fromEntries(Object.entries(KEYS).map(([key, empty]) => [key, read(key, empty)]));
 data.settings = withDefaults(data.settings);
@@ -71,6 +74,22 @@ const flip = (key, item, shape = brief) => {
   return !there;
 };
 const has = (key, id) => data[key].some((i) => i.id === id);
+// A song counted as copied stays away once it is taken out here. One put in here must not count, or it would go again
+// while YouTube doesn't have it yet.
+const recall = (list, id, there) => {
+  const seen = data.copied[list];
+  if (seen && seen.includes(id) !== there) write('copied', { ...data.copied, [list]: there ? [...seen, id] : seen.filter((i) => i !== id) });
+};
+const append = (id, songs) => {
+  const have = new Set(store.playlist(id)?.songs.map((s) => s.id));
+  const fresh = songs.filter((s) => !have.has(s.id) && have.add(s.id));
+  if (fresh.length) store.editPlaylist(id, (p) => ({ songs: [...p.songs, ...dated(fresh)] }));
+  return fresh;
+};
+const editedSongs = (id, ids, on) => {
+  const list = store.playlist(id)?.youtube;
+  if (list) for (const song of ids) { recall(list, song, !on); edited({ kind: 'song', list, id: song, on }); }
+};
 
 export const store = {
   set: (changes) => write('settings', { ...data.settings, ...changes }),
@@ -80,7 +99,12 @@ export const store = {
   },
 
   isLiked: (id) => has('liked', id),
-  toggleLike: (song) => flip('liked', song, slim),
+  toggleLike(song) {
+    const on = flip('liked', song, slim);
+    recall('liked', song.id, !on);
+    edited({ kind: 'like', id: song.id, on });
+    return on;
+  },
   isFollowed: (id) => has('artists', id),
   toggleFollow: (artist) => flip('artists', { ...artist, type: 'artist' }),
   isSaved: (id) => has('saved', id),
@@ -95,6 +119,8 @@ export const store = {
 
   /** Changes a playlist, or a saved album, artist or podcast. */
   edit(id, changes) {
+    const { youtube, name } = this.playlist(id) ?? {};
+    if (youtube && changes.name && changes.name !== name) edited({ kind: 'name', list: youtube, name: changes.name });
     for (const key of ['playlists', 'saved', 'artists']) if (has(key, id)) write(key, data[key].map((i) => (i.id === id ? { ...i, ...changes } : i)));
   },
   createFolder(name) {
@@ -174,10 +200,13 @@ export const store = {
   deletePlaylist: (id) => write('playlists', data.playlists.filter((p) => p.id !== id)),
   /** How many were new to the playlist. */
   addTo(id, ...songs) {
-    const have = new Set(this.playlist(id)?.songs.map((s) => s.id));
-    const fresh = songs.filter((s) => !have.has(s.id));
-    if (fresh.length) this.editPlaylist(id, (p) => ({ songs: [...p.songs, ...dated(fresh)] }));
+    const fresh = append(id, songs);
+    editedSongs(id, fresh.map((s) => s.id), true);
     return fresh.length;
+  },
+  takeFrom(id, ids) {
+    this.editPlaylist(id, (p) => ({ songs: p.songs.filter((s) => !ids.includes(s.id)) }));
+    editedSongs(id, ids, false);
   },
 
   /** Songs that came from YouTube's likes, are still liked here, and are missing from [all], the likes there now. */
@@ -216,7 +245,7 @@ export const store = {
     if (mine) {
       const gone = new Set(whole ? (seen ?? []).filter((id) => !there.has(id)) : []);
       if (mine.songs.some((s) => gone.has(s.id))) this.editPlaylist(mine.id, (p) => ({ songs: p.songs.filter((s) => !gone.has(s.id)) }));
-      added = this.addTo(mine.id, ...songs.filter((s) => !old.has(s.id)));
+      added = append(mine.id, songs.filter((s) => !old.has(s.id))).length;
     } else write('playlists', [{ id: crypto.randomUUID(), name: title, songs: dated(songs), at: Date.now(), youtube }, ...data.playlists]);
     const ids = [...new Set([...(whole ? [] : seen ?? []), ...there])];
     if (ids.join() !== seen?.join()) write('copied', { ...data.copied, [youtube]: ids });

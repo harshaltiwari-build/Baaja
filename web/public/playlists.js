@@ -93,7 +93,7 @@ export const playlistActions = (p) => {
     songs.length > 0 && ['Export as CSV', () => exportCsv(p), 'download'],
     songs.length > 0 && ['Export as M3U', () => exportM3u(p), 'download'],
     ['Delete playlist', async () => {
-      if (!await confirm(`Delete “${name}”?`, 'This can’t be undone. Songs you liked stay in your liked songs.', 'Delete playlist')) return;
+      if (!await confirm(`Delete “${name}”?`, `This can’t be undone. Songs you liked stay in your liked songs.${p.youtube ? ' The playlist stays on YouTube.' : ''}`, 'Delete playlist')) return;
       store.deletePlaylist(id);
       if (location.pathname === `/playlist/${id}`) go('/library');
     }, 'trash'],
@@ -154,7 +154,7 @@ export const playlistPage = (id) => {
   const playlist = store.playlist(id);
   if (!playlist) return [empty('Playlist not found', 'It may have been deleted, or made in another browser.', h('a', { class: 'pill primary', href: '/library' }, 'Open your library'))];
   const { name, songs, about } = playlist;
-  const without = (ids) => store.editPlaylist(id, (p) => ({ songs: p.songs.filter((s) => !ids.includes(s.id)) }));
+  const without = (ids) => store.takeFrom(id, ids);
   const move = (song, by) => store.editPlaylist(id, (p) => {
     const next = p.songs.filter((s) => s.id !== song.id);
     next.splice(Math.max(0, p.songs.findIndex((s) => s.id === song.id) + by), 0, song);
