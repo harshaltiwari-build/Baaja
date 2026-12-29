@@ -6,6 +6,7 @@ import { readHistory } from '../public/takeout.js';
 import { findVersion, pickVersion } from '../public/versions.js';
 import { blend } from '../public/similar.js';
 import { needsRomanizing, romanize } from '../public/romanize.js';
+import { mixed, pickSurprise, playedLately } from '../public/variety.js';
 
 test('playlist links are recognised and anything else is refused', () => {
   assert.equal(parseLink('https://open.spotify.com/playlist/37i9dQZF1DX0XUfTFmNBRM?si=x').service, 'Spotify');
@@ -112,4 +113,31 @@ test('playlists from YouTube come over once, and what was removed stays away', a
   assert.equal(store.copyPlaylist(list, [song('b')]), 0);
   assert.deepEqual(mine().songs.map((s) => s.id), ['b', 'added here']);
   assert.equal(store.copyPlaylist(list, [song('b'), song('a')]), 1);
+});
+
+test('Home brings other songs first every half hour, and stays the same until then', () => {
+  const songs = Array.from({ length: 40 }, (_, i) => ({ id: `song${i}` }));
+  const ids = (list) => list.map((s) => s.id);
+  const at = (turn) => turn * 1_800_000;
+  const firsts = Array.from({ length: 50 }, (_, i) => ids(mixed(songs, at(1_000_000 + i)).slice(0, 7)));
+  assert.equal(new Set(firsts.map(String)).size, 50);
+  assert.equal(new Set(firsts.flat()).size, 40);
+  const before = ids(mixed(songs, at(5)));
+  assert.deepEqual(ids(mixed(songs, at(6) - 1)), before);
+  assert.deepEqual(ids(mixed([{ id: 'later' }, ...songs], at(5))).filter((id) => id !== 'later'), before);
+});
+
+test('Surprise me uses the library and new music, and skips what was played this week', () => {
+  const songs = Array.from({ length: 40 }, (_, i) => ({ id: `song${i}` }));
+  const own = songs.slice(0, 20);
+  const fresh = songs.slice(20);
+  const day = 86_400_000;
+  const skip = new Set(playedLately([['song0', day], ['song1', 9 * day], ['song39', 10 * day]], 10 * day));
+  assert.deepEqual([...skip], ['song1', 'song39']);
+  const picks = Array.from({ length: 4000 }, () => pickSurprise(own, fresh, skip).id);
+  assert.deepEqual(new Set(picks), new Set(songs.map((s) => s.id).filter((id) => !skip.has(id))));
+  const share = picks.filter((id) => fresh.some((s) => s.id === id)).length / picks.length;
+  assert.ok(share > .4 && share < .6);
+  assert.equal(pickSurprise([{ id: 'only' }], [], new Set(['only'])).id, 'only');
+  assert.equal(pickSurprise([], [], skip), undefined);
 });

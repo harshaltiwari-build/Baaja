@@ -3,6 +3,7 @@ import { related } from './similar.js';
 import { api, player } from './player.js';
 import { newReleases } from './releases.js';
 import { store } from './store.js';
+import { mixed, pickSurprise, playedLately } from './variety.js';
 import { iconPath, install, installed } from './install.js';
 import { browsePath, go, refresh } from './nav.js';
 import { button, card, chips, empty, hero, heading, isTrack, markCurrent, menuButton, picture, playButtons, playPage, radio, section, share, songActions, songRow } from './kit.js';
@@ -28,12 +29,15 @@ const greeting = () => {
   return hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 };
 
-const surprise = async () => {
-  const known = store.tasted([...store.liked, ...store.recent]);
-  const pool = known.length > 5 ? known : (await quiet(api('home', { language: store.settings.language })))?.sections[0]?.items ?? [];
-  const song = any(store.allowed(pool).filter(isTrack));
-  if (song) radio(song);
-  else toast('Nothing to pick from yet');
+const surprised = new Set();
+let offered = [];
+const surprise = () => {
+  const songs = (list) => store.allowed(list).filter(isTrack);
+  const own = store.tasted([...store.likedShown, ...store.playlists.flatMap((p) => p.songs), ...store.recent]);
+  const song = pickSurprise(songs(own), songs(offered), new Set([...surprised, ...playedLately(store.plays)]));
+  if (!song) return toast('Nothing to pick from yet');
+  surprised.add(song.id);
+  radio(song);
 };
 
 const dialTile = (item) => (item.type === 'song'
@@ -42,7 +46,7 @@ const dialTile = (item) => (item.type === 'song'
 
 const speedDial = (extras) => {
   const seen = new Set();
-  const tiles = [...store.pins, ...store.saved, ...store.recent.slice(0, 4), ...extras].filter((i) => i.type !== 'episode' && i.thumb && !seen.has(i.id) && seen.add(i.id)).slice(0, 11);
+  const tiles = [...store.pins, ...mixed([...store.saved, ...store.recent.slice(0, 20)]), ...mixed(extras)].filter((i) => i.type !== 'episode' && i.thumb && !seen.has(i.id) && seen.add(i.id)).slice(0, 11);
   return h('section', {}, heading('Speed dial'), h('div', { class: 'dials' }, tiles.map(dialTile),
     h('button', { type: 'button', class: 'dial surprise', onclick: surprise }, icon('dice'), h('b', {}, 'Surprise me'))));
 };
@@ -54,7 +58,7 @@ const moodChips = async () => {
 const moodPath = ({ params }) => browsePath('FEmusic_moods_and_genres_category', params);
 
 const because = async () => {
-  const song = any(store.tasted(store.recent.filter((s) => s.type === 'song')).slice(0, 8));
+  const song = any(store.tasted(store.recent.filter((s) => s.type === 'song')).slice(0, 30));
   if (!song) return null;
   return (await related(song)).slice(0, 2).map((s, i) => section({ ...s, title: i ? `More for fans of ${song.title}` : `Because you listened to ${song.title}`, limit: 12 }));
 };
@@ -131,6 +135,7 @@ export const homePage = async () => {
   const on = (part) => !homeOff.includes(part);
   const picks = languages.length ? languages : LANGUAGES;
   const data = await api('home', { language });
+  offered = data.sections.flatMap((s) => s.items);
   const [songs, lists, ...shelves] = data.sections;
   const own = [songs, lists].filter((s) => s?.title.startsWith(language));
   const rest = own.length === 2 ? shelves : data.sections.filter((s) => !own.includes(s));
@@ -142,13 +147,13 @@ export const homePage = async () => {
     !store.settings.welcomed && h('div', { class: 'box invite' }, h('div', {}, h('h2', {}, 'What do you listen to?'), h('p', {}, 'Pick your languages and artists, and Home will sound like you.')), h('a', { class: 'pill primary', href: '/welcome' }, 'Start')),
     on('dial') && speedDial(own.flatMap((s) => s.items).filter((i) => i.type === 'playlist')),
     on('fresh') && freshRow(),
-    on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: store.recent.slice(0, 12), own: true }),
+    on('again') && store.recent.length > 3 && section({ title: 'Listen again', items: mixed(store.recent.slice(0, 40)).slice(0, 12), own: true }),
     on('artists') && store.artists.length > 0 && h('section', {}, heading('Your artists', h('a', { class: 'more', href: '/library?show=artists' }, 'See all')), h('div', { class: 'faces' }, store.artists.slice(0, 12).map((a) => h('a', { href: browsePath(a.id) }, picture(a), a.title)))),
     on('because') && store.recent.length > 0 && later(because),
     on('mix') && store.artists.length > 0 && artistMixes(),
     on('language') && picks.length > 1 && chips(picks.map((l) => [l, l]), language, (l) => { store.set({ language: l }); refresh(); }, 'Music language'),
-    ...(on('language') ? own.map((s) => section({ ...s, limit: 12 })) : []),
-    ...(on('shelves') ? rest.map((s) => section({ ...s, limit: 12 })) : []),
+    ...(on('language') ? own.map((s) => section({ ...s, items: mixed(s.items), limit: 12 })) : []),
+    ...(on('shelves') ? rest.map((s) => section({ ...s, items: mixed(s.items), limit: 12 })) : []),
   ];
 };
 
