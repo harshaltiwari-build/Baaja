@@ -7,6 +7,16 @@ export const SCOPES = ['youtube.readonly', 'youtube', 'drive.appdata'].map((scop
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const KEEP = 180 * 86_400; // seconds; Google may end it sooner
 const LOGIN = 600;
+const HANDOVER = 300;
+const APPS = ['com.baaja.music', 'com.baaja.music.debug'];
+
+/** Gives the sign-in to the phone app. Naming the package keeps other apps from receiving it. */
+const openApp = (app, answer) => {
+  const link = `intent://signin?${new URLSearchParams(answer)}#Intent;scheme=${app};package=${app};end`.replaceAll('&', '&amp;');
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${link}"><title>Back to Baaja</title><style>body{font:18px system-ui;text-align:center;padding:20vh 24px}a{display:inline-block;padding:14px 28px;border-radius:99px;background:#121016;color:#fff;text-decoration:none}</style><h1>Almost done</h1><p>Go back to the app to finish.</p><a href="${link}">Open Baaja</a></html>`, {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" },
+  });
+};
 
 export const createAuth = ({ id, secret, fetch = globalThis.fetch }) => {
   const key = Buffer.from(hkdfSync('sha256', secret, '', 'baaja sign-in cookie', 32));
@@ -42,8 +52,19 @@ export const createAuth = ({ id, secret, fetch = globalThis.fetch }) => {
       return response;
     };
     const callback = `${origin}/auth/google/callback`;
+    const access = async (refresh) => {
+      const answer = await ask({ grant_type: 'refresh_token', refresh_token: refresh }).catch(() => null);
+      const got = await answer?.json().catch(() => null);
+      if (answer?.ok && got?.access_token) return json({ token: got.access_token, seconds: got.expires_in, scopes: got.scope?.split(' ') ?? SCOPES });
+      if (got?.error === 'invalid_grant') return json({ error: 'Google ended this sign-in' }, 401);
+      console.error('token:', got?.error ?? answer?.status ?? 'no answer');
+      return json({ error: 'Google is not answering right now' }, 502);
+    };
 
-    if (url.pathname === '/auth/google' && request.method === 'GET') {
+    // The phone app starts here with the hash of a secret it keeps, and only that secret can use what comes back.
+    const forApp = url.pathname === '/auth/app' ? { app: url.searchParams.get('app'), challenge: url.searchParams.get('challenge') } : null;
+    if (forApp && (!APPS.includes(forApp.app) || !/^[\w-]{43}$/.test(forApp.challenge))) return json({ error: 'Update Baaja and try again' }, 400);
+    if ((url.pathname === '/auth/google' || forApp) && request.method === 'GET') {
       const state = randomBytes(24).toString('base64url');
       const verifier = randomBytes(48).toString('base64url');
       const to = new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -51,12 +72,12 @@ export const createAuth = ({ id, secret, fetch = globalThis.fetch }) => {
         client_id: id, redirect_uri: callback, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'select_account consent',
         state, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
       });
-      return write(redirect(to.href), 'login', { state, verifier, at: Date.now() }, LOGIN);
+      return write(redirect(to.href), 'login', { state, verifier, at: Date.now(), ...forApp }, LOGIN);
     }
 
     if (url.pathname === '/auth/google/callback' && request.method === 'GET') {
-      const back = (result) => write(redirect(`/account?signin=${result}`), 'login', null);
       const login = read('login');
+      const back = (result) => write(login?.app ? openApp(login.app, { error: result }) : redirect(`/account?signin=${result}`), 'login', null);
       if (!login || login.state !== url.searchParams.get('state') || Date.now() - login.at > LOGIN * 1000) return back('expired');
       const code = url.searchParams.get('code');
       if (!code) return back('refused');
@@ -67,7 +88,20 @@ export const createAuth = ({ id, secret, fetch = globalThis.fetch }) => {
         return back('failed');
       }
       if (!SCOPES.some((scope) => got.scope?.split(' ').includes(scope))) return back('refused');
+      if (login.app) return write(openApp(login.app, { code: seal('handover', { refresh: got.refresh_token, challenge: login.challenge, at: Date.now() }) }), 'login', null);
       return write(back('ok'), 'account', { refresh: got.refresh_token }, KEEP);
+    }
+
+    if (['/auth/app/finish', '/auth/app/token'].includes(url.pathname) && request.method === 'POST') {
+      const sent = await request.json().catch(() => null);
+      if (url.pathname === '/auth/app/token') {
+        const session = open('app', String(sent?.session ?? ''));
+        return session ? access(session.refresh) : json({ error: 'Not signed in' }, 401);
+      }
+      const given = open('handover', String(sent?.code ?? ''));
+      const right = given && createHash('sha256').update(String(sent.verifier ?? '')).digest('base64url') === given.challenge;
+      if (!right || Date.now() - given.at > HANDOVER * 1000) return json({ error: 'That took too long. Sign in again.' }, 401);
+      return json({ session: seal('app', { refresh: given.refresh }) });
     }
 
     if (!['/auth/token', '/auth/signout'].includes(url.pathname)) return json({ error: 'Not found' }, 404);
@@ -80,11 +114,7 @@ export const createAuth = ({ id, secret, fetch = globalThis.fetch }) => {
       return write(json({ ok: true }), 'account', null);
     }
     if (!account) return json({ error: 'Not signed in' }, 401);
-    const answer = await ask({ grant_type: 'refresh_token', refresh_token: account.refresh }).catch(() => null);
-    const got = await answer?.json().catch(() => null);
-    if (answer?.ok && got?.access_token) return json({ token: got.access_token, seconds: got.expires_in, scopes: got.scope?.split(' ') ?? SCOPES });
-    if (got?.error === 'invalid_grant') return write(json({ error: 'Google ended this sign-in' }, 401), 'account', null);
-    console.error('token:', got?.error ?? answer?.status ?? 'no answer');
-    return json({ error: 'Google is not answering right now' }, 502);
+    const answer = await access(account.refresh);
+    return answer.status === 401 ? write(answer, 'account', null) : answer;
   };
 };

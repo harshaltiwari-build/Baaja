@@ -4,6 +4,7 @@ const KEYS = {
   blocked: [], hidden: [], searches: [], alarms: [], heard: [], offsets: {}, settings: {}, account: null,
   folders: [], opened: {}, // library item → when it was last opened
   aside: [], // songs left out of suggestions
+  facts: {}, // song id → 'e' when explicit, 'v' when a music video. Only the phone app can tell that about a liked song.
   copied: {}, // YouTube playlist id (or 'liked') → the video ids already brought over
 };
 const DEFAULTS = {
@@ -17,7 +18,7 @@ const DEFAULTS = {
 // Full is as loud as the device is set. It used to start at 80, saved as `volume` whether or not anyone chose it.
 // The filters started out off, under the names left out here.
 const withDefaults = ({ volume = 80, explicit, videos, podcasts, short, ...saved } = {}) => ({ ...DEFAULTS, level: volume === 80 ? DEFAULTS.level : volume, ...saved, form: saved.form || DEFAULTS.form });
-const MAX_PLAYS = 6000;
+export const MAX_PLAYS = 6000;
 
 const read = (key, fallback) => {
   try {
@@ -98,6 +99,11 @@ export const store = {
     write('session', { queue: queue.slice(start, start + 250).map(slim), index: index - start, from });
   },
 
+  /** Liked songs without the ones the filters hide, like in the phone app. */
+  get likedShown() {
+    const { hideExplicit, hideVideos } = data.settings;
+    return data.liked.filter(({ id, explicit }) => !(hideExplicit && (explicit || data.facts[id]?.includes('e'))) && !(hideVideos && data.facts[id]?.includes('v')));
+  },
   isLiked: (id) => has('liked', id),
   toggleLike(song) {
     const on = flip('liked', song, slim);

@@ -102,7 +102,7 @@ const server = createServer(async (req, res) => {
       const body = req.method === 'POST' ? await readBody(req) : undefined;
       if (body === null) return res.writeHead(413, HEADERS).end();
       const answer = isAuth
-        ? await auth(new Request(url, { method: req.method, headers: { cookie: req.headers.cookie ?? '', origin: req.headers.origin ?? '' } }), originOf(req))
+        ? await auth(new Request(url, { method: req.method, headers: { cookie: req.headers.cookie ?? '', origin: req.headers.origin ?? '' }, body }), originOf(req))
         : await api(new Request(url, { method: req.method, body }));
       const cookies = answer.headers.getSetCookie();
       return res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(cookies.length && { 'set-cookie': cookies }) }).end(await answer.text());

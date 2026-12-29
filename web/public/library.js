@@ -26,7 +26,7 @@ const phoneLibrary = (show) => {
   const big = (href, color, glyph, title, text) => h('a', { class: `big-tile ${color}`, href }, h('i', {}, icon(glyph, glyph === 'heart')), h('b', {}, title), h('span', {}, text));
   const small = (href, color, glyph, title, text) => h('a', { class: 'small-tile', href }, h('i', { class: color }, icon(glyph)), h('span', { class: 'words' }, h('b', {}, title), h('span', {}, text)));
   const tab = (label, glyph, action, props = {}) => h('button', { type: 'button', class: 'round', 'aria-label': label, onclick: action, ...props }, icon(glyph));
-  const { liked } = store;
+  const liked = store.likedShown;
   const kind = KINDS[show];
   const asGrid = (t) => (t.type === 'playlist' && store.playlist(t.id) ? listCard(store.playlist(t.id)) : card(t));
   const draw = (items) => (libView === 'grid' ? h('div', { class: 'shelf tiles' }, items.map(asGrid)) : h('ul', { class: 'phone-list' }, items.map((t) => keptLine(t))));
@@ -75,7 +75,7 @@ export const libraryPage = (params) => {
   const shelf = (title, items) => items.length > 0 && h('section', {}, heading(title), h('div', { class: 'shelf' }, items));
   const groups = [
     has('playlists') && h('section', {}, h('div', { class: 'shelf' },
-      tile('/liked', 'pink', 'heart', 'Liked songs', count(store.liked.length, 'song')),
+      tile('/liked', 'pink', 'heart', 'Liked songs', count(store.likedShown.length, 'song')),
       tile('/top', 'yellow', 'chart', 'My Top 50', 'Songs you play most'),
       store.playlists.filter(loose).map(listCard),
       h('button', { type: 'button', class: 'card', onclick: () => newPlaylist() }, h('span', { class: 'art tile blue' }, icon('plus')), h('b', {}, 'New playlist'), h('span', {}, 'Saved in this browser')),
@@ -96,9 +96,10 @@ export const libraryPage = (params) => {
 };
 
 export const likedPage = () => {
-  const songs = store.liked;
-  if (!songs.length) return [h('h1', {}, 'Liked songs'), empty('No liked songs yet', 'Tap the heart on any song and it’s kept here.')];
-  return [h('h1', {}, 'Liked songs'), h('div', { class: 'tools' }, ...playButtons(() => songs, 'Liked songs')), songTable(songs, { from: 'Liked songs', dated: true, removeLabel: 'Unlike', remove: (picked) => picked.forEach((s) => store.toggleLike(s)) })];
+  const songs = store.likedShown;
+  const hidden = store.liked.length - songs.length;
+  if (!store.liked.length) return [h('h1', {}, 'Liked songs'), empty('No liked songs yet', 'Tap the heart on any song and it’s kept here.')];
+  return [h('h1', {}, 'Liked songs'), h('div', { class: 'tools' }, ...playButtons(() => songs, 'Liked songs')), hidden && h('p', { class: 'quiet' }, `${hidden} more ${hidden === 1 ? 'is' : 'are'} hidden by your filters in `, h('a', { href: '/settings' }, 'Settings'), '.'), songTable(songs, { from: 'Liked songs', dated: true, removeLabel: 'Unlike', remove: (picked) => picked.forEach((s) => store.toggleLike(s)) })];
 };
 
 export const topPage = () => {

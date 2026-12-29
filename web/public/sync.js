@@ -3,11 +3,11 @@
 import { allows, google, MOST, peekLiked, readLiked, readPlaylist, readPlaylists, signedIn, token, unliked } from './google.js';
 import { merge, pack } from './merge.js';
 import { send, waiting } from './send.js';
-import { onStore, store } from './store.js';
+import { MAX_PLAYS, onStore, store } from './store.js';
 import { toast } from './ui.js';
 
 const LISTS = ['liked', 'playlists', 'artists', 'saved', 'pins', 'episodes', 'blocked', 'hidden', 'folders', 'aside'];
-const TABLES = ['offsets', 'copied', 'settings'];
+const TABLES = ['offsets', 'copied', 'settings', 'facts'];
 const SYNCED = [...LISTS, ...TABLES, 'plays'];
 const LOCAL = new Set(['volume', 'level', 'server', 'room', 'slimSide', 'installCard', 'appIcon']); // settings that belong to a device
 const MARKS = 'baaja.sync';
@@ -52,6 +52,16 @@ const gather = () => {
   const plays = store.kept('plays');
   all.plays = plays && new Map(plays.map((play) => [String(play[1]), play]));
   return all;
+};
+
+// Only the newest plays are kept, here and in the file. Without this, the ones that drop off would count as removed, and
+// another device would delete them.
+const floorOf = (plays) => (plays.length < MAX_PLAYS ? 0 : plays.map(Number).sort((a, b) => b - a)[MAX_PLAYS - 1]);
+const newer = (list, floor) => list && Object.fromEntries(Object.entries(list).filter(([at]) => at >= floor));
+const trim = (all, marks) => {
+  const floor = floorOf([...all.plays.keys()]);
+  for (const at of all.plays.keys()) if (at < floor) all.plays.delete(at);
+  marks.plays = newer(marks.plays, floor);
 };
 
 const apply = (all, changed, songs) => {
@@ -112,7 +122,11 @@ const syncLibrary = async () => {
   if (left()) return;
   // From here to the save nothing may wait, or a change made in between would be lost.
   const all = gather();
+  const floor = floorOf([...all.plays?.keys() ?? []]);
+  if (known) known.marks.plays = newer(known.marks.plays, floor);
+  if (cloud) cloud.lists.plays = newer(cloud.lists.plays, floor);
   const result = merge(all, known?.marks ?? {}, cloud?.lists ?? null, Date.now(), !known);
+  trim(all, result.marks);
   const songs = { ...cloud?.songs, ...store.kept('songs') };
   apply(all, result.changed, songs);
   if (full) return say({ library: 'This browser’s storage is full, so your library can’t sync.' });

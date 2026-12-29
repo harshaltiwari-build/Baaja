@@ -82,7 +82,7 @@ const drawList = () => {
   const folders = q || kind ? [] : store.folders;
   const known = new Set(folders.map((f) => f.id));
   const rows = [
-    (!kind || kind === 'playlist') && 'liked songs'.includes(q) && [line({ liked: true, href: '/liked', title: 'Liked songs', text: `Playlist • ${songs(store.liked.length)}`, type: 'playlist', art: () => h('span', { class: 'art tile pink' }, icon('heart', true)), play: () => (store.liked.length ? player.play(store.liked, 0, { from: 'Liked songs' }) : toast('No liked songs yet')) })],
+    (!kind || kind === 'playlist') && 'liked songs'.includes(q) && [line({ liked: true, href: '/liked', title: 'Liked songs', text: `Playlist • ${songs(store.likedShown.length)}`, type: 'playlist', art: () => h('span', { class: 'art tile pink' }, icon('heart', true)), play: () => (store.likedShown.length ? player.play(store.likedShown, 0, { from: 'Liked songs' }) : toast('No liked songs yet')) })],
     folders.map((f) => folderLine(f, all.filter((t) => t.folder === f.id))).flat(),
     all.filter((t) => !known.has(t.folder)).slice(0, 300).map((t) => line(t)),
   ].flat().filter(Boolean);

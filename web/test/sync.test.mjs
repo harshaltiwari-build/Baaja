@@ -218,3 +218,31 @@ test('one browser can’t use up everyone’s share of a day', async () => {
   await after(864e5);
   assert.equal(wrote.length, 130);
 });
+
+test('plays that drop off the end are not deleted on other devices', async () => {
+  const day = 86_400_000;
+  const old = (n) => ['s', 1e12 + n * day, 60];
+  store.putPlays(Array.from({ length: 6000 }, (_, n) => old(n)), { s: { id: 's', title: 'S' } });
+  await syncNow();
+  const { gunzipSync } = await import('node:zlib');
+  const there = () => JSON.parse(gunzipSync(file.body)).lists.plays;
+  assert.equal(Object.keys(there()).length, 6000);
+  store.listened({ id: 's', title: 'S' }, 1e12 + 7000 * day, 60);
+  await after(5000);
+  assert.equal(Object.keys(there()).length, 6000);
+  assert.equal(there()[1e12], undefined, 'it is left out, not marked as removed');
+  assert.ok(Object.values(there()).every((entry) => entry.length === 2));
+  const same = file.sum;
+  await after(5000);
+  assert.equal(file.sum, same, 'and then there is nothing more to send');
+});
+
+test('the liked list hides what the phone app hides', async () => {
+  store.put('liked', ['a', 'b', 'c'].map((id) => ({ id, title: id, at: 1 })));
+  store.put('facts', { a: '', b: 'e', c: 'v' });
+  store.set({ hideExplicit: true, hideVideos: true });
+  assert.deepEqual(store.likedShown.map((s) => s.id), ['a']);
+  store.set({ hideExplicit: false });
+  assert.deepEqual(store.likedShown.map((s) => s.id), ['a', 'b']);
+  store.put('facts', {});
+});

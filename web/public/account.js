@@ -85,7 +85,7 @@ export const accountPage = async () => {
   if (!signedIn()) {
     found = null;
     return [title,
-      h('p', { class: 'lead' }, who && who.on === undefined ? 'Baaja was updated. Sign in once more to turn on sync. Everything here is still safe.' : who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube likes and playlists come in by themselves. Your library stays the same on every device you sign in on.'),
+      h('p', { class: 'lead' }, who && who.on === undefined ? 'Baaja was updated. Sign in once more to turn on sync. Everything here is still safe.' : who ? `Google ended the sign-in for ${who.name}. Sign in again to keep syncing. Everything here is still safe.` : 'Sign in once, and your YouTube likes and playlists come in by themselves. Your library stays the same on every device you sign in on, and in the Baaja phone app.'),
       h('a', { class: 'pill primary large', href: '/auth/google' }, icon('person'), who ? 'Sign in again' : 'Sign in with Google'),
       problem && h('p', { class: 'problem', role: 'status' }, problem),
       h('ul', { class: 'steps' }, h('li', {}, 'Songs you like and playlists you change here change on YouTube too, if you allow it. Baaja never deletes your playlists or posts anything there.'), h('li', {}, 'You sign in on Google’s own page, so Baaja never sees your password.'), h('li', {}, 'Your library is saved in Baaja’s own hidden folder in your Google Drive. Baaja can’t see your other files. ', h('a', { href: '/privacy' }, 'Privacy'))),
@@ -118,9 +118,9 @@ export const privacyPage = () => {
     part('Signing in with Google',
       'Signing in is optional. Baaja asks to view your YouTube account, and uses that only to show and copy your playlists, liked songs and followed channels.',
       'It also asks to manage your YouTube account. It uses that only when you like or unlike a song, or rename a playlist or change its songs, to do the same on YouTube. You can say no to this and still sign in.',
-      'It also asks for its own hidden folder in your Google Drive. Your likes, playlists, history and settings are saved there, so your devices stay the same. Baaja can’t see your other files.',
+      'It also asks for its own hidden folder in your Google Drive. Your likes, playlists, history and settings are saved there, so your devices stay the same. The Baaja phone app uses the same folder when you connect it there. Baaja can’t see your other files.',
       'All of that goes straight between Google and your browser. Baaja’s server never receives it, and it isn’t shared or sold.',
-      'To keep you signed in, your browser holds an encrypted cookie. Baaja’s server uses it only to ask Google for new access, and doesn’t store it.',
+      'To keep you signed in, your browser holds an encrypted cookie. Baaja’s server uses it only to ask Google for new access, and doesn’t store it. The phone app keeps the same kind of encrypted sign-in on your phone.',
       ['Sign out to end the access, or remove it any time in ', out('https://myaccount.google.com/connections', 'your Google account'), '.'],
       ['To delete the saved library, open ', out('https://drive.google.com/drive/settings', 'Google Drive’s settings'), ', choose Manage apps, and delete Baaja’s hidden app data. To delete the copy here, clear this site’s data in your browser.']),
     part('What leaves your browser',
