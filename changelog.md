@@ -1,3 +1,11 @@
+---v1.5.10
+# Baaja 1.5.10
+A fresh Home every time, and better surprises.
+
+- Home now shows a different mix each time you open Baaja, pull down to refresh or come back after a while. Pinned items stay first
+- Surprise me now picks from your whole library and from new music, and skips songs you played in the last week
+- Your mix, artist mixes and Jump back in no longer always start with the same songs
+
 ---v1.5.9
 # Baaja 1.5.9
 Your phone and the Baaja website now share one library.
