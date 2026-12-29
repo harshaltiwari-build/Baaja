@@ -1,6 +1,6 @@
 // Keeps this browser, the person's other devices and their YouTube playlists the same while they are signed in.
 // The library lives in one file in the private app folder of their own Google Drive. merge.js has the rules.
-import { allows, google, MOST, readLiked, readPlaylist, readPlaylists, signedIn, token } from './google.js';
+import { allows, google, MOST, peekLiked, readLiked, readPlaylist, readPlaylists, signedIn, token, unliked } from './google.js';
 import { merge, pack } from './merge.js';
 import { onStore, store } from './store.js';
 import { toast } from './ui.js';
@@ -10,10 +10,13 @@ const TABLES = ['offsets', 'copied', 'settings'];
 const SYNCED = [...LISTS, ...TABLES, 'plays'];
 const LOCAL = new Set(['volume', 'level', 'server', 'room', 'slimSide', 'installCard', 'appIcon']); // settings that belong to a device
 const MARKS = 'baaja.sync';
-const YOUTUBE_AT = 'baaja.youtube';
+const YOUTUBE = 'baaja.youtube'; // what YouTube had at the last look, and when all of it was read
 const FILE = 'baaja-library';
 const LOOK = 60_000;
-const YOUTUBE_EVERY = 3_600_000;
+// Google allows this site a fixed number of YouTube requests a day, for everyone together.
+const LOOK_EVERY = 120_000;
+const RETURN_EVERY = 15_000;
+const READ_EVERY = 3_600_000;
 
 const events = new EventTarget();
 export const onSync = (listener) => events.addEventListener('change', listener);
@@ -127,35 +130,61 @@ const inLibrary = (p) => store.playlists.some((mine) => mine.youtube === p.id);
 /** Copied before, and then removed here. */
 export const removed = (p) => Boolean(store.copied[p.id]) && !inLibrary(p);
 
+const printOf = (p) => `${p.count} ${p.title}`;
+let looked = 0; // when this page last asked YouTube whether anything changed
+let back = true; // the page was just opened or returned to
+
 const syncYouTube = async (now) => {
   if (!allows('youtube.readonly')) return say({ playlists: 'To add your liked songs and playlists, sign in again and allow Baaja to view your YouTube account.' });
-  if (!now && store.copied.liked && Date.now() - (load(YOUTUBE_AT) ?? 0) < YOUTUBE_EVERY) return sync.playlists || say({ playlists: 'Your YouTube likes and playlists sync once an hour.' });
-  say({ playlists: 'Looking for new liked songs and playlists on YouTube…' });
-  const likes = await readLiked();
-  if (!signedIn()) return;
-  const liked = store.copyLiked(likes);
-  if (liked) toast(`Added ${count(liked, 'liked song')} from YouTube.`);
-  const wanted = (await readPlaylists()).filter((p) => p.count && !removed(p)).reverse(); // new ones go on top, so the first comes last
+  const owner = store.account.id;
+  const saved = load(YOUTUBE);
+  const known = saved?.owner === owner ? saved : { lists: {} };
+  // A quick look finds nearly everything. Reading it all finds the rest, like a song swapped for another in a playlist.
+  const whole = now || !store.copied.liked || !(Date.now() - known.at < READ_EVERY);
+  const since = Date.now() - looked;
+  if (!now && since < (back ? RETURN_EVERY : LOOK_EVERY)) return;
+  looked = Date.now();
+  back = false;
+  if (whole) say({ playlists: 'Looking for new liked songs and playlists on YouTube…' });
+  const left = () => !signedIn() || store.account.id !== owner;
+  const [likes, lists] = await Promise.all([peekLiked(), readPlaylists()]);
+  let liked = 0;
+  let gone = [];
+  if (whole || likes !== known.likes) {
+    const read = await readLiked();
+    const missing = store.missingLikes(read.all);
+    if (missing.length) gone = await unliked(missing);
+    if (left()) return;
+    liked = store.copyLiked(read, { gone, missing });
+  }
+  if (left()) return;
+  for (const p of lists) {
+    const mine = store.playlists.find((m) => m.youtube === p.id);
+    const before = known.lists[p.id]?.replace(/^\d+ /, '');
+    if (mine && before && before !== p.title && mine.name === before) store.editPlaylist(mine.id, () => ({ name: p.title }));
+  }
+  const wanted = lists.filter((p) => p.count && !removed(p) && (whole || !inLibrary(p) || known.lists[p.id] !== printOf(p))).reverse(); // new ones go on top, so the first comes last
   let songs = 0;
-  let lists = 0;
+  let fresh = 0;
   try {
     for (const [i, p] of wanted.entries()) {
       const isNew = !inLibrary(p);
       if (isNew) say({ playlists: `Adding “${p.title}” to your library (${i + 1} of ${wanted.length})…` });
       const list = await readPlaylist(p.id);
-      if (!signedIn()) return;
+      if (left()) return;
       const added = store.copyPlaylist(p, list, { whole: list.length < MOST });
       songs += added;
-      if (isNew && added) lists++;
+      if (isNew && added) fresh++;
     }
   } catch (error) {
-    throw new Error(`${error.message}${lists ? ` ${count(lists, 'playlist')} made it to your library.` : ''}`);
+    throw new Error(`${error.message}${fresh ? ` ${count(fresh, 'playlist')} made it to your library.` : ''}`);
   }
-  keep(YOUTUBE_AT, Date.now());
-  const added = [liked && count(liked, 'liked song'), lists && count(lists, 'playlist'), songs && !lists && count(songs, 'playlist song')].filter(Boolean);
-  const none = !likes.songs.length && !wanted.length;
-  say({ playlists: added.length ? `Added ${added.join(' and ')} from YouTube.` : none ? 'This YouTube account has no liked songs or playlists.' : 'Your YouTube likes and playlists are up to date.' });
-  if (added.length) toast(sync.playlists);
+  keep(YOUTUBE, { owner, at: whole ? Date.now() : known.at, likes, lists: Object.fromEntries(lists.map((p) => [p.id, printOf(p)])) });
+  const added = [liked && count(liked, 'liked song'), fresh && count(fresh, 'playlist'), songs && !fresh && count(songs, 'playlist song')].filter(Boolean);
+  const news = [added.length && `Added ${added.join(' and ')} from YouTube.`, gone.length && `Removed ${count(gone.length, 'song')} you unliked on YouTube.`].filter(Boolean).join(' ');
+  const none = !store.copied.liked?.length && !lists.length;
+  say({ playlists: news || (none ? 'This YouTube account has no liked songs or playlists.' : 'Your YouTube likes and playlists are up to date.') });
+  if (news) toast(news);
 };
 
 // ---------- When ----------
@@ -170,7 +199,7 @@ const later = (wait) => {
   timer = setTimeout(() => syncNow(), wait);
 };
 
-/** [now]: also look at YouTube, which otherwise happens once an hour. */
+/** [now]: also read everything from YouTube, which otherwise happens once an hour. */
 export const syncNow = async (now = false) => {
   clearTimeout(timer);
   due = Infinity;
@@ -197,7 +226,10 @@ export const startSync = () => {
     if (what === 'full') full = true;
     if (!applying && SYNCED.includes(what)) later(what === 'plays' ? 120_000 : 4000); // a playing song is noted every few seconds
   });
-  document.addEventListener('visibilitychange', () => later(document.visibilityState === 'visible' ? 500 : 0));
+  document.addEventListener('visibilitychange', () => {
+    back ||= document.visibilityState === 'visible';
+    later(document.visibilityState === 'visible' ? 500 : 0);
+  });
   addEventListener('online', () => later(1000));
   later(2000);
 };

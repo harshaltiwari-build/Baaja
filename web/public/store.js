@@ -180,15 +180,26 @@ export const store = {
     return fresh.length;
   },
 
-  /** Brings over what was newly liked on YouTube. What was unliked here stays away. Returns how many songs came in. */
-  copyLiked({ songs, whole }) {
-    const seen = data.copied.liked;
+  /** Songs that came from YouTube's likes, are still liked here, and are missing from [all], the likes there now. */
+  missingLikes(all) {
+    const there = new Set(all);
+    const seen = new Set(data.copied.liked);
+    return data.liked.filter((s) => seen.has(s.id) && !there.has(s.id)).map((s) => s.id);
+  },
+  /**
+   * Brings over what was newly liked on YouTube, and takes out [gone], what was unliked there. What was unliked here
+   * stays away. [missing]: not among the songs, but not known to be unliked either. Returns how many songs came in.
+   */
+  copyLiked({ songs, whole }, { gone = [], missing = [] } = {}) {
+    const out = new Set(gone);
+    if (data.liked.some((s) => out.has(s.id))) write('liked', data.liked.filter((s) => !out.has(s.id)));
+    const seen = data.copied.liked?.filter((id) => !out.has(id));
     const old = new Set(seen);
     const fresh = songs.filter((s) => !old.has(s.id) && !has('liked', s.id));
     const now = Date.now();
     if (fresh.length) write('liked', [...fresh.map((s, i) => ({ ...slim(s), at: now - i })), ...data.liked]);
-    const ids = [...new Set([...(whole ? [] : seen ?? []), ...songs.map((s) => s.id)])];
-    if (!seen || ids.join() !== seen.join()) write('copied', { ...data.copied, liked: ids });
+    const ids = [...new Set([...(whole ? missing.filter((id) => !out.has(id)) : seen ?? []), ...songs.map((s) => s.id)])];
+    if (!seen || ids.join() !== data.copied.liked.join()) write('copied', { ...data.copied, liked: ids });
     return fresh.length;
   },
   /**

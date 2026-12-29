@@ -108,12 +108,29 @@ export const toSong = (id, { title, thumbnails }, channel, channelId, duration) 
 export const readPlaylists = async () => (await everything('playlists', { part: 'snippet,contentDetails', mine: true }))
   .map((p) => ({ id: p.id, title: p.snippet.title, count: p.contentDetails.itemCount }));
 
-/** The music among the videos they liked, latest first. [whole] is false when there was more than could be read. */
+/** What tells whether they liked or unliked something since the last look, for a fraction of what reading it all costs. */
+export const peekLiked = async () => {
+  const { items = [], pageInfo } = await call('videos', { part: 'id', myRating: 'like', maxResults: 50 });
+  return `${pageInfo?.totalResults} ${items.map((v) => v.id).join()}`;
+};
+
+/** Which of these videos YouTube says they don't like now. One it says nothing about, like a deleted one, is left out. */
+export const unliked = async (ids) => {
+  const gone = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const { items = [] } = await call('videos/getRating', { id: ids.slice(i, i + 50).join() });
+    gone.push(...items.filter((v) => v.rating === 'none' || v.rating === 'dislike').map((v) => v.videoId));
+  }
+  return gone;
+};
+
+/** The music among the videos they liked, latest first. [whole] is false when there was more than could be read. [all]: every video's id. */
 export const readLiked = async () => {
   const liked = await everything('videos', { part: 'snippet,contentDetails', myRating: 'like' });
   return {
     songs: liked.filter(({ snippet: s }) => s.categoryId === MUSIC || TOPIC.test(s.channelTitle)).map((v) => toSong(v.id, v.snippet, v.snippet.channelTitle, v.snippet.channelId, v.contentDetails?.duration)),
     whole: liked.length < MOST,
+    all: liked.map((v) => v.id),
   };
 };
 
