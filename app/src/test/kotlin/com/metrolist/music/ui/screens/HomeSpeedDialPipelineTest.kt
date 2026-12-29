@@ -33,12 +33,14 @@ class HomeSpeedDialPipelineTest {
                 quickPicks = emptyList(),
                 home = rest.flatMap { it.items },
                 youTubeSpeedDial = youTubeDial,
+                seed = 1,
             )
         val firstPage = speedDial.take(9).map { it.id }.toSet()
         val quickPicksShown = rest.first { it.title == "Quick picks" }.items.withoutSpeedDial(firstPage) { it.id }
 
         assertEquals("YouTube's Speed dial is not also a Home row", listOf("Quick picks", "Albums for you"), rest.map { it.title })
-        assertEquals("pinned first, then YouTube's own dial", listOf("pinned") + (1..6).map { "dial$it" }, speedDial.take(7).map { it.id })
+        assertEquals("pinned first", "pinned", speedDial.first().id)
+        assertEquals("then YouTube's own dial", (1..6).map { "dial$it" }.toSet(), speedDial.drop(1).take(6).map { it.id }.toSet())
         assertEquals("no repeats on Speed dial", speedDial.size, speedDial.distinctBy { it.id }.size)
         assertTrue("no Quick picks song repeats the first Speed dial page", quickPicksShown.none { it.id in firstPage })
         assertTrue("Quick picks still has plenty", quickPicksShown.size >= 8)

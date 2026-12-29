@@ -614,6 +614,9 @@ interface DatabaseDao {
     @Query("SELECT SUM(playTime) FROM event WHERE songId = :songId")
     fun getTotalPlayTimeForSong(songId: String): Long?
 
+    @Query("SELECT DISTINCT songId FROM event WHERE timestamp >= :fromTimeStamp")
+    suspend fun songIdsPlayedSince(fromTimeStamp: LocalDateTime): List<String>
+
     @Query("SELECT COUNT(DISTINCT songId) FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     fun getUniqueSongCountInRange(fromTimeStamp: LocalDateTime, toTimeStamp: LocalDateTime): Flow<Int>
 

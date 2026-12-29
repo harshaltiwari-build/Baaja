@@ -126,6 +126,7 @@ import com.metrolist.music.db.entities.PlaylistEntity
 import com.metrolist.music.db.entities.Song
 import com.metrolist.music.constants.BaajaPickedArtistsKey
 import com.metrolist.music.ui.screens.onboarding.decodeArtists
+import com.metrolist.music.viewmodels.mixed
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -708,6 +709,7 @@ fun HomeScreen(
         onPauseOrDispose {}
     }
     val refreshCount by viewModel.refreshCount.collectAsStateWithLifecycle()
+    val shuffleSeed = viewModel.shuffleSeed + refreshCount
 
     val isLoggedIn =
         remember(innerTubeCookie) {
@@ -1102,9 +1104,10 @@ fun HomeScreen(
     val pickedArtists = remember(pickedArtistsRaw) { decodeArtists(pickedArtistsRaw) }
     // History decides how much of Home is personalised by picks (see TasteStage).
     val historySongsAll by remember(database) {
-        database.mostPlayedSongs(fromTimeStamp = LocalDateTime.now().minusWeeks(8), limit = 24)
+        database.mostPlayedSongs(fromTimeStamp = LocalDateTime.now().minusWeeks(8), limit = 60)
     }.collectAsStateWithLifecycle(emptyList())
-    val historySongs = remember(historySongsAll, blocklist) { historySongsAll.filterNot { it.hiddenOnHome() } }
+    val historySongs =
+        remember(historySongsAll, blocklist, shuffleSeed) { historySongsAll.filterNot { it.hiddenOnHome() }.mixed(shuffleSeed) { it.id } }
     // Signed in with Google: the account's own YouTube Music history, liked songs and followed artists
     // shape Home from the very first launch, before Baaja has recorded any plays.
     var accountSongs by remember {
@@ -1120,11 +1123,11 @@ fun HomeScreen(
                 emptyList()
             }
     }
-    // "Similar to your likes": the radio YouTube Music builds from your two most recent liked songs.
+    // "Similar to your likes": the radios YouTube Music builds from two of your recent liked songs.
     var likeRadios by remember {
         mutableStateOf(HomeFetchCache.peek<List<Pair<String, List<SongItem>>>>(LIKE_RADIOS_KEY).orEmpty())
     }
-    val recentLikes = remember(likedLocal) { likedLocal.takeLast(12).reversed().distinctBy { it.artists.firstOrNull()?.id }.take(2) }
+    val recentLikes = remember(likedLocal, shuffleSeed) { likedLocal.takeLast(60).mixed(shuffleSeed) { it.id }.distinctBy { it.artists.firstOrNull()?.id }.take(2) }
     LaunchedEffect(isLoggedIn, recentLikes.map { it.id }) {
         // Liked songs load from the database a moment after Home appears; keep the last radios until then.
         if (isLoggedIn && recentLikes.isEmpty()) return@LaunchedEffect
@@ -1240,8 +1243,8 @@ fun HomeScreen(
         tasteThumbs = fetched.mapNotNull { d -> d.thumbnail?.let { d.id to it } }.toMap()
     }
     val tasteSongsShown =
-        remember(tasteSongs, blocklist) {
-            if (blocklist.isEmpty) tasteSongs else tasteSongs.mapValues { blocklist.filterHome(it.value) }.filterValues { it.isNotEmpty() }
+        remember(tasteSongs, blocklist, shuffleSeed) {
+            tasteSongs.mapValues { (_, songs) -> blocklist.filterHome(songs).mixed(shuffleSeed) { it.id } }.filterValues { it.isNotEmpty() }
         }
     val mixArtists =
         remember(tasteArtists, tasteSongsShown, tasteThumbs) {
@@ -1273,7 +1276,7 @@ fun HomeScreen(
         fun songCards(songs: List<SongItem>) =
             songs.map { TasteCard("s_${it.id}", it.title, it.artists.joinToString { a -> a.name }, it.thumbnail) }
         val accountShelf =
-            blocklist.filterHome(accountSongs).takeIf { it.isNotEmpty() }?.let { songs ->
+            blocklist.filterHome(accountSongs).mixed(shuffleSeed) { it.id }.takeIf { it.isNotEmpty() }?.let { songs ->
                 TasteShelf(
                     title = stringResource(R.string.baaja_home_jump_back_in),
                     label = null,
@@ -1294,7 +1297,7 @@ fun HomeScreen(
                     },
                 )
             }
-        val topHistory = historyArtists.firstOrNull { tasteSongsShown.containsKey(it.id) }
+        val topHistory = historyArtists.filter { tasteSongsShown.containsKey(it.id) }.mixed(shuffleSeed) { it.id }.firstOrNull()
         val becauseHistory =
             topHistory?.let { artist ->
                 val songs = tasteSongsShown[artist.id].orEmpty()
@@ -1306,7 +1309,7 @@ fun HomeScreen(
                 )
             }
         val becausePicks =
-            pickedArtists.filter { tasteSongsShown.containsKey(it.id) }.take(2).map { artist ->
+            pickedArtists.filter { tasteSongsShown.containsKey(it.id) }.mixed(shuffleSeed) { it.id }.take(2).map { artist ->
                 val songs = tasteSongsShown[artist.id].orEmpty()
                 TasteShelf(
                     title = stringResource(R.string.baaja_home_because, artist.name),
@@ -1342,7 +1345,7 @@ fun HomeScreen(
                 )
             }
         val mixTiles =
-            mixArtists.take(4).map { artist ->
+            mixArtists.mixed(shuffleSeed) { it.id }.take(4).map { artist ->
                 val isNew = tasteStage != TasteStage.PICKS && artist.id in historyIds && artist.id !in pickedIds
                 TasteMix(
                     artist = artist,
@@ -1868,67 +1871,14 @@ fun HomeScreen(
                                                                             } else if (!isListenTogetherGuest) {
                                                                                 randomizeJob =
                                                                                     scope.launch {
-                                                                                        val randomItem = viewModel.getRandomItem()
-                                                                                        if (randomItem != null) {
-                                                                                            when (randomItem) {
-                                                                                                is SongItem -> {
-                                                                                                    playerConnection.playQueue(
-                                                                                                        if (autoRadioQueue) {
-                                                                                                            YouTubeQueue(
-                                                                                                                randomItem.endpoint
-                                                                                                                    ?: WatchEndpoint(
-                                                                                                                        videoId = randomItem.id,
-                                                                                                                    ),
-                                                                                                                randomItem.toMediaMetadata(),
-                                                                                                            )
-                                                                                                        } else {
-                                                                                                            ListQueue(
-                                                                                                                title = randomItem.title,
-                                                                                                                items = listOf(randomItem.toMediaItem())
-                                                                                                            )
-                                                                                                        }
-                                                                                                    )
-                                                                                                }
-
-                                                                                                is AlbumItem -> {
-                                                                                                    navController.navigate(
-                                                                                                        "album/${randomItem.id}",
-                                                                                                    )
-                                                                                                }
-
-                                                                                                is ArtistItem -> {
-                                                                                                    navController.navigate(
-                                                                                                        "artist/${randomItem.id}",
-                                                                                                    )
-                                                                                                }
-
-                                                                                                is PlaylistItem -> {
-                                                                                                    navController.navigate(
-                                                                                                        "online_playlist/${randomItem.id}",
-                                                                                                    )
-                                                                                                }
-
-                                                                                                is PodcastItem -> {
-                                                                                                    navController.navigate(
-                                                                                                        "online_podcast/${randomItem.id}",
-                                                                                                    )
-                                                                                                }
-
-                                                                                                is EpisodeItem -> {
-                                                                                                    playerConnection.playQueue(
-                                                                                                        ListQueue(
-                                                                                                            title = randomItem.title,
-                                                                                                            items =
-                                                                                                                listOf(
-                                                                                                                    randomItem
-                                                                                                                        .toMediaMetadata()
-                                                                                                                        .toMediaItem(),
-                                                                                                                ),
-                                                                                                        ),
-                                                                                                    )
-                                                                                                }
-                                                                                            }
-                                                                                        }
+                                                                                        val song = viewModel.getRandomSong() ?: return@launch
+                                                                                        playerConnection.playQueue(
+                                                                                            if (autoRadioQueue) {
+                                                                                                YouTubeQueue(song.endpoint ?: WatchEndpoint(videoId = song.id), song.toMediaMetadata())
+                                                                                            } else {
+                                                                                                ListQueue(title = song.title, items = listOf(song.toMediaItem()))
+                                                                                            },
+                                                                                        )
                                                                                     }
                                                                             }
                                                                         }

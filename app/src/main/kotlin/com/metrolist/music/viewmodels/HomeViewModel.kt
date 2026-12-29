@@ -15,6 +15,8 @@ import com.metrolist.innertube.models.ArtistItem
 import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.SongItem
 import com.metrolist.music.ui.utils.HomeFetchCache
+import com.metrolist.music.utils.currentContentBlocklist
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.combine
 import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.innertube.models.BrowseEndpoint
@@ -67,6 +69,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -101,14 +104,16 @@ internal fun splitYouTubeSpeedDial(
 
 private fun String.normalizedLabel() = trim().replace(Regex("\\s+"), " ").lowercase()
 
+/** Pinned items first, then the listener's own music, mixed by [seed] so it isn't always the same few songs. */
 internal fun buildSpeedDialItems(
     pinned: List<YTItem>,
     keepListening: List<YTItem>,
     quickPicks: List<YTItem>,
     home: List<YTItem>,
     youTubeSpeedDial: List<YTItem> = emptyList(),
+    seed: Int,
 ): List<YTItem> =
-    (pinned + youTubeSpeedDial + keepListening + quickPicks + home)
+    (pinned + (youTubeSpeedDial + keepListening + quickPicks).mixed(seed) { it.id } + home)
         .distinctBy { it.id }
         .take(27)
 
@@ -132,6 +137,8 @@ class HomeViewModel @Inject constructor(
     val isOnline get() = networkConnectivity.networkStatus
     /** Bumped on every refresh so Home's own account-based rows reload alongside the feed. */
     val refreshCount = MutableStateFlow(0)
+    /** With [refreshCount], the order of Home's own rows: another one after each start and refresh. */
+    val shuffleSeed = Random.nextInt()
     private val homeRefresh = HomeRefresh()
     val isRandomizing = MutableStateFlow(false)
 
@@ -226,70 +233,50 @@ class HomeViewModel @Inject constructor(
                         )
                     },
                 home = home?.sections.orEmpty().flatMap { it.items },
+                seed = shuffleSeed + refreshCount.value,
             )
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    suspend fun getRandomItem(): YTItem? {
+    private val surprised = mutableSetOf<String>()
+
+    /** A song from the whole library or from what YouTube suggests, not one played in the last days. */
+    suspend fun getRandomSong(): SongItem? {
         try {
             isRandomizing.value = true
-            // Visual feedback for the animation
-            kotlinx.coroutines.delay(1000)
+            return withContext(Dispatchers.IO) {
+                // Keeps the animation visible for a moment
+                val animation = async { delay(1000) }
+                val hideExplicit = context.dataStore.get(HideExplicitKey, true)
+                val hideVideoSongs = videosHidden()
+                val blocklist = context.currentContentBlocklist()
 
-            val userSongs = mutableListOf<YTItem>()
-            val otherSources = mutableListOf<YTItem>()
+                val own =
+                    (
+                        database.likedSongsByCreateDateAsc().first() + database.songsByCreateDateAsc().first() +
+                            database.quickPicks().first() + database.forgottenFavorites().first()
+                    ).filterVideoSongs(hideVideoSongs)
+                        .filterNot { hideExplicit && it.song.explicit }
+                        .map { song ->
+                            SongItem(
+                                id = song.id,
+                                title = song.title,
+                                artists = song.artists.map { Artist(name = it.name, id = it.id) },
+                                thumbnail = song.thumbnailUrl.orEmpty(),
+                            )
+                        }
+                val new =
+                    (
+                        homePage.value?.sections.orEmpty().flatMap { it.items } +
+                            dailyDiscover.value.orEmpty().map { it.recommendation } + chartSongs.value.orEmpty()
+                    ).filterIsInstance<SongItem>()
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs)
+                val played = database.songIdsPlayedSince(LocalDateTime.now().minusWeeks(1))
 
-            quickPicks.value?.let { songs ->
-                userSongs.addAll(songs.map { song ->
-                    SongItem(
-                        id = song.id,
-                        title = song.title,
-                        artists = song.artists.map { Artist(name = it.name, id = it.id) },
-                        thumbnail = song.thumbnailUrl ?: "",
-                        explicit = false
-                    )
-                })
+                val song = pickSurprise(blocklist.filterHome(own), blocklist.filterHome(new), surprised + played)
+                animation.await()
+                song?.also { surprised += it.id }
             }
-
-            keepListening.value?.let { items ->
-                items.forEach { item ->
-                    when (item) {
-                        is Song -> userSongs.add(SongItem(
-                            id = item.id,
-                            title = item.title,
-                            artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                            thumbnail = item.thumbnailUrl ?: "",
-                            explicit = false
-                        ))
-                        is Album -> otherSources.add(AlbumItem(
-                            browseId = item.id,
-                            playlistId = item.album.playlistId ?: "",
-                            title = item.title,
-                            artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                            year = item.album.year,
-                            thumbnail = item.thumbnailUrl ?: ""
-                        ))
-                        is com.metrolist.music.db.entities.Artist -> otherSources.add(ArtistItem(
-                            id = item.id,
-                            title = item.title,
-                            thumbnail = item.thumbnailUrl,
-                            shuffleEndpoint = null,
-                            radioEndpoint = null
-                        ))
-                        else -> {}
-                    }
-                }
-            }
-
-            otherSources.addAll(allYtItems.value)
-
-            // Probability: 80% User Songs, 20% Other Sources
-            val item = if (userSongs.isNotEmpty() && (otherSources.isEmpty() || Random.nextFloat() < 0.8f)) {
-                userSongs.distinctBy { it.id }.shuffled().firstOrNull()
-            } else {
-                otherSources.distinctBy { it.id }.shuffled().firstOrNull()
-            } ?: userSongs.firstOrNull() ?: otherSources.firstOrNull()
-
-            return item
         } finally {
             isRandomizing.value = false
         }
@@ -355,7 +342,7 @@ class HomeViewModel @Inject constructor(
         when (quickPicksEnum.first()) {
             QuickPicks.QUICK_PICKS -> {
                 val relatedSongs = database.quickPicks().first().filterVideoSongs(hideVideoSongs)
-                val forgotten = database.forgottenFavorites().first().filterVideoSongs(hideVideoSongs).take(8)
+                val forgotten = database.forgottenFavorites().first().filterVideoSongs(hideVideoSongs).shuffled().take(8)
 
                 // Get similar songs from YouTube based on recent listening
                 val recentSong = database.latestEvent().first()?.song
@@ -501,9 +488,9 @@ class HomeViewModel @Inject constructor(
             }
 
             launch(Dispatchers.IO) {
-                val songs = database.mostPlayedSongs(fromTimeStamp = fromTimeStamp, limit = 15, offset = 5, toTimeStamp = LocalDateTime.now()).first()
+                val songs = database.mostPlayedSongs(fromTimeStamp = fromTimeStamp, limit = 40, offset = 5, toTimeStamp = LocalDateTime.now()).first()
                     .filterVideoSongs(hideVideoSongs).shuffled().take(10)
-                val albums = database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first()
+                val albums = database.mostPlayedAlbums(fromTimeStamp, limit = 20, offset = 2).first()
                     .filter { it.album.thumbnailUrl != null }.shuffled().take(5)
                 val artists = database.mostPlayedArtists(fromTimeStamp).first()
                     .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
@@ -524,7 +511,7 @@ class HomeViewModel @Inject constructor(
                             .filterExplicit(hideExplicit)
                             .filterVideoSongs(hideVideoSongs)
                             .filterYoutubeShorts(hideYoutubeShorts)
-                        if (filtered.isEmpty()) null else section.copy(items = filtered)
+                        if (filtered.isEmpty()) null else section.copy(items = filtered.shuffledShelf())
                     }
                     val (personal, rest) =
                         splitYouTubeSpeedDial(sections, context.dataStore.get(AccountNameKey, ""), signedIn = YouTube.cookie != null)
@@ -694,7 +681,7 @@ class HomeViewModel @Inject constructor(
         val nextSections = YouTube.home(continuation).getOrNull() ?: return false
         homePage.value = nextSections.copy(
             chips = homePage.value?.chips,
-            sections = (homePage.value?.sections.orEmpty() + nextSections.sections).mapNotNull { section ->
+            sections = (homePage.value?.sections.orEmpty() + nextSections.sections.map { it.copy(items = it.items.shuffledShelf()) }).mapNotNull { section ->
                 val filteredItems = section.items
                     .filterOutNulls()
                     .filterExplicit(hideExplicit)
