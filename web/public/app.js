@@ -355,6 +355,7 @@ document.addEventListener('keydown', (e) => {
 
 const LISTS = /^\/(library|liked|playlist\/)/;
 let warned = false;
+let likes = store.likedShown.length;
 onStore((what) => {
   if (what === 'liked') {
     for (const b of document.querySelectorAll('[data-like]')) {
@@ -373,6 +374,12 @@ onStore((what) => {
     toast('This browser’s storage is full. New changes won’t be kept.');
   }
   if (['liked', 'playlists', 'saved', 'artists', 'episodes', 'folders'].includes(what) && LISTS.test(location.pathname)) refresh();
+  // The filters, and what the phone app says about a song, decide which liked songs show.
+  if (['facts', 'settings'].includes(what) && likes !== store.likedShown.length) {
+    drawLibrary();
+    if (LISTS.test(location.pathname)) refresh();
+  }
+  likes = store.likedShown.length;
 });
 
 addEventListener('appinstalled', () => { toast('Baaja is installed'); drawNav(); refresh(); });
