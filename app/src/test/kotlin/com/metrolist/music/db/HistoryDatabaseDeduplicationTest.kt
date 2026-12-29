@@ -57,7 +57,18 @@ class HistoryDatabaseDeduplicationTest {
 
         val events = historyEvents()
 
-        assertEquals(listOf(9L, 8L, 6L, 5L, 4L, 2L), events.map { it.event.id })
+        assertEquals(listOf(9L, 2L, 4L, 5L, 6L, 8L), events.map { it.event.id })
+    }
+
+    @Test
+    fun `a play that arrives late from another device takes its place by time`() = runBlocking {
+        insertEvent(id = 1, songId = SONG_ID, timestamp = TODAY.atTime(10, 0))
+        insertEvent(id = 2, songId = OTHER_SONG_ID, timestamp = TODAY.atTime(9, 0))
+        insertEvent(id = 3, songId = SONG_ID, timestamp = TODAY.atTime(8, 0))
+
+        assertEquals(listOf(1L, 2L), historyEvents().map { it.event.id })
+        assertEquals(1L, database.dao.latestEvent().first()?.event?.id)
+        assertEquals(3L, database.dao.firstEvent().first()?.event?.id)
     }
 
     @Test

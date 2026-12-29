@@ -3,9 +3,11 @@ package com.metrolist.music.utils
 import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.pages.PlaylistPage
+import com.metrolist.music.db.entities.PlaylistEntity
 import com.metrolist.music.db.entities.PlaylistSongMap
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDateTime
 
 class PlaylistSyncTest {
     @Test
@@ -22,6 +24,15 @@ class PlaylistSyncTest {
             idsRemovedRemotely(local, previousRemoteIds = setOf("removedOnYouTube", "stillRemote"), remoteIds = setOf("stillRemote")),
         )
         assertEquals(emptySet<String>(), idsRemovedRemotely(local, previousRemoteIds = null, remoteIds = setOf("stillRemote")))
+    }
+
+    @Test
+    fun `a playlist removed on YouTube is put away once`() {
+        val saved = PlaylistEntity(id = "saved", name = "a", browseId = "A", bookmarkedAt = LocalDateTime.now())
+        val kept = saved.copy(id = "kept", browseId = "B")
+        val putAway = saved.copy(id = "putAway", browseId = "C", bookmarkedAt = null)
+        val onlyHere = saved.copy(id = "onlyHere", browseId = null)
+        assertEquals(listOf(saved), playlistsRemovedRemotely(listOf(saved, kept, putAway, onlyHere), remoteIds = setOf("B")))
     }
 
     @Test

@@ -1005,4 +1005,22 @@
     <string name="baaja_playlist_suggestions_none">Nothing new to suggest right now</string>
     <string name="baaja_playlist_suggestions_add">Add %s to this playlist</string>
     <string name="baaja_playlist_suggestions_added">%s is in this playlist</string>
+    <string name="baaja_shared_library">Baaja on the web</string>
+    <string name="baaja_shared_library_off">Use the same library and settings on the website</string>
+    <string name="baaja_shared_library_opening">Opening the sign-in page…</string>
+    <string name="baaja_shared_library_busy">Syncing…</string>
+    <string name="baaja_shared_library_synced">Synced at %s</string>
+    <string name="baaja_shared_library_about">Artists you follow, saved albums and playlists, history, pins, blocked artists and settings stay the same here and on the Baaja website.\n\nSign in with the Google account you use on the website. The library is kept in Baaja\'s own folder in your Google Drive. The website takes over the settings of this phone the first time, and nothing is removed from either library.</string>
+    <string name="baaja_shared_library_connected">This phone and the Baaja website share the library of %s.</string>
+    <string name="baaja_shared_library_connect">Sign in</string>
+    <string name="baaja_shared_library_sync">Sync now</string>
+    <string name="baaja_shared_library_disconnect">Stop sharing</string>
+    <string name="baaja_shared_library_no_browser">No browser to sign in with</string>
+    <string name="baaja_shared_library_sign_in_failed">Signing in didn\'t work. Try again.</string>
+    <string name="baaja_shared_library_other_account">Paused: you use another YouTube account now</string>
+    <string name="baaja_shared_library_signed_out">Google ended the sign-in. Sign in again.</string>
+    <string name="baaja_shared_library_newer">Update Baaja to keep syncing</string>
+    <string name="baaja_shared_library_refused">Google Drive refused. Is your Drive full?</string>
+    <string name="baaja_shared_library_offline">No connection. Baaja tries again later.</string>
+    <string name="baaja_shared_library_failed">Couldn\'t sync. Baaja tries again later.</string>
 </resources>

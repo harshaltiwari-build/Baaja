@@ -1493,7 +1493,7 @@ interface DatabaseDao {
         SELECT event.*
         FROM event
         JOIN (
-            SELECT MAX(id) AS id
+            SELECT id, MAX(timestamp)
             FROM event
             GROUP BY songId,
                 CASE
@@ -1505,7 +1505,7 @@ interface DatabaseDao {
                     ELSE strftime('%Y-%m', timestamp / 1000, 'unixepoch')
                 END
         ) AS latest_event ON latest_event.id = event.id
-        ORDER BY event.id DESC
+        ORDER BY event.timestamp DESC, event.id DESC
         """,
     )
     fun historyEvents(
@@ -1517,11 +1517,11 @@ interface DatabaseDao {
     ): Flow<List<EventWithSong>>
 
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
+    @Query("SELECT * FROM event ORDER BY timestamp ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>
 
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT 1")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC LIMIT 1")
     fun latestEvent(): Flow<EventWithSong?>
 
     @Query("SELECT COUNT(*) FROM event")

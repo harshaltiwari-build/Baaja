@@ -656,6 +656,7 @@ fun SelectionMediaMetadataMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
     val downloadUtil = LocalDownloadUtil.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -890,11 +891,17 @@ fun SelectionMediaMetadataMenu(
                                     database.query {
                                         if (allLiked) {
                                             songSelection.forEach { song ->
-                                                update(song.toSongEntity().toggleLike())
+                                                song.toSongEntity().toggleLike().let {
+                                                    update(it)
+                                                    syncUtils.likeSong(it)
+                                                }
                                             }
                                         } else {
                                             songSelection.filter { !it.liked }.forEach { song ->
-                                                update(song.toSongEntity().toggleLike())
+                                                song.toSongEntity().toggleLike().let {
+                                                    update(it)
+                                                    syncUtils.likeSong(it)
+                                                }
                                             }
                                         }
                                     }

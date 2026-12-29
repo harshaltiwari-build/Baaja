@@ -24,6 +24,7 @@ import com.metrolist.music.playback.MusicService
 import com.metrolist.music.playback.MusicService.Companion.PERSISTENT_AUTOMIX_FILE
 import com.metrolist.music.playback.MusicService.Companion.PERSISTENT_PLAYER_STATE_FILE
 import com.metrolist.music.playback.MusicService.Companion.PERSISTENT_QUEUE_FILE
+import com.metrolist.music.sharedlibrary.SharedLibrary
 import com.metrolist.music.utils.reportException
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.BackupWriter
@@ -178,62 +179,64 @@ class BackupRestoreViewModel @Inject constructor(
                     Timber.e(e, "Timeout waiting for MusicService to shutdown")
                 }
 
-                // 2. Close the database — all operations should be done by now
-                database.close()
+                SharedLibrary.withoutSharing(context) {
+                    // 2. Close the database — all operations should be done by now
+                    database.close()
 
-                // 3. Swap DB files — staged copy to avoid corrupting the live DB
-                var dbSwapSucceeded = true
-                if (foundDb) {
-                    try {
-                        val currentFile = File(currentDbPath)
-                        val stagedFile = File("$currentDbPath.restore_staged")
-                        val backupFile = File("$currentDbPath.restore_backup")
+                    // 3. Swap DB files — staged copy to avoid corrupting the live DB
+                    var dbSwapSucceeded = true
+                    if (foundDb) {
+                        try {
+                            val currentFile = File(currentDbPath)
+                            val stagedFile = File("$currentDbPath.restore_staged")
+                            val backupFile = File("$currentDbPath.restore_backup")
 
-                        stagedFile.delete()
-                        backupFile.delete()
+                            stagedFile.delete()
+                            backupFile.delete()
 
-                        File(restoreDbPath).copyTo(stagedFile, overwrite = true)
+                            File(restoreDbPath).copyTo(stagedFile, overwrite = true)
 
-                        // Preserve current DB, promote staged, remove backup
-                        if (!currentFile.renameTo(backupFile)) {
-                            error("Failed to preserve current DB before restore")
+                            // Preserve current DB, promote staged, remove backup
+                            if (!currentFile.renameTo(backupFile)) {
+                                error("Failed to preserve current DB before restore")
+                            }
+                            if (!stagedFile.renameTo(currentFile)) {
+                                // Rollback: restore the original
+                                backupFile.renameTo(currentFile)
+                                error("Failed to promote restored DB")
+                            }
+                            backupFile.delete()
+
+                            // Delete stale WAL/SHM so the DB opens clean
+                            File("$currentDbPath-wal").delete()
+                            File("$currentDbPath-shm").delete()
+                        } catch (e: Exception) {
+                            Timber.e(e, "Failed to swap DB files")
+                            dbSwapSucceeded = false
                         }
-                        if (!stagedFile.renameTo(currentFile)) {
-                            // Rollback: restore the original
-                            backupFile.renameTo(currentFile)
-                            error("Failed to promote restored DB")
+                    }
+
+                    if (dbSwapSucceeded) {
+                        if (foundSettings) {
+                            stagedSettings.copyTo(File(context.filesDir, "datastore/$SETTINGS_FILENAME"), overwrite = true)
+                            stagedSettings.delete()
                         }
-                        backupFile.delete()
 
-                        // Delete stale WAL/SHM so the DB opens clean
-                        File("$currentDbPath-wal").delete()
-                        File("$currentDbPath-shm").delete()
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to swap DB files")
-                        dbSwapSucceeded = false
-                    }
-                }
+                        context.filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
+                        context.filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete()
+                        context.filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete()
+                        ArtistNameAliases.restore(context, restoredArtistNameAliases.orEmpty())
 
-                if (dbSwapSucceeded) {
-                    if (foundSettings) {
-                        stagedSettings.copyTo(File(context.filesDir, "datastore/$SETTINGS_FILENAME"), overwrite = true)
-                        stagedSettings.delete()
-                    }
-
-                    context.filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
-                    context.filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete()
-                    context.filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete()
-                    ArtistNameAliases.restore(context, restoredArtistNameAliases.orEmpty())
-
-                    // 4. Restart — Room will open the swapped DB and run migrations if needed
-                    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    }
-                    context.startActivity(intent)
-                    Runtime.getRuntime().exit(0)
-                } else {
-                    kotlinx.coroutines.withContext(Dispatchers.Main) {
-                        Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_SHORT).show()
+                        // 4. Restart — Room will open the swapped DB and run migrations if needed
+                        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        }
+                        context.startActivity(intent)
+                        Runtime.getRuntime().exit(0)
+                    } else {
+                        kotlinx.coroutines.withContext(Dispatchers.Main) {
+                            Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             }.onFailure {

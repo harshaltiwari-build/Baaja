@@ -32,6 +32,7 @@ import com.metrolist.music.di.ApplicationScope
 import com.metrolist.music.utils.CrashHandler
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.InnerTubeXPlayer
+import com.metrolist.music.sharedlibrary.SharedLibrary
 import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.safeDataStoreEdit
 import com.metrolist.music.utils.reportException
@@ -59,6 +60,9 @@ class App :
     @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
+
+    @Inject
+    lateinit var sharedLibrary: SharedLibrary
 
     override fun onCreate() {
         super.onCreate()
@@ -102,6 +106,7 @@ class App :
         applicationScope.launch {
             // Apply settings before building extraction transport.
             initializeSettings()
+            sharedLibrary.start()
 
             // Warm player config, cipher, and optional PO-token state off the first-play path.
             launch(Dispatchers.IO) {

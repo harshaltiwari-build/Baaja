@@ -196,6 +196,7 @@ import com.metrolist.music.ui.utils.appBarScrollBehavior
 import com.metrolist.music.ui.utils.resetHeightOffset
 import com.metrolist.music.utils.ReleaseInfo
 import com.metrolist.music.utils.SearchRoutes
+import com.metrolist.music.sharedlibrary.SharedLibrary
 import com.metrolist.music.utils.SyncUtils
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.Updater
@@ -252,6 +253,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var syncUtils: SyncUtils
+
+    @Inject
+    lateinit var sharedLibrary: SharedLibrary
 
     @Inject
     lateinit var listenTogetherManager: com.metrolist.music.listentogether.ListenTogetherManager
@@ -1355,6 +1359,7 @@ class MainActivity : FragmentActivity() {
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)
+        if (sharedLibrary.handle(uri)) return
         val coroutineScope = lifecycle.coroutineScope
 
         val listenCode =

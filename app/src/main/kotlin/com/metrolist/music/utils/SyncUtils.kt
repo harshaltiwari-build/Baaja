@@ -16,6 +16,7 @@ import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.pages.PlaylistPage
 import com.metrolist.innertube.utils.completed
 import com.metrolist.innertube.utils.parseCookieString
+import com.metrolist.music.constants.DataSyncIdKey
 import com.metrolist.music.constants.InnerTubeCookieKey
 import com.metrolist.music.constants.LastFullSyncKey
 import com.metrolist.music.constants.SYNC_COOLDOWN
@@ -30,6 +31,7 @@ import com.metrolist.music.extensions.collectLatest
 import com.metrolist.music.extensions.isInternetConnected
 import com.metrolist.music.extensions.isSyncEnabled
 import com.metrolist.music.models.toMediaMetadata
+import com.metrolist.music.sharedlibrary.SharedLibrary
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -67,7 +69,6 @@ sealed class SyncOperation {
     data object SavedPlaylists : SyncOperation()
     data object AutoSyncPlaylists : SyncOperation()
     data class SinglePlaylist(val browseId: String, val playlistId: String) : SyncOperation()
-    data class LikeSong(val song: SongEntity) : SyncOperation()
     data class SubscribeChannel(val channelId: String, val subscribe: Boolean) : SyncOperation()
     data class SavePodcast(val podcastId: String, val save: Boolean) : SyncOperation()
     data class SaveEpisode(val episodeId: String, val save: Boolean, val setVideoId: String?) : SyncOperation()
@@ -89,6 +90,12 @@ internal fun idsRemovedRemotely(
     remoteIds: Set<String>,
 ): Set<String> =
     if (previousRemoteIds == null) emptySet() else localIds.filterTo(mutableSetOf()) { it in previousRemoteIds && it !in remoteIds }
+
+/** Saved YouTube playlists that are no longer in the account. Ones already put away are left alone. */
+internal fun playlistsRemovedRemotely(
+    localPlaylists: List<PlaylistEntity>,
+    remoteIds: Set<String>,
+): List<PlaylistEntity> = localPlaylists.filter { it.bookmarkedAt != null && it.browseId != null && it.browseId !in remoteIds }
 
 internal fun localSongIndexesAbsentFromRemote(
     localSongIds: List<String>,
@@ -232,6 +239,9 @@ class SyncUtils @Inject constructor(
     private val syncExecutionMutex = Mutex()
     private val queuedOperationKeys = ConcurrentHashMap.newKeySet<String>()
 
+    private val pendingLikes = PendingLikes(context.filesDir.resolve("pending_likes"))
+    private val pendingLikesMutex = Mutex()
+
     @Volatile private var cachedLastSyncEpoch: Long = 0L
     private val playlistsBeingModified = ConcurrentHashMap<String, AtomicInteger>()
     private val playlistEditMutex = Mutex()
@@ -352,7 +362,6 @@ class SyncUtils @Inject constructor(
         SyncOperation.AutoSyncPlaylists -> "autoSyncPlaylists"
         is SyncOperation.SinglePlaylist -> "playlist:$browseId"
         SyncOperation.ClearPodcastData -> "clearPodcastData"
-        is SyncOperation.LikeSong,
         is SyncOperation.SubscribeChannel,
         is SyncOperation.SavePodcast,
         is SyncOperation.SaveEpisode,
@@ -389,7 +398,6 @@ class SyncUtils @Inject constructor(
             is SyncOperation.SavedPlaylists -> executeSyncSavedPlaylists()
             is SyncOperation.AutoSyncPlaylists -> executeSyncAutoSyncPlaylists()
             is SyncOperation.SinglePlaylist -> executeSyncPlaylist(operation.browseId, operation.playlistId)
-            is SyncOperation.LikeSong -> executeLikeSong(operation.song)
             is SyncOperation.SubscribeChannel -> executeSubscribeChannel(operation.channelId, operation.subscribe)
             is SyncOperation.SavePodcast -> executeSavePodcast(operation.podcastId, operation.save)
             is SyncOperation.SaveEpisode -> executeSaveEpisode(operation.episodeId, operation.save, operation.setVideoId)
@@ -459,6 +467,8 @@ class SyncUtils @Inject constructor(
                 return@launch
             }
 
+            signedInAccount()?.let { sendPendingLikes(it) }
+
             val lastSync = context.dataStore.get(LastFullSyncKey, 0L)
             val effectiveLastSync = maxOf(lastSync, cachedLastSyncEpoch)
             val currentTime = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC)
@@ -476,8 +486,13 @@ class SyncUtils @Inject constructor(
         }
     }
 
+    // Not queued: a like would wait behind a full sync, and be lost if the app closed first.
     fun likeSong(s: SongEntity) {
-        enqueue(SyncOperation.LikeSong(s))
+        syncScope.launch {
+            val account = signedInAccount() ?: return@launch
+            pendingLikes.add(account, s.id, s.liked)
+            sendPendingLikes(account)
+        }
     }
 
     fun subscribeChannel(channelId: String, subscribe: Boolean) {
@@ -549,13 +564,14 @@ class SyncUtils @Inject constructor(
         }
 
     suspend fun clearAllLibraryData() = syncExecutionMutex.withLock {
-        executeClearAllLibraryData()
+        SharedLibrary.withoutSharing(context) { executeClearAllLibraryData() }
     }
 
     private suspend fun executeClearAllLibraryData() = withContext(Dispatchers.IO) {
         Timber.d("[LOGOUT_CLEAR] Starting complete library data cleanup")
         try {
             SYNC_SNAPSHOTS.forEach { context.filesDir.resolve(it).delete() }
+            pendingLikes.clear()
 
             // Clear podcast data first (subscribed podcasts + saved episodes)
             Timber.d("[LOGOUT_CLEAR] Clearing podcast data")
@@ -701,18 +717,18 @@ class SyncUtils @Inject constructor(
         }
     }
 
-    private suspend fun executeLikeSong(s: SongEntity) = withContext(Dispatchers.IO) {
-        if (!isLoggedIn()) {
-            Timber.w("Skipping likeSong - user not logged in")
-            return@withContext
-        }
+    private suspend fun signedInAccount(): String? =
+        if (isLoggedIn()) context.dataStore.data.first()[DataSyncIdKey].orEmpty() else null
 
-        withRetry {
-            YouTube.likeVideo(s.id, s.liked)
-        }.onFailure { e ->
-            Timber.e(e, "Failed to like song on YouTube: ${s.id}")
+    private suspend fun sendPendingLikes(account: String) =
+        pendingLikesMutex.withLock {
+            pendingLikes.send(account) { songId, liked ->
+                if (signedInAccount() != account) return@send IllegalStateException("Signed in to another account")
+                withRetry { YouTube.likeVideo(songId, liked) }
+                    .onFailure { Timber.w(it, "YouTube did not take the like: $songId") }
+                    .exceptionOrNull()
+            }
         }
-    }
 
     private suspend fun executeSubscribeChannel(channelId: String, subscribe: Boolean) = withContext(Dispatchers.IO) {
         Timber.d("[CHANNEL_TOGGLE] executeSubscribeChannel called: channelId=$channelId, subscribe=$subscribe")
@@ -773,11 +789,14 @@ class SyncUtils @Inject constructor(
     }
 
     private suspend fun executeSyncLikedSongs() = withContext(Dispatchers.IO) {
-        if (!isLoggedIn()) {
+        val account = signedInAccount()
+        if (account == null) {
             Timber.w("Skipping syncLikedSongs - user not logged in")
             return@withContext
         }
 
+        val unsentBefore = pendingLikes.of(account)
+        sendPendingLikes(account)
 
         withRetry {
             YouTube.playlist("LM").completed()
@@ -788,9 +807,11 @@ class SyncUtils @Inject constructor(
                     val remoteIds = remoteSongs.map { it.id }.toSet()
                     val advertisedCount = page.playlist.songCountText?.filter { it.isDigit() }?.toIntOrNull()
                     val isComplete = hasCompleteLikedSongsResponse(remoteSongs.size, advertisedCount)
+                    // YouTube's list can be older than what was just changed here.
+                    val changedHere = unsentBefore + pendingLikes.of(account)
                     val removed =
                         if (isComplete) {
-                            idsRemovedRemotely(database.likedSongIds(), readSyncSnapshot(SNAPSHOT_LIKED_SONGS), remoteIds)
+                            idsRemovedRemotely(database.likedSongIds(), readSyncSnapshot(SNAPSHOT_LIKED_SONGS), remoteIds) - changedHere.keys
                         } else {
                             Timber.w("Liked-song response was incomplete (${remoteSongs.size}/$advertisedCount); skipping remote removals")
                             emptySet()
@@ -801,6 +822,7 @@ class SyncUtils @Inject constructor(
                     database.withTransaction {
                         removed.forEach { id -> songEntity(id)?.let { update(it.copy(liked = false, likedDate = null)) } }
                         remoteSongs.forEachIndexed { index, song ->
+                            if (changedHere[song.id] == false) return@forEachIndexed
                             val dbSong = songEntity(song.id)
                             val timestamp = dbSong?.likedDate ?: now.minusSeconds(index.toLong())
                             val isVideoSong = song.isVideoSong
@@ -1451,16 +1473,16 @@ class SyncUtils @Inject constructor(
                     executeCleanupDuplicatePlaylists()
 
                     val localPlaylists = database.playlistEntitiesByNameAsc().toMutableList()
-                    localPlaylists.filterNot { it.browseId in remoteIds }
-                        .filterNot { it.browseId == null }
-                        .forEach { playlist ->
-                            try {
-                                database.update(playlist.localToggleLike())
-                                delay(DB_OPERATION_DELAY_MS)
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to update playlist: ${playlist.id}")
-                            }
+                    // Liked Music is always listed, so a page without any item is a failed fetch.
+                    val removed = if (page.items.isEmpty()) emptyList() else playlistsRemovedRemotely(localPlaylists, remoteIds)
+                    removed.forEach { playlist ->
+                        try {
+                            database.update(playlist.localToggleLike())
+                            delay(DB_OPERATION_DELAY_MS)
+                        } catch (e: Exception) {
+                            Timber.e(e, "Failed to update playlist: ${playlist.id}")
                         }
+                    }
 
                     for (playlist in remotePlaylists) {
                         try {
@@ -1484,7 +1506,8 @@ class SyncUtils @Inject constructor(
                                 localPlaylists.add(playlistEntity)
                                 Timber.d("syncSavedPlaylists: Created new playlist ${playlist.title} (${playlist.id})")
                             } else {
-                                database.update(playlistEntity, playlist)
+                                val shown = playlistEntity.copy(bookmarkedAt = playlistEntity.bookmarkedAt ?: LocalDateTime.now())
+                                database.update(shown, playlist)
                                 Timber.d("syncSavedPlaylists: Updated existing playlist ${playlist.title} (${playlist.id})")
                             }
 

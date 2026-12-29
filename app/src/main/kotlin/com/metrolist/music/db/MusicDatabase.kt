@@ -22,6 +22,7 @@ import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import com.metrolist.music.db.daos.SharedLibraryDao
 import com.metrolist.music.db.daos.SpeedDialDao
 import com.metrolist.music.db.entities.AlbumArtistMap
 import com.metrolist.music.db.entities.AlbumEntity
@@ -59,6 +60,9 @@ class MusicDatabase(
 ) : DatabaseDao by delegate.dao {
     val speedDialDao: SpeedDialDao
         get() = delegate.speedDialDao
+
+    val sharedLibraryDao: SharedLibraryDao
+        get() = delegate.sharedLibraryDao
 
     val openHelper: SupportSQLiteOpenHelper
         get() = delegate.openHelper
@@ -158,6 +162,7 @@ class MusicDatabase(
 abstract class InternalDatabase : RoomDatabase() {
     abstract val dao: DatabaseDao
     abstract val speedDialDao: SpeedDialDao
+    abstract val sharedLibraryDao: SharedLibraryDao
 
     companion object {
         const val DB_NAME = "song.db"

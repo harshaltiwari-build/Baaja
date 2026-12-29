@@ -328,6 +328,7 @@ fun ProfileScreen(navController: NavController) {
                             navController.navigate("switch_channel")
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileSharedLibraryRow(accountSettingsViewModel.sharedLibrary)
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         ProfileSwitchRow(R.drawable.cached, stringResource(R.string.yt_sync), baajaPastel(1), ytmSync, onCheckedChange = onYtmSyncChange)
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -429,10 +430,11 @@ private fun ProfileLinkCard(
 }
 
 @Composable
-private fun ProfileAccountRow(
+internal fun ProfileAccountRow(
     @DrawableRes icon: Int,
     label: String,
     badge: Color,
+    detail: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -445,7 +447,10 @@ private fun ProfileAccountRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BaajaIconBadge(icon, badge)
-        Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            detail?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         Icon(painterResource(R.drawable.navigate_next), contentDescription = null, modifier = Modifier.size(22.dp))
     }
 }
