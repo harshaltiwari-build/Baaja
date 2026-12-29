@@ -1,3 +1,13 @@
+---v1.5.9
+# Baaja 1.5.9
+Your phone and the Baaja website now share one library.
+
+- New in Profile: Baaja on the web. Sign in with Google, and your history, followed artists, saved albums and playlists, pins and settings stay the same on both
+- The first time you connect, the website takes over your phone's settings. After that, the latest change on either side counts
+- Fixed: likes made offline or during a sync could get lost. They're now kept and sent to YouTube later
+- Fixed: liking several songs at once now also reaches YouTube
+- Fixed: saved YouTube playlists could disappear from the library or not come back after a sync
+
 ---v1.5.8
 # Baaja 1.5.8
 Small safety fixes.
