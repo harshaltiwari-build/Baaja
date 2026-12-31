@@ -9,6 +9,7 @@ const BUFFERING = 3;
 const UNSTARTED = -1;
 const CUED = 5;
 const MAX_FAILURES = 3;
+const CARRY_ON = 600_000; // away for longer than this, music waits for the listener
 
 const WAKING = 12; // tries, five seconds apart
 export const api = async (path, params = {}) => {
@@ -90,6 +91,10 @@ class Player extends EventTarget {
   #lastTick = 0;
   #finding = false; // the version to play is being looked up, so YouTube isn't playing this song yet
   #starting = false; // YouTube was asked to play and hasn't begun
+  #halted = false; // the listener paused it
+  #cutAt = 0; // when it last paused without being asked
+  #away = 0; // when the page was left with music on
+  #beat = 0; // stands still while a phone has the page asleep
 
   get song() { return this.queue[this.index] ?? null; }
 
@@ -99,6 +104,9 @@ class Player extends EventTarget {
   #tell(what) { this.dispatchEvent(new CustomEvent(what)); }
 
   get started() { return this.#asked; }
+
+  /** The page was left with music on, which should carry on when the listener is back. */
+  get away() { return this.#away > 0; }
 
   start() {
     this.#ready = new Promise((resolve, reject) => {
@@ -146,10 +154,32 @@ class Player extends EventTarget {
     }
     setInterval(() => this.#tick(), 250);
     addEventListener('pagehide', () => this.#saveListen());
+    document.addEventListener('visibilitychange', () => (document.hidden ? this.#left() : this.#back()));
     this.#mediaKeys();
   }
 
+  // Phones pause YouTube's player when the page goes out of sight, some just before saying so.
+  #left() {
+    this.#saveListen();
+    this.#away = !this.#halted && (this.playing || this.loading || Date.now() - this.#cutAt < 1000) ? Date.now() : 0;
+  }
+
+  #back() {
+    if (Date.now() - this.#away > CARRY_ON) this.#away = 0;
+    if (!this.#away) return;
+    setTimeout(() => this.#carryOn(), 300);
+    setTimeout(() => { this.#away = 0; }, 2000); // word of the pause can come late
+  }
+
+  #carryOn() {
+    if (!this.#away || document.hidden || this.#finding) return;
+    if ([PLAYING, BUFFERING, ENDED].includes(this.#yt?.getPlayerState?.())) return;
+    this.#away = 0;
+    this.toggle(true);
+  }
+
   #tick() {
+    this.#beat = Date.now();
     if (!this.playing) return;
     this.position = this.#yt.getCurrentTime() ?? 0;
     this.duration = this.#yt.getDuration() || this.song?.duration || 0;
@@ -208,7 +238,9 @@ class Player extends EventTarget {
     if (state === ENDED) return this.#ended();
     this.playing = state === PLAYING;
     this.loading = state === BUFFERING;
+    if (state === PAUSED && !this.#halted) this.#paused();
     if (state === PLAYING) {
+      this.#halted = false;
       this.#failures = 0;
       this.#lastTick = Date.now();
       setTimeout(() => this.#check(), 500);
@@ -228,6 +260,14 @@ class Player extends EventTarget {
       this.#announce();
       this.#tell('state');
     }
+  }
+
+  #paused() {
+    const now = Date.now();
+    this.#cutAt = now;
+    if (!document.hidden) return this.#carryOn();
+    // Paused later on, with the page awake: that was someone, with a headphone button for example.
+    if (now - this.#away > 3000 && now - this.#beat < 2500) this.#away = 0;
   }
 
   #ended() {
@@ -304,6 +344,7 @@ class Player extends EventTarget {
 
   async #load(at = 0) {
     this.#saveListen();
+    this.#halted = false;
     this.#asked = true;
     const song = this.song;
     this.#listen = { song, at: Date.now(), seconds: 0, saved: 0 };
@@ -481,6 +522,8 @@ class Player extends EventTarget {
 
   /** Plays or pauses; [on] picks which, otherwise it switches. */
   toggle(on = !this.playing && !this.loading) {
+    this.#halted = !on;
+    if (!on) this.#away = 0;
     if (on && this.song && !this.#asked && !this.#wanted && !this.guest) return void this.#load(this.position);
     if (this.#finding) {
       this.loading = on;

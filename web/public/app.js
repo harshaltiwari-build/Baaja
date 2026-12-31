@@ -64,6 +64,7 @@ const installPage = () => {
     h('section', {}, h('h2', {}, 'Pick your icon'), iconPicker()),
     !done && mine && h('section', {}, h('h2', {}, canAsk() ? 'Or do it from the menu' : 'How to install'), h('div', { class: 'boxes' }, steps(HOW[mine]))),
     !done && h('details', { class: 'more-ways', open: !mine }, h('summary', {}, mine ? 'Other browsers and devices' : 'Choose your browser'), h('div', { class: 'boxes' }, others)),
+    mine === 'iphone' && h('div', { class: 'box phone' }, icon('phone'), h('p', {}, 'iPhones and iPads pause the music when you leave Baaja or lock the screen. If you’re back within ten minutes, it carries on. If it doesn’t, tap play.')),
     mine !== 'iphone' && h('div', { class: 'box phone' }, icon('phone'), h('p', {}, 'On an Android phone, the ', h('a', { href: RELEASES, target: '_blank', rel: 'noopener' }, 'Baaja Android app'), ' can also download songs.')),
   ];
 };
@@ -401,7 +402,7 @@ const keepUpdated = async () => {
   const swap = () => {
     if (!newer) return;
     if (!document.hidden) toast('A new version of Baaja is ready', () => location.reload(), 'Update', true);
-    else if (!player.playing && !player.loading) location.reload();
+    else if (!player.playing && !player.loading && !player.away) location.reload();
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { newer = hadOne; swap(); });
   // A window beside another app is never hidden, so time and focus count as well.
