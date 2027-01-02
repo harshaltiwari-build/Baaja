@@ -1,3 +1,16 @@
+---v1.5.11
+# Baaja 1.5.11
+Baaja comes to Android TV, opens up fully in the car, and fits small phones better.
+
+- New: Baaja TV, a separate app made for the TV remote, with Home, Search, Library, a full-screen player, lyrics and the queue. Install `Baaja-TV.apk` on your TV
+- Sign in on the TV with your phone: open Settings, Devices, Sign in on a TV, and type the code the TV shows. Both have to be on the same Wi-Fi
+- The TV can share one library with your phone and the Baaja website: history, saved albums, your own playlists and settings
+- New: all of Baaja on your car's screen with Android Auto. Home, Library, Explore and History, with Surprise me, quick picks, new releases, charts and moods, and search that also finds artists, albums and playlists
+- Baaja not showing in the car? Settings, Android Auto now explains how to turn it on
+- Fixed: playlists were missing on the car screen
+- The player now fits short phones: the artwork stays big and nothing gets cut off
+- Cards no longer run off the edge on narrow phones
+
 ---v1.5.10
 # Baaja 1.5.10
 A fresh Home every time, and better surprises.
