@@ -51,7 +51,8 @@ const HEADERS = {
   ].join('; '),
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Content-Type-Options': 'nosniff',
-  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+  // Browsers may lift a playing video out of the page on their own; this keeps YouTube's in its place.
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=(), picture-in-picture=()',
 };
 
 const api = createApi({ region: process.env.REGION ?? 'IN', google: GOOGLE });

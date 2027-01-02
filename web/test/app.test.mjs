@@ -54,4 +54,5 @@ test('nothing outside the public folder is served', async () => {
 test('pages carry the safety headers', async () => {
   const { headers } = await at('/');
   for (const name of ['content-security-policy', 'strict-transport-security', 'cross-origin-opener-policy', 'x-content-type-options', 'referrer-policy']) assert.ok(headers.get(name), name);
+  assert.match(headers.get('permissions-policy'), /picture-in-picture=\(\)/); // no floating video when music starts
 });
