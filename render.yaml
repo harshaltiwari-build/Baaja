@@ -1,0 +1,18 @@
+# Render settings for the website in web/
+services:
+  - type: web
+    name: baaja
+    runtime: node
+    plan: free
+    region: singapore
+    branch: website
+    rootDir: web
+    buildCommand: npm test
+    startCommand: node server.mjs
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TRUST_PROXY
+        value: "1"
+      # Google sign-in is off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added under Environment in Render.
