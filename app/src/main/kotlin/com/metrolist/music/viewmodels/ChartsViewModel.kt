@@ -50,7 +50,7 @@ internal fun HomePage.toTrendingChartsPage(more: List<HomePage.Section> = emptyL
 }
 
 /** Builds a few "trending" song lists from song searches, used when charts and the home feed have none. */
-private suspend fun trendingBySearch(): ChartsPage? =
+internal suspend fun trendingBySearch(): ChartsPage? =
     coroutineScope {
         val queries =
             listOf(

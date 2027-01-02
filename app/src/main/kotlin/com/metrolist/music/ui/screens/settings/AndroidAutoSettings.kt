@@ -151,6 +151,18 @@ fun AndroidAutoSettings(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
+        Material3SettingsGroup(
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_android_auto),
+                    title = { Text(stringResource(R.string.baaja_car_missing)) },
+                    description = { Text(stringResource(R.string.baaja_car_missing_desc)) },
+                )
+            )
+        )
+
+        Spacer(Modifier.height(27.dp))
+
         // Visible sections
         Material3SettingsGroup(
             title = stringResource(R.string.android_auto_visible_sections),

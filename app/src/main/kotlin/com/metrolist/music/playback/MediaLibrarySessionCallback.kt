@@ -65,6 +65,7 @@ import javax.inject.Inject
 import com.metrolist.music.constants.AndroidAutoSectionsOrderKey
 import com.metrolist.music.constants.AndroidAutoYouTubePlaylistsKey
 import com.metrolist.music.constants.keepPlayingSimilar
+import com.metrolist.music.playback.car.CarCatalog
 import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.playback.queues.YouTubeQueue
 import com.metrolist.music.ui.screens.settings.AndroidAutoSection
@@ -78,6 +79,7 @@ constructor(
     @ApplicationContext val context: Context,
     val database: MusicDatabase,
     val downloadUtil: DownloadUtil,
+    private val catalog: CarCatalog,
 ) : MediaLibrarySession.Callback {
     private val scope = CoroutineScope(Dispatchers.Main) + Job()
     lateinit var service: MusicService
@@ -188,7 +190,9 @@ constructor(
                 }
 
                 val children = when (parentId) {
-                    MusicService.ROOT -> {
+                    MusicService.ROOT -> catalog.tabs()
+
+                    CarCatalog.LIBRARY -> {
                         val sectionsRaw = context.dataStore.get(
                             AndroidAutoSectionsOrderKey,
                             serializeSections(AndroidAutoSection.values().map { it to true })
@@ -295,56 +299,7 @@ constructor(
 
                     else ->
                         when {
-                            parentId.startsWith("${MusicService.YOUTUBE_PLAYLIST}/") -> {
-                                val playlistId = parentId.removePrefix("${MusicService.YOUTUBE_PLAYLIST}/")
-                                try {
-                                    val songs = YouTube.playlist(playlistId).getOrNull()?.songs
-                                        ?.take(100)
-                                        ?.filterExplicit(context.dataStore.get(HideExplicitKey, true))
-                                        ?.filterVideoSongs(context.dataStore.get(HideVideoSongsKey, false))
-                                        ?: emptyList()
-
-                                    // Add shuffle item at the top
-                                    listOf(
-                                        MediaItem.Builder()
-                                            .setMediaId("$parentId/${MusicService.SHUFFLE_ACTION}")
-                                            .setMediaMetadata(
-                                                MediaMetadata.Builder()
-                                                    .setTitle(context.getString(R.string.shuffle))
-                                                    .setArtworkUri(drawableUri(R.drawable.shuffle))
-                                                    .setIsPlayable(true)
-                                                    .setIsBrowsable(false)
-                                                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                                                    .build()
-                                            ).build()
-                                    ) + songs.map { songItem ->
-                                        MediaItem.Builder()
-                                            .setMediaId("$parentId/${songItem.id}")
-                                            .setMediaMetadata(
-                                                MediaMetadata.Builder()
-                                                    .setTitle(songItem.title)
-                                                    .setExtras(Bundle().apply {
-                                                        if (songItem.explicit) putLong(EXTRAS_KEY_IS_EXPLICIT, EXTRAS_VALUE_ATTRIBUTE_PRESENT)
-                                                    })
-                                                    .setSubtitle(songItem.artists.joinToArtistString(getArtistSeparator(context)) {
-                                                        ArtistNameAliases.resolve(it.id, it.name)
-                                                    })
-                                                    .setArtist(songItem.artists.joinToArtistString(getArtistSeparator(context)) {
-                                                        ArtistNameAliases.resolve(it.id, it.name)
-                                                    })
-                                                    .setArtworkUri(songItem.thumbnail.toUri())
-                                                    .setIsPlayable(true)
-                                                    .setIsBrowsable(false)
-                                                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                                                    .build()
-                                            )
-                                            .build()
-                                    }
-                                } catch (e: Exception) {
-                                    reportException(e)
-                                    emptyList()
-                                }
-                            }
+                            CarCatalog.isPage(parentId) -> catalog.children(parentId)
 
                             else -> emptyList()
                         }
@@ -564,11 +519,12 @@ constructor(
             try {
                 val searchResults = mutableListOf<MediaItem>()
                 val limit = ANDROID_AUTO_SEARCH_LOCAL_LIMIT
+                val path = "${MusicService.SEARCH}/${Uri.encode(query)}"
 
                 val allLocalSongs = database.searchSongsExtended(query, limit).first()
                 allLocalSongs.forEach { song ->
                     searchResults.add(song.toMediaItem(
-                        path = "${MusicService.SEARCH}/$query",
+                        path = path,
                         isPlayable = true,
                         isBrowsable = false,
                     ))
@@ -601,7 +557,7 @@ constructor(
                         
                         searchResults.add(
                             MediaItem.Builder()
-                                .setMediaId("${MusicService.SEARCH}/$query/${songItem.id}")
+                                .setMediaId("$path/${songItem.id}")
                                 .setMediaMetadata(
                                     MediaMetadata.Builder()
                                         .setTitle(songItem.title)
@@ -627,7 +583,8 @@ constructor(
                     reportException(e)
                 }
                 
-                LibraryResult.ofItemList(searchResults, params)
+                searchResults.addAll(catalog.search(query))
+                LibraryResult.ofItemList(searchResults.paginate(page, pageSize), params)
                 
             } catch (e: Exception) {
                 reportException(e)
@@ -648,10 +605,18 @@ constructor(
             val voiceQuery = mediaItems.firstOrNull()?.requestMetadata?.searchQuery
 
             val path = if (!voiceQuery.isNullOrBlank()) {
-                listOf(MusicService.SEARCH, voiceQuery, "")
+                listOf(MusicService.SEARCH, Uri.encode(voiceQuery), "")
             } else {
                 mediaItems.firstOrNull()?.mediaId?.split("/")
             } ?: return@future defaultResult
+
+            val mediaId = mediaItems.firstOrNull()?.mediaId.orEmpty()
+            if (voiceQuery.isNullOrBlank() && mediaId == CarCatalog.SURPRISE) {
+                return@future catalog.surprise()?.let { playWithSimilar(it) } ?: defaultResult
+            }
+            if (voiceQuery.isNullOrBlank() && CarCatalog.isSong(mediaId)) {
+                return@future catalog.queue(mediaId)?.let { MediaItemsWithStartPosition(it.items, it.startIndex, C.TIME_UNSET) } ?: defaultResult
+            }
 
             when (path.firstOrNull()) {
                 MusicService.SONG -> {
@@ -728,38 +693,9 @@ constructor(
                     }
                 }
 
-                MusicService.YOUTUBE_PLAYLIST -> {
-                    val songId = path.getOrNull(2) ?: return@future defaultResult
-                    val playlistId = path.getOrNull(1) ?: return@future defaultResult
-
-                    val songs = try {
-                        YouTube.playlist(playlistId).getOrNull()?.songs?.map {
-                            it.toMediaItem()
-                        } ?: emptyList()
-                    } catch (e: Exception) {
-                        reportException(e)
-                        return@future defaultResult
-                    }
-
-                    // Check if this is a shuffle action
-                    if (songId == MusicService.SHUFFLE_ACTION) {
-                        MediaItemsWithStartPosition(
-                            songs.shuffled(),
-                            0,
-                            C.TIME_UNSET
-                        )
-                    } else {
-                        MediaItemsWithStartPosition(
-                            songs,
-                            songs.indexOfFirst { it.mediaId.endsWith(songId) }.takeIf { it != -1 } ?: 0,
-                            C.TIME_UNSET
-                        )
-                    }
-                }
-
                 MusicService.SEARCH -> {
                     val songId = path.getOrNull(2) ?: return@future defaultResult
-                    val searchQuery = path.getOrNull(1) ?: return@future defaultResult
+                    val searchQuery = path.getOrNull(1)?.let(Uri::decode) ?: return@future defaultResult
 
                     val isVoiceSearch = songId.isBlank() && searchQuery.isNotBlank()
 
@@ -835,49 +771,38 @@ constructor(
                             searchResults.firstOrNull { it.id == songId }
                         }
 
-                    if(context.dataStore.data.first().keepPlayingSimilar()) {
-                        val radioQueue = YouTubeQueue.radio(selectedSong?.toMediaMetadata() ?: return@future defaultResult)
-                        val radioStatus = runCatching {
-                            withContext(Dispatchers.IO) {
-                                radioQueue
-                                    .getInitialStatus()
-                                    .filterExplicit(context.dataStore.get(HideExplicitKey, true))
-                                    .filterVideoSongs(context.dataStore.get(HideVideoSongsKey, false))
-                            }
-                        }.getOrNull()
-
-                        if (radioStatus != null && radioStatus.items.isNotEmpty()) {
-                            withContext(Dispatchers.Main) {
-                                service.adoptQueue(radioQueue, radioStatus.title, radioStatus.items.size) //Used to make the radio queue load more songs when near the end
-                            }
-                            return@future MediaItemsWithStartPosition(
-                                radioStatus.items,
-                                radioStatus.items.indexOfFirst { it.mediaId == selectedSong.id }.coerceAtLeast(0),
-                                C.TIME_UNSET,
-                            )
-                        }
-                    }
-
-                    val items = listOf(selectedSong?.toMediaItem() ?: return@future defaultResult)
-                    withContext(Dispatchers.Main) {
-                        service.adoptQueue(
-                            ListQueue(
-                                title = selectedSong.song.title,
-                                items = items,
-                            ),
-                            title = selectedSong.song.title,
-                        )
-                    }
-                    MediaItemsWithStartPosition(
-                        items,
-                        0,
-                        C.TIME_UNSET
-                    )
+                    selectedSong?.let { playWithSimilar(it.toMediaMetadata()) } ?: defaultResult
                 }
 
                 else -> defaultResult
             }
         }
+
+    /** [song] first, then songs like it, or [song] alone when the listener doesn't want those. */
+    private suspend fun playWithSimilar(song: com.metrolist.music.models.MediaMetadata): MediaItemsWithStartPosition {
+        if (context.dataStore.data.first().keepPlayingSimilar()) {
+            val radioQueue = YouTubeQueue.radio(song)
+            val radio =
+                runCatching {
+                    radioQueue
+                        .getInitialStatus()
+                        .filterExplicit(context.dataStore.get(HideExplicitKey, true))
+                        .filterVideoSongs(context.dataStore.get(HideVideoSongsKey, false))
+                }.getOrNull()
+            if (radio != null && radio.items.isNotEmpty()) {
+                // So the radio keeps loading songs when it nears its end.
+                withContext(Dispatchers.Main) { service.adoptQueue(radioQueue, radio.title, radio.items.size) }
+                return MediaItemsWithStartPosition(
+                    radio.items,
+                    radio.items.indexOfFirst { it.mediaId == song.id }.coerceAtLeast(0),
+                    C.TIME_UNSET,
+                )
+            }
+        }
+        val items = listOf(song.toMediaItem())
+        withContext(Dispatchers.Main) { service.adoptQueue(ListQueue(title = song.title, items = items), title = song.title) }
+        return MediaItemsWithStartPosition(items, 0, C.TIME_UNSET)
+    }
 
     private fun drawableUri(
         @DrawableRes id: Int,
@@ -944,10 +869,11 @@ internal fun isBrowsableMediaId(mediaId: String): Boolean =
         mediaId == MusicService.ALBUM ||
         mediaId == MusicService.PLAYLIST ||
         mediaId == MusicService.YOUTUBE_PLAYLIST ||
+        mediaId == CarCatalog.LIBRARY ||
+        CarCatalog.isPage(mediaId) ||
         mediaId.startsWith("${MusicService.ARTIST}/") ||
         mediaId.startsWith("${MusicService.ALBUM}/") ||
-        mediaId.startsWith("${MusicService.PLAYLIST}/") ||
-        mediaId.startsWith("${MusicService.YOUTUBE_PLAYLIST}/")
+        mediaId.startsWith("${MusicService.PLAYLIST}/")
 
 internal fun <T> List<T>.paginate(
     page: Int,

@@ -663,7 +663,12 @@
     <!-- Android Auto settings -->
     <string name="android_auto">Android Auto</string>
     <string name="android_auto_visible_sections">Visible sections</string>
-    <string name="android_auto_reorder_hint">Tap a section to enable or disable it.\nLong-press the drag handle to reorder. The first section will be shown by default</string>
+    <string name="android_auto_reorder_hint">Tap a section to show or hide it in the car\'s Library.\nLong-press the drag handle to change the order</string>
+    <string name="baaja_car_explore">Explore</string>
+    <string name="baaja_car_new_releases">New releases</string>
+    <string name="baaja_car_earlier">Earlier</string>
+    <string name="baaja_car_missing">Baaja isn\'t on the car screen?</string>
+    <string name="baaja_car_missing_desc">Apps that don\'t come from Google Play are hidden at first. Open Android Auto\'s settings on this phone, tap Version until the developer settings are on, then choose Developer settings in the menu at the top and turn on Unknown sources. Connect the car again afterwards.</string>
     <string name="android_auto_youtube_playlists">Show YouTube suggested playlists</string>
     <string name="android_auto_youtube_playlists_desc">Show YouTube Music recommended playlists in the playlists section while browsing with Android Auto</string>
     <string name="android_auto_target_playlist">Quick-add destination</string>
@@ -1023,4 +1028,49 @@
     <string name="baaja_shared_library_refused">Google Drive refused. Is your Drive full?</string>
     <string name="baaja_shared_library_offline">No connection. Baaja tries again later.</string>
     <string name="baaja_shared_library_failed">Couldn\'t sync. Baaja tries again later.</string>
+    <!-- Signing a TV in from the phone -->
+    <string name="baaja_tv_phone_title">Sign in on a TV</string>
+    <string name="baaja_tv_phone_desc">Use this account in Baaja on your Android TV</string>
+    <string name="baaja_tv_phone_steps">On the TV, open Baaja, choose Account, then Sign in with phone. Keep both on the same Wi-Fi. The TV will use the account of %s.</string>
+    <string name="baaja_tv_phone_library_off">To share your history, saved albums, own playlists and settings with the TV too, turn on Baaja on the web in your profile first.</string>
+    <string name="baaja_tv_phone_library_open">Open profile</string>
+    <string name="baaja_tv_phone_searching">Looking for your TV…</string>
+    <string name="baaja_tv_phone_sign_in">Sign in on the TV</string>
+    <string name="baaja_tv_phone_done">Your TV is signed in.</string>
+    <string name="baaja_tv_phone_wrong_code">That code didn\'t match. Check the code on the TV and try again.</string>
+    <string name="baaja_tv_phone_failed">Couldn\'t reach the TV. Make sure both are on the same Wi-Fi and the code is still on the TV.</string>
+    <string name="baaja_tv_phone_signed_out">Sign in on this phone first. Then you can use the same account on your TV.</string>
+    <!-- Baaja on Android TV -->
+    <string name="baaja_tv_account_signed_in">Signed in as %s</string>
+    <string name="baaja_tv_account_signed_out">Sign in to see your liked songs, playlists and suggestions here.</string>
+    <string name="baaja_tv_sign_in_button">Sign in with phone</string>
+    <string name="baaja_tv_sign_in_step_1">Open Baaja on your phone, on the same Wi-Fi as this TV.</string>
+    <string name="baaja_tv_sign_in_step_2">Go to Settings, Devices, Sign in on a TV.</string>
+    <string name="baaja_tv_sign_in_step_3">Choose %s and type this code:</string>
+    <string name="baaja_tv_sign_in_waiting">Waiting for your phone…</string>
+    <string name="baaja_tv_sign_in_checking">Signing in…</string>
+    <string name="baaja_tv_sign_in_rejected">YouTube Music didn\'t accept the sign-in. Sign in again on the phone, then try here.</string>
+    <string name="baaja_tv_sign_in_no_network">This TV can\'t be found on the network. Check its Wi-Fi.</string>
+    <string name="baaja_tv_shared">Shares one library with your phone and the Baaja website.</string>
+    <string name="baaja_tv_shared_off">Likes and playlists come from YouTube Music. To share history, saved albums and settings with your phone and the website too, turn on Baaja on the web in the phone\'s profile, then sign in here again.</string>
+    <string name="baaja_tv_sync">Update library</string>
+    <string name="baaja_tv_syncing">Updating your library…</string>
+    <string name="baaja_tv_version">Baaja TV %s</string>
+    <string name="baaja_tv_search_hint">Songs, albums, artists</string>
+    <string name="baaja_tv_voice_search">Search by voice</string>
+    <string name="baaja_tv_recent_searches">Recent searches</string>
+    <string name="baaja_tv_trending">Popular right now</string>
+    <string name="baaja_tv_load_failed">Couldn\'t load this. Check the TV\'s internet connection.</string>
+    <string name="baaja_tv_empty_songs">No songs here yet</string>
+    <string name="baaja_tv_nothing_playing">Nothing is playing</string>
+    <string name="baaja_tv_your_playlists">Your playlists</string>
+    <string name="baaja_tv_liked">Songs you like show up here</string>
+    <string name="baaja_tv_surprise">Surprise me</string>
+    <string name="baaja_tv_up_next">Up next</string>
+    <string name="baaja_tv_signed_out_library">Sign in under Account to see your music here</string>
+    <string name="baaja_tv_sign_out_question">Log out on this TV? Your likes and playlists stay in your YouTube Music account.</string>
+    <string name="baaja_tv_now_playing">Playing</string>
+    <string name="baaja_tv_open">Open</string>
+    <string name="baaja_tv_play_failed">This song couldn\'t be played. Press Play to try again.</string>
+    <string name="baaja_tv_seek">Position</string>
 </resources>
