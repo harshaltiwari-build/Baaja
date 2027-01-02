@@ -1,3 +1,16 @@
+---v1.5.12
+# Baaja 1.5.12
+Baaja TV gets a new look made for the big screen, and starts much faster.
+
+- New Home on TV: the song you highlight fills the top of the screen, with rows of large covers below
+- A slim menu on the left that opens when you go to it, with Search, Home, Library, the song playing and your account
+- Moods, genres and Surprise me are big colorful cards
+- Albums and playlists show the cover and Play on the left and the songs on the right
+- The TV player has the colors of the cover behind the lyrics, and its buttons fade away while you listen. Press any arrow or OK to bring them back
+- Baaja TV shows your last Home right away when it starts
+- In TV Search, pressing up now takes you to the search box instead of the microphone
+- The phone app is the same as 1.5.11
+
 ---v1.5.11
 # Baaja 1.5.11
 Baaja comes to Android TV, opens up fully in the car, and fits small phones better.
