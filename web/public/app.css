@@ -473,3 +473,5 @@ input[type="range"]::-webkit-slider-thumb { transition: scale .2s var(--spring);
 .icons :hover > img { translate: 0 -2px; } .icons input:checked + img { box-shadow: 0 0 0 3px var(--page), 0 0 0 6px var(--purple); } .icons input:focus-visible + img { outline: 3px solid var(--text); outline-offset: 7px; }
 .setting.icon-setting { display: grid; gap: 14px; padding-bottom: 18px; } .setting .icons { margin: 0; padding: 6px; }
 .boxes h3 { font-size: 19px; margin: 0 0 10px; } .more-ways { margin: 8px 0 28px; } .more-ways summary { width: max-content; padding: 10px 4px; font-weight: 600; cursor: pointer; } .more-ways .boxes { margin: 12px 0; }
+/* Tablets and sideways phones: fingers need bigger targets than a mouse does. */
+@media (pointer: coarse) and (min-width: 680.02px) { #mine .chip { min-height: 38px; } .head > a, .chips .more, .head .more { position: relative; } .head > a::after, .chips .more::after, .head .more::after { content: ""; position: absolute; inset: -10px -6px; } }

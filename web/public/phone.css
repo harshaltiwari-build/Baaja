@@ -176,3 +176,4 @@ body:not(.player-up):not(:has(#idle[hidden])) .screen { visibility: hidden; } bo
 @media (max-width: 345px) { .player-up .extras .name { display: none; } }
 
 .get { flex-direction: column; gap: 18px; margin-top: 8px; padding: 26px 20px; text-align: center; } .get img { width: 116px; height: 116px; border-radius: 27px; } .points { grid-template-columns: 1fr; margin: 24px 0 28px; } .icons { justify-content: space-between; gap: 12px 6px; } .icons img { width: 54px; height: 54px; border-radius: 13px; } .icons label { font-size: 13px; } .setting .icons { padding: 6px 4px; } .setting .icons img { width: 46px; height: 46px; border-radius: 11px; }
+@media (max-width: 350px) { .install-card { gap: 8px; } .install-card img { width: 38px; height: 38px; } .install-card h2 { font-size: 16px; } .install-card .pill { padding-inline: 12px; } }
