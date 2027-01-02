@@ -3,321 +3,418 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Baaja - free YouTube Music client for Android</title>
-<meta name="description" content="Baaja is a free, ad-free and open-source YouTube Music client for Android. Designed and built by Harshal Tiwari.">
+<title>Baaja - free YouTube Music client for Android, TV and web</title>
+<meta name="description" content="Baaja is a free, ad-free and open-source YouTube Music client for Android phones, Android TV, the car and the web. Designed and built by Harshal Tiwari.">
 <meta property="og:title" content="Baaja - बाजा बजाओ">
-<meta property="og:description" content="A free, ad-free, open-source YouTube Music client for Android.">
-<meta property="og:image" content="img/app/home-light.jpg">
+<meta property="og:description" content="A free, ad-free, open-source YouTube Music client for Android phones, Android TV, the car and the web.">
+<meta property="og:image" content="https://harshaltiwari-build.github.io/Baaja/img/app/web-home-light.jpg">
 <meta name="theme-color" content="#7B4DFF">
 <link rel="icon" href="img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&family=Baloo+2:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Space+Grotesk:wght@400..700&display=swap">
+<script>
+(function(r){var t=null;try{t=localStorage.getItem("baaja-theme")}catch(e){}
+r.dataset.theme=t==="dark"?"dark":"light";
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches)r.classList.add("motion")})(document.documentElement);
+</script>
 <style>
-:root{--line:#17151F;--page:#FFFFFF;--card:#FFFFFF;--text:#17151F;--text2:#2B2838;--hero:#7B4DFF}
-:root[data-theme="dark"]{--line:#CFC9DC;--page:#121016;--card:#1C1A22;--text:#F4F2FA;--text2:#C9C5D3;--hero:#2A1B6B}
-.tbtn{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);background:#FFFFFF;color:#17151F;box-shadow:3px 4px 0 var(--line);cursor:pointer;display:grid;place-items:center;margin-left:8px;padding:0}
-.tbtn svg{width:22px;height:22px}
-.tbtn .sun{display:none}
-:root[data-theme="dark"] .tbtn .sun{display:block}
-:root[data-theme="dark"] .tbtn .moon{display:none}
+:root{--ink:#17151F;--line:#17151F;--page:#ECE5FB;--card:#fff;--text:#17151F;--soft:#56516A;--hero:#7B4DFF;--accent:#7B4DFF;--on:#fff;
+--lilac:#D9CCFF;--pink:#FFD3DE;--peach:#FFD9B8;--mint:#BDEFE6;--lime:#E3F5C8;--sky:#C9DAFF;--sun:#FFE066;--pad:clamp(18px,4vw,64px)}
+[data-theme=dark]{--line:#CFC9DC;--page:#121016;--card:#1D1A24;--text:#F4F1FB;--soft:#B8B2C8;--hero:#3B1F99;--accent:#A58BFF;--on:#17151F;
+--lilac:#2E2452;--pink:#4A2130;--peach:#4A3018;--mint:#123F3A;--lime:#2D3B16;--sky:#1D2F55;--sun:#FFE066}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+body{font:500 18px/1.5 "Space Grotesk",system-ui,sans-serif;color:var(--text);background:var(--page);overflow-x:clip;font-feature-settings:"liga" 0,"clig" 0,"calt" 0}
+img{display:block;max-width:100%;height:auto}a{color:inherit}svg{display:block}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+:focus-visible{outline:4px solid var(--accent);outline-offset:4px;border-radius:12px}
+.i{width:1em;height:1em;flex:none}
+.wrap{max-width:1320px;margin:auto;padding-inline:var(--pad)}
+h1,h2,h3{font-weight:700;line-height:1;letter-spacing:-.035em;text-wrap:balance}
+h2{font-size:clamp(44px,8vw,120px)}
+.hi{font-family:"Baloo 2","Space Grotesk",sans-serif;font-weight:800;letter-spacing:0}
+.stk{background:var(--card);border:3px solid var(--line);border-radius:28px;box-shadow:6px 8px 0 var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border:3px solid #17151F;border-radius:99px;background:#FFE066;color:#17151F;font-weight:700;font-size:18px;text-decoration:none;box-shadow:4px 5px 0 #17151F;transition:transform .15s,box-shadow .15s}
+.btn.w{background:#fff}.btn:hover{transform:translate(-2px,-2px);box-shadow:6px 7px 0 #17151F}.btn:active{transform:translate(4px,5px);box-shadow:0 0 0 #17151F}
+.btn .i{font-size:22px}
+[data-theme=light] .md,[data-theme=dark] .ml{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-.shot{margin:0;width:230px;border:3px solid var(--line);border-radius:34px;box-shadow:6px 8px 0 var(--line);overflow:hidden;background:var(--card);flex:none}
-.shot img{display:block;width:100%;height:auto}
-.shot .md,.shot-only-dark{display:none}
-:root[data-theme="dark"] .shot .ml{display:none}
-:root[data-theme="dark"] .shot .md{display:block}
-.cap{margin:14px 0 0;text-align:center;font-weight:700;font-size:18px}
-.gal{display:flex;gap:34px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
-.gal figure{margin:0}
-.rv{opacity:0;transform:translateY(26px);transition:opacity .55s,transform .55s}
-.rv.in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+/* top bar */
+.top{position:fixed;z-index:50;inset:16px var(--pad) auto;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.top>*{pointer-events:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:6px 18px 6px 7px;border-radius:20px;text-decoration:none;font-weight:700;font-size:24px;letter-spacing:-.04em;box-shadow:3px 4px 0 var(--line)}
+.logo img{width:40px;height:40px;transition:rotate .5s cubic-bezier(.3,1.8,.5,1)}.logo:hover img{rotate:-16deg}
+.links{display:flex;gap:4px;align-items:center;padding:5px;border-radius:99px;box-shadow:3px 4px 0 var(--line)}
+.links a,.links button{display:grid;place-items:center;min-height:44px;padding:0 16px;border-radius:99px;text-decoration:none;font-weight:600;font-size:16px}
+.links a:hover,.links button:hover{background:var(--lilac)}.links button{padding:0;width:44px;font-size:22px}.links .go,.links .go:hover{background:var(--accent);color:var(--on)}
 
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--page)}
-a{color:inherit;text-decoration:none}
-.bj{font-family:Outfit,system-ui,sans-serif;color:var(--text);background:var(--page);overflow:hidden;position:relative}
-.bj *{box-sizing:border-box}
-.bj h1,.bj h2,.bj h3,.bj p{margin:0}
-.bj .disp{font-family:'Baloo 2',Outfit,sans-serif;font-weight:800}
-.bj .wrap{max-width:1180px;margin:0 auto;padding:0 24px;width:100%}
-.bj .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:3px solid var(--line);box-shadow:4px 5px 0 var(--line);font-weight:700;font-size:17px;cursor:pointer;font-family:inherit;color:#17151F;background:#FFE066;transition:transform .15s,box-shadow .15s}
-.bj .btn:hover{transform:translate(2px,2px);box-shadow:2px 3px 0 var(--line)}
-.bj .btn:focus-visible,.bj a:focus-visible,.bj summary:focus-visible{outline:3px solid var(--line);outline-offset:3px}
-.bj .card{color:#17151F;border:3px solid var(--line);border-radius:28px;box-shadow:4px 5px 0 var(--line);padding:28px;position:relative;overflow:hidden}
-.bj .nav a.nl{font-weight:600;font-size:16px;padding:12px 8px;color:#FFFFFF}
-.bj .nav a.nl:hover{text-decoration:underline}
-.bj .eyebrow{color:#17151F;display:inline-block;font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;padding:6px 14px;border:2.5px solid var(--line);border-radius:999px;background:#FFFFFF;box-shadow:3px 4px 0 var(--line)}
-.bj .hero{background:var(--hero);color:#FFFFFF;position:relative;overflow:hidden;border-bottom:3px solid var(--line)}
-.bj .heroGrid{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:center;padding-top:40px;padding-bottom:96px}
-.bj .h1{font-size:clamp(46px,7.4vw,92px);line-height:.98;text-shadow:4px 5px 0 #17151F}
-.bj .phone{width:230px;height:470px;border:3px solid var(--line);border-radius:38px;background:#FFFFFF;box-shadow:6px 8px 0 var(--line);padding:12px;position:relative;flex:none;color:#17151F;display:flex;flex-direction:column;gap:10px}
-.bj .phone .notch{width:70px;height:8px;border-radius:6px;background:#17151F;margin:2px auto 4px}
-.bj .art{border:2.5px solid var(--line);border-radius:18px}
-.bj .row{display:flex;align-items:center;gap:10px;border:2.5px solid var(--line);border-radius:14px;padding:6px;background:#FFFFFF}
-.bj .row i{display:block;width:34px;height:34px;border-radius:9px;border:2px solid var(--line);flex:none}
-.bj .row b{display:block;height:8px;border-radius:4px;background:#17151F}
-.bj .row u{display:block;height:6px;border-radius:4px;background:#D9D5E6;margin-top:6px;text-decoration:none}
-.bj .pill{height:12px;border-radius:8px;border:2px solid var(--line)}
-.bj .tickerWrap{border-bottom:3px solid var(--line);background:#FFE066;overflow:hidden;white-space:nowrap}
-.bj .ticker{display:inline-flex;gap:0;animation:bjTick 32s linear infinite}
-.bj .ticker span{font-family:'Baloo 2',Outfit,sans-serif;font-weight:800;font-size:26px;padding:10px 28px;display:inline-flex;align-items:center;gap:28px}
-.bj .ticker span::after{content:"";width:14px;height:14px;border-radius:50%;background:#7B4DFF;border:2.5px solid var(--line)}
-.bj .bento{display:grid;grid-template-columns:repeat(6,1fr);gap:22px}
-.bj .bento .card h3{font-family:'Baloo 2',Outfit,sans-serif;font-weight:800;font-size:28px;line-height:1.05;margin-bottom:10px}
-.bj .bento .card p{font-size:17px;line-height:1.45}
-.bj .c1{grid-column:span 4;grid-row:span 2}
-.bj .c2{grid-column:span 2}
-.bj .c3{grid-column:span 2}
-.bj .c4{grid-column:span 3}
-.bj .c5{grid-column:span 3}
-.bj .c6{grid-column:span 3}
-.bj .c7{grid-column:span 3}
-.bj .c8,.bj .c9,.bj .c10{grid-column:span 2}
-.bj .shots{display:flex;gap:36px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
-.bj .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
-.bj .num{width:56px;height:56px;border-radius:50%;border:3px solid var(--line);background:#FFE066;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2',Outfit,sans-serif;font-weight:800;font-size:28px;box-shadow:3px 4px 0 var(--line);margin-bottom:16px}
-.bj .dl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
-.bj .dlb{display:flex;flex-direction:column;gap:6px;background:#FFFFFF;color:#17151F;border:3px solid var(--line);border-radius:22px;box-shadow:4px 5px 0 var(--line);padding:18px 20px;min-height:44px;transition:transform .15s,box-shadow .15s}
-.bj .dlb:hover{transform:translate(2px,2px);box-shadow:2px 3px 0 var(--line)}
-.bj .dlb strong{font-size:18px}
-.bj .dlb span{font-size:15px;line-height:1.35;color:#3D3950}
-.bj details{border:3px solid var(--line);border-radius:20px;background:var(--card);box-shadow:4px 5px 0 var(--line);margin-bottom:16px}
-.bj summary{color:var(--text);list-style:none;cursor:pointer;padding:20px 24px;font-weight:700;font-size:19px;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}
-.bj summary::-webkit-details-marker{display:none}
-.bj summary::after{content:"+";font-family:'Baloo 2',Outfit,sans-serif;font-size:30px;line-height:1;width:36px;height:36px;border-radius:50%;border:2.5px solid var(--line);background:#FFE066;display:flex;align-items:center;justify-content:center;flex:none}
-.bj details[open] summary::after{content:"\2212";background:#BDEFE6}
-.bj details p{padding:0 24px 22px;font-size:17px;line-height:1.55;color:var(--text2)}
-.bj .foot{background:#17151F;color:#FFFFFF;border-top:3px solid var(--line)}
-.bj .foot a{color:#FFFFFF;text-decoration:underline;text-underline-offset:3px}
-@keyframes bjTick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@keyframes bjFloat{0%,100%{transform:translate(0,0) rotate(var(--r,0deg))}50%{transform:translate(0,-16px) rotate(calc(var(--r,0deg) + 10deg))}}
-@keyframes bjBob{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-12px) rotate(var(--r,0deg))}}
-@keyframes bjBar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
-@keyframes bjDash{to{stroke-dashoffset:-64}}
-@keyframes bjSpin{to{transform:rotate(360deg)}}
+/* hero */
+.hero{position:relative;min-height:100svh;background:var(--hero);color:#fff;display:grid;grid-template:auto 1fr/minmax(0,1fr);overflow:clip;padding-top:104px;border-bottom:3px solid var(--line)}
+.word{font-size:min(18.4vw,44svh);line-height:1.02;text-align:center;white-space:nowrap;user-select:none;text-shadow:.035em .045em 0 #17151F;-webkit-text-stroke:.012em #17151F;paint-order:stroke fill;padding-top:.06em}
+.word span{display:inline-block}.word .b{color:#FFE066}
+.hgrid{display:grid;grid-template-columns:1fr minmax(0,620px) 1fr;gap:24px;align-items:end;max-width:1560px;width:100%;margin:-5vw auto 0;padding-inline:var(--pad)}
+.hcopy{padding-bottom:56px;max-width:360px;position:relative;z-index:3}.hcopy p{font-size:20px;line-height:1.4;margin:14px 0 24px}
+.hcopy strong{display:block;font-size:clamp(28px,2.6vw,40px);line-height:1.05;letter-spacing:-.03em}
+.hside{justify-self:end;padding-bottom:124px;display:grid;gap:12px;z-index:3}
+.hside a{display:flex;gap:10px;align-items:center;padding:10px 16px 10px 12px;background:#fff;color:#17151F;border:3px solid #17151F;border-radius:18px;box-shadow:3px 4px 0 #17151F;font-weight:700;font-size:16px;text-decoration:none;transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+.hside a:nth-child(2){background:#BDEFE6}.hside a:nth-child(3){background:#FFD3DE}.hside a:nth-child(4){background:#FFD9B8}.hside a:hover{transform:translateX(-10px) rotate(-3deg)}.hside .i{font-size:24px}
+.fan{position:relative;height:min(62svh,620px);align-self:end}
+.ph{width:min(264px,58vw);border:4px solid #17151F;border-radius:38px;overflow:hidden;background:#17151F;box-shadow:8px 10px 0 #17151F}
+[data-theme=dark] .ph{border-color:var(--line);box-shadow:8px 10px 0 var(--line)}
+.ph img{border-radius:33px;width:100%}
+.fan .ph{position:absolute;left:50%;top:0;margin-left:calc(min(264px,58vw)/-2);transform-origin:50% 90%}
+.fan .ph:nth-child(1){transform:translate(-58%,11%) rotate(-11deg)}.fan .ph:nth-child(2){transform:translate(58%,11%) rotate(11deg)}
+.float{position:absolute;z-index:2;width:clamp(58px,6.4vw,96px);aspect-ratio:1;padding:clamp(11px,1.2vw,18px);background:#fff;border:3px solid #17151F;border-radius:26%;box-shadow:4px 5px 0 #17151F}
+.float .i{width:100%;height:100%}
+
+/* ticker */
+.bands{position:relative;height:210px;overflow:clip;background:var(--page)}
+.band{position:absolute;left:-5%;width:110%;top:70px;background:#FFE066;color:#17151F;border-block:3px solid #17151F;rotate:-2.4deg;overflow:hidden}
+.band+.band{background:#17151F;color:#fff;rotate:2.4deg;z-index:-1}
+.band div{display:flex;width:max-content;gap:0}.band span{display:flex;gap:14px;align-items:center;padding:13px 24px;font-weight:700;font-size:24px;letter-spacing:-.02em;white-space:nowrap}
+.bands{isolation:isolate}
+
+/* tour */
+.tour{position:relative}
+.stage{display:grid;gap:80px;padding-block:80px}
+.ch{display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center;max-width:1100px;margin:auto;padding-inline:var(--pad)}
+.ch .txt{max-width:470px}.ch h3{font-size:clamp(36px,4.5vw,66px)}.ch p{font-size:clamp(17px,1.45vw,21px);margin-top:18px}
+.tag{display:inline-flex;gap:9px;align-items:center;background:#FFE066;color:#17151F;border:3px solid var(--line);border-radius:99px;padding:5px 15px 5px 10px;font-weight:700;font-size:16px;margin-bottom:18px;box-shadow:3px 4px 0 var(--line)}.tag .i{font-size:22px}
+.bits{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px;padding:0;list-style:none}.bits li{display:flex;gap:8px;align-items:center;padding:6px 13px 6px 9px;border:2.5px solid var(--line);border-radius:99px;background:var(--card);font-size:15.5px;font-weight:600}.bits .i{font-size:20px}
+.big,.dock{display:none}
+.motion .tour{height:calc(var(--n)*115vh)}
+.motion .stage{position:sticky;top:0;height:100vh;height:100svh;display:block;padding:0;overflow:clip;transition:background-color .7s}
+.motion .ch{position:absolute;inset:0;max-width:1320px;grid-template-columns:1fr minmax(0,370px) 1fr;gap:76px;pointer-events:none}
+.motion .ch .txt{opacity:0;transform:translateX(-60px);transition:opacity .3s,transform .55s cubic-bezier(.2,1.2,.4,1);visibility:hidden}
+.motion .ch .pic{grid-column:2;justify-self:center}
+.motion .ch:nth-child(even) .txt{grid-column:3;grid-row:1;transform:translateX(60px)}.motion .ch:nth-child(even) .pic{grid-row:1}
+.motion .ch.on .txt{opacity:1;transform:none;visibility:visible;pointer-events:auto}
+.motion .ch .bits li{transition:transform .5s cubic-bezier(.3,1.9,.5,1);transform:scale(.4)}.motion .ch.on .bits li{transform:none;transition-delay:calc(.1s + var(--k,0)*70ms)}
+.ch .pic .ph{width:min(330px,calc((100svh - 230px)*.45),62vw)}
+.motion .ch .pic{transform:translateY(120vh)}
+.stage{isolation:isolate}.motion .big{display:block;z-index:-1;position:absolute;left:0;top:50%;white-space:nowrap;font-weight:700;font-size:min(46vw,80vh);line-height:1;letter-spacing:-.06em;color:var(--text);opacity:.07;margin-top:-.56em;pointer-events:none}
+.motion .dock{display:flex;position:absolute;z-index:5;left:50%;bottom:22px;translate:-50% 0;gap:2px;padding:6px;border-radius:99px;box-shadow:5px 6px 0 var(--line)}
+.dock button{display:flex;align-items:center;justify-content:center;height:50px;min-width:54px;padding:0 15px;border-radius:99px;font-weight:600;font-size:16px;transition:background .3s}
+.dock .i{font-size:25px}.dock b{display:inline-block;max-width:0;overflow:hidden;white-space:nowrap;font-weight:600;transition:max-width .4s,margin .4s}
+.dock .on{background:var(--accent);color:var(--on)}.dock .on b{max-width:130px;margin-left:9px}
+
+/* every screen */
+.every{padding-block:clamp(80px,11vw,170px) 60px}.every .lead{max-width:900px;margin-bottom:60px}.every .lead p{font-size:22px;margin-top:22px;max-width:620px}
+.deck{display:grid;gap:34px}
+.scr{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,60px);align-items:center;padding:clamp(22px,3.6vw,54px);border-radius:44px;min-height:min(620px,76vh);transform-origin:50% 0}
+.motion .scr{position:sticky;top:calc(92px + var(--k)*14px)}
+.scr h3{font-size:clamp(36px,4.6vw,68px)}.scr p{margin:18px 0 24px;font-size:19px}
+.scr .shotw{border:4px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:7px 9px 0 var(--line);background:#121016}
+.tvset{position:relative;margin-bottom:34px}.tvset:before,.tvset:after{content:"";position:absolute;bottom:-34px;width:12px;height:34px;background:var(--line);border-radius:0 0 8px 8px}.tvset:before{left:22%;rotate:14deg}.tvset:after{right:22%;rotate:-14deg}
+.car{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0;list-style:none}
+.car li{display:grid;gap:14px;align-content:space-between;min-height:clamp(128px,15vw,206px);padding:22px;border:3px solid var(--line);border-radius:28px;background:var(--card);box-shadow:5px 6px 0 var(--line);font-size:15.5px;line-height:1.35;transition:transform .35s cubic-bezier(.3,1.8,.5,1)}
+.car li:hover{transform:rotate(-2deg) scale(1.03)}.car b{display:block;font-size:clamp(20px,2vw,28px);letter-spacing:-.03em;line-height:1.1;margin-bottom:4px}.car .i{font-size:clamp(34px,4vw,54px);color:var(--accent)}
+.links2{display:flex;flex-wrap:wrap;gap:14px}
+
+.fan3{display:flex;justify-content:center}.fan3 .ph{width:min(250px,38vw);margin-inline:-14px;rotate:-5deg}.fan3 .ph+.ph{rotate:6deg;translate:0 26px}
+/* the box of extras */
+.boxs{padding-block:clamp(70px,9vw,140px)}.boxs .lead{display:flex;flex-wrap:wrap;gap:26px;justify-content:space-between;align-items:end;margin-bottom:36px}
+.box{position:relative;list-style:none;padding:26px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;border-radius:44px;background:var(--hero);overflow:clip}
+.box li{width:124px;height:124px;border-radius:50%;border:3px solid #17151F;color:#17151F;background:var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;font-weight:700;font-size:13px;line-height:1.08;padding:8px;user-select:none}
+.box .i{font-size:38px}.box.live{height:min(640px,78vh);display:block;padding:0;touch-action:pan-y}.box.live li{position:absolute;left:0;top:0;cursor:grab;touch-action:none;will-change:transform}.box.live li:active{cursor:grabbing}
+
+html:not(.motion) .grab{display:none}
+
+/* download */
+.get{background:#FFE066;color:#17151F;border-block:3px solid #17151F;padding-block:clamp(70px,9vw,140px);overflow:clip;position:relative}
+.get h2{font-size:clamp(56px,12.5vw,210px);letter-spacing:-.06em}
+.dls{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:46px}
+.dls a{display:grid;gap:8px;align-content:start;padding:26px;border:3px solid #17151F;border-radius:32px;box-shadow:6px 8px 0 #17151F;background:#fff;text-decoration:none;font-size:17px;transition:transform .2s,box-shadow .2s}
+.dls a:hover{transform:translate(-4px,-6px) rotate(-1.2deg);box-shadow:12px 16px 0 #17151F}.dls a:first-child{background:#7B4DFF;color:#fff}.dls a:nth-child(2){background:#BDEFE6}
+.dls b{font-size:clamp(26px,2.5vw,36px);letter-spacing:-.04em;line-height:1.1}.dls .i{font-size:52px;margin-bottom:34px}
+.ups{display:flex;flex-wrap:wrap;gap:14px 34px;margin-top:40px;padding:0;list-style:none;font-weight:600}.ups li{display:flex;gap:10px;align-items:center}.ups .i{font-size:26px}
+
+/* questions */
+.faq{padding-block:clamp(70px,9vw,140px)}.faq .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:50px;align-items:start}.faq h2{font-size:clamp(44px,6vw,88px);position:sticky;top:110px}
+details{margin-bottom:14px;border-radius:24px;box-shadow:4px 5px 0 var(--line)}summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:20px 24px;font-weight:700;font-size:20px;line-height:1.2}
+summary::-webkit-details-marker{display:none}summary .i{font-size:26px;transition:rotate .3s}details[open] summary .i{rotate:180deg}details p{padding:0 24px 22px;color:var(--soft)}details[open]{background:var(--lilac)}details[open] p{color:var(--text)}
+footer{background:#17151F;color:#fff;padding-top:60px;overflow:clip}footer .row{display:flex;flex-wrap:wrap;gap:30px;justify-content:space-between;align-items:start}footer p{max-width:620px;color:#CFC9DC;font-size:16px}footer nav{display:flex;flex-wrap:wrap;gap:8px 24px;font-weight:600}footer a{display:inline-flex;min-height:28px;align-items:center}
+.end{display:flex;justify-content:center;font-weight:700;font-size:34vw;line-height:.8;letter-spacing:-.07em;color:#7B4DFF;padding:.1em 0 .02em;user-select:none}.end span{display:inline-block;transition:transform .5s cubic-bezier(.3,2,.5,1),color .2s}.end span:hover{transform:translateY(-.08em) rotate(-5deg);color:#FFE066;transition-duration:.12s}
+
+/* the little player that plays this page */
+.mini{position:fixed;z-index:60;right:var(--pad);bottom:22px;display:none;align-items:center;gap:12px;padding:8px 8px 8px 10px;border-radius:24px;box-shadow:4px 5px 0 var(--line);width:270px;transition:translate .4s}
+.motion .mini{display:flex}.mini img{width:46px;height:46px}.mini div{flex:1;min-width:0;line-height:1.2}.mini b,.mini small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini b{font-size:16px}.mini small{color:var(--soft);font-size:13.5px}
+.mini button{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:conic-gradient(var(--accent) calc(var(--p,0)*1%),var(--lilac) 0)}
+.mini button:before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent)}.mini button .i{position:relative;color:var(--on)}.mini .pa,.mini.on .pl{display:none}.mini.on .pa{display:block}
+.pop{position:fixed;z-index:70;width:44px;height:44px;pointer-events:none}
+
 @media (max-width:900px){
-.bj .heroGrid{grid-template-columns:1fr;padding-bottom:64px}
-.bj .bento{grid-template-columns:1fr 1fr}
-.bj .c1,.bj .c2,.bj .c3,.bj .c4,.bj .c5,.bj .c6,.bj .c7,.bj .c8,.bj .c9,.bj .c10{grid-column:span 2;grid-row:auto}
-.bj .steps,.bj .dl{grid-template-columns:1fr}
-.bj .nav .nlw{display:none}
+.links a:not(.go){display:none}.hero{padding-top:96px}.word{font-size:min(32vw,17.5svh);line-height:.94}.word span:nth-child(3){display:block;height:0}.float:nth-of-type(n){width:54px;padding:10px}.float.off{display:none}.hgrid{display:flex;flex-direction:column;align-items:center;margin-top:10px;gap:0}
+.hcopy{text-align:center;padding:0 0 30px;max-width:420px}.hside{display:none}.fan{width:100%;height:400px;order:3}.hcopy p{margin-top:8px}
+.band span{font-size:19px;padding:10px 16px}.bands{height:170px}
+.ch{grid-template-columns:1fr;text-align:left}
+.motion .ch{display:block;padding-top:84px}.motion .ch .txt{max-width:none}.motion .ch h3{font-size:clamp(32px,9.4vw,52px)}.motion .ch p{font-size:16px;line-height:1.4;margin-top:10px}.motion .ch .bits{margin-top:12px;gap:6px}.motion .ch .bits li:nth-child(n+3){display:none}.motion .ch .bits li{font-size:13.5px;padding:3px 10px 3px 7px;border-width:2px}.motion .ch .tag{margin-bottom:10px;font-size:14px}
+.motion .ch .pic{position:absolute;left:50%;bottom:-4%;margin-left:max(-31vw,-150px,calc((100svh - 400px)*-.29))}.motion .ch .pic .ph{width:min(62vw,300px,calc((100svh - 400px)*.58))}
+.motion .ch:nth-child(n) .txt{transform:translateY(-24px)}.motion .ch.on .txt{transform:none!important}
+.motion .dock{bottom:14px}.dock button{min-width:0;width:min(40px,10vw);height:44px;padding:0}.dock .on{width:min(58px,14vw)}.dock b{display:none}
+.scr{grid-template-columns:minmax(0,1fr);min-height:0;border-radius:32px}.motion .scr{top:calc(84px + var(--k)*10px)}.scr p{font-size:17px;margin:12px 0 18px}.every .lead p{font-size:19px}
+.car{gap:10px}.car li{padding:14px;min-height:112px;border-radius:20px}.car small{display:none}
+.box li{width:96px;height:96px;font-size:11px;gap:3px}.box .i{font-size:29px}
+.dls{grid-template-columns:1fr}.dls .i{margin-bottom:6px}.faq .wrap{grid-template-columns:minmax(0,1fr)}.faq h2{position:static}
+.mini{width:auto;padding:6px;border-radius:99px;right:16px;bottom:16px}.mini img,.mini div{display:none}.touring .mini{translate:0 -66px}
 }
-@media (prefers-reduced-motion: reduce){.bj *{animation:none !important}}
-
+@media (max-height:560px) and (min-width:901px){.motion .ch p{font-size:16px;margin-top:8px}.motion .ch h3{font-size:36px}.bits{margin-top:10px}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="bj">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-album" viewBox="0 0 24.0 24.0"><path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1.0" stroke-linecap="butt" stroke-linejoin="miter" d="M12,3c4.96,0 9,4.04 9,9s-4.04,9 -9,9s-9,-4.04 -9,-9S7.04,3 12,3M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2L12,2z"/><path fill="currentColor" d="M12,7c-2.77,0 -5,2.23 -5,5s2.23,5 5,5s5,-2.23 5,-5S14.77,7 12,7zM12,13.11c-0.61,0 -1.11,-0.5 -1.11,-1.11s0.5,-1.11 1.11,-1.11s1.11,0.5 1.11,1.11S12.61,13.11 12,13.11z"/></symbol><symbol id="i-artist" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M740,400h140v80h-80v220q0,42 -29,71t-71,29q-42,0 -71,-29t-29,-71q0,-42 29,-71t71,-29q8,0 18,1.5t22,6.5v-208ZM120,800v-112q0,-35 17.5,-63t46.5,-43q62,-31 126,-46.5T440,520q42,0 83.5,6.5T607,546q-20,12 -36,29t-28,37q-26,-6 -51.5,-9t-51.5,-3q-57,0 -112,14t-108,40q-9,5 -14.5,14t-5.5,20v32h321q2,20 9.5,40t20.5,40L120,800ZM440,480q-66,0 -113,-47t-47,-113q0,-66 47,-113t113,-47q66,0 113,47t47,113q0,66 -47,113t-113,47ZM440,400q33,0 56.5,-23.5T520,320q0,-33 -23.5,-56.5T440,240q-33,0 -56.5,23.5T360,320q0,33 23.5,56.5T440,400ZM440,320ZM440,720Z"/></symbol><symbol id="i-baaja_mood_chill" viewBox="0 0 48 48"><path fill="none" stroke="#17151F" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M24,6 L24,42"/><path fill="none" stroke="#17151F" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M8.4,15 L39.6,33"/><path fill="none" stroke="#17151F" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M8.4,33 L39.6,15"/><path fill="#BDEFE6" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M24,17 L31,24 L24,31 L17,24 Z"/></symbol><symbol id="i-baaja_mood_commute" viewBox="0 0 48 48"><path fill="#FFE066" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M9,8 H39 Q42,8 42,12 V36 H6 V12 Q6,8 9,8 Z"/><path fill="#BDEFE6" stroke="#17151F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M10,13 H38 V25 H10 Z"/><path fill="#7B4DFF" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M12,34 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z"/><path fill="#7B4DFF" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M27,34 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z"/><path fill="none" stroke="#D7335A" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M12,30 L14,30"/><path fill="none" stroke="#D7335A" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M34,30 L36,30"/></symbol><symbol id="i-baaja_mood_energize" viewBox="0 0 48 48"><path fill="#FFE066" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M28,3 L9,27 H22 L19,45 L39,18 H26 Z"/></symbol><symbol id="i-baaja_mood_feelgood" viewBox="0 0 48 48"><path fill="#FFE066" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6,24 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0 Z"/><path fill="none" stroke="#17151F" stroke-width="4" stroke-linecap="round" stroke-linejoin="miter" d="M17,19 L17,22"/><path fill="none" stroke="#17151F" stroke-width="4" stroke-linecap="round" stroke-linejoin="miter" d="M31,19 L31,22"/><path fill="none" stroke="#17151F" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M15,28 Q24,38 33,28"/></symbol><symbol id="i-baaja_mood_gaming" viewBox="0 0 48 48"><path fill="#7B4DFF" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M12,12 H36 C42,12 46,20 45,31 C44,38 40,40 37,36 L33,30 H15 L11,36 C8,40 4,38 3,31 C2,20 6,12 12,12 Z"/><path fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M12,21 L20,21"/><path fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M16,17 L16,25"/><path fill="#FFE066" stroke="#17151F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M30,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z"/><path fill="#FFD3DE" stroke="#17151F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M34,25 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z"/></symbol><symbol id="i-baaja_mood_music" viewBox="0 0 48 48"><path fill="none" stroke="#17151F" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M24,37 L24,9"/><path fill="#FFE066" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M24,9 L40,14 V23 L24,18 Z"/><path fill="#7B4DFF" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M10,37 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z"/></symbol><symbol id="i-baaja_mood_party" viewBox="0 0 48 48"><path fill="#FFE066" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6,43 L16,15 L33,32 Z"/><path fill="none" stroke="#D7335A" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M12,30 L22,34"/><path fill="none" stroke="#D7335A" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M30,6 L30,11"/><path fill="none" stroke="#7B4DFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M40,14 L36,17"/><path fill="none" stroke="#17151F" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M42,28 L37,27"/><path fill="#BDEFE6" stroke="#17151F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21,8 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z"/><path fill="#FFD3DE" stroke="#17151F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M36,21 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z"/></symbol><symbol id="i-baaja_mood_romance" viewBox="0 0 48 48"><path fill="#D7335A" stroke="#17151F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M24,42 L7,25 C2,19 4,9 13,8 C18,7 22,10 24,14 C26,10 30,7 35,8 C44,9 46,19 41,25 Z"/><path fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="miter" d="M13,15 Q15,12 18,13"/></symbol><symbol id="i-baaja_sd_dice" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM7.5,18C6.67,18 6,17.33 6,16.5S6.67,15 7.5,15S9,15.67 9,16.5S8.33,18 7.5,18zM7.5,9C6.67,9 6,8.33 6,7.5S6.67,6 7.5,6S9,6.67 9,7.5S8.33,9 7.5,9zM12,13.5c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5S12.83,13.5 12,13.5zM16.5,18c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5S17.33,18 16.5,18zM16.5,9C15.67,9 15,8.33 15,7.5S15.67,6 16.5,6S18,6.67 18,7.5S17.33,9 16.5,9z"/></symbol><symbol id="i-backup" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M260,800q-91,0 -155.5,-63T40,583q0,-78 47,-139t123,-78q25,-92 100,-149t170,-57q117,0 198.5,81.5T760,440q69,8 114.5,59.5T920,620q0,75 -52.5,127.5T740,800L520,800q-33,0 -56.5,-23.5T440,720v-206l-64,62 -56,-56 160,-160 160,160 -56,56 -64,-62v206h220q42,0 71,-29t29,-71q0,-42 -29,-71t-71,-29h-60v-80q0,-83 -58.5,-141.5T480,240q-83,0 -141.5,58.5T280,440h-20q-58,0 -99,41t-41,99q0,58 41,99t99,41h100v80L260,800ZM480,520Z"/></symbol><symbol id="i-bedtime" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M480,840q-150,0 -255,-105T120,480q0,-150 105,-255t255,-105q14,0 27.5,1t26.5,3q-41,29 -65.5,75.5T444,300q0,90 63,153t153,63q55,0 101,-24.5t75,-65.5q2,13 3,26.5t1,27.5q0,150 -105,255T480,840ZM480,760q88,0 158,-48.5T740,585q-20,5 -40,8t-40,3q-123,0 -209.5,-86.5T364,300q0,-20 3,-40t8,-40q-78,32 -126.5,102T200,480q0,116 82,198t198,82ZM470,490Z"/></symbol><symbol id="i-block" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM4,12c0,-4.42 3.58,-8 8,-8 1.85,0 3.55,0.63 4.9,1.69L5.69,16.9C4.63,15.55 4,13.85 4,12zM12,20c-1.85,0 -3.55,-0.63 -4.9,-1.69L18.31,7.1C19.37,8.45 20,10.15 20,12c0,4.42 -3.58,8 -8,8z"/></symbol><symbol id="i-cast_connected" viewBox="0 0 960 960"><path fill="currentColor" d="M720,640L575,640Q540,531 463.5,448Q387,365 281,320L720,320L720,640ZM80,800L80,680Q130,680 165,715Q200,750 200,800L80,800ZM280,800Q280,717 221.5,658.5Q163,600 80,600L80,520Q197,520 278.5,601.5Q360,683 360,800L280,800ZM440,800Q440,725 411.5,659.5Q383,594 334.5,545.5Q286,497 220.5,468.5Q155,440 80,440L80,360Q171,360 251,394.5Q331,429 391,489Q451,549 485.5,629Q520,709 520,800L440,800ZM800,800L600,800Q600,780 598.5,760Q597,740 594,720L800,720Q800,720 800,720Q800,720 800,720L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,286Q140,283 120,281.5Q100,280 80,280L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,720Q880,753 856.5,776.5Q833,800 800,800Z"/></symbol><symbol id="i-contrast" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M12,22c5.52,0 10,-4.48 10,-10S17.52,2 12,2S2,6.48 2,12S6.48,22 12,22zM13,4.07c3.94,0.49 7,3.85 7,7.93s-3.05,7.44 -7,7.93V4.07z"/></symbol><symbol id="i-devices" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M4,6h18L22,4L4,4c-1.1,0 -2,0.9 -2,2v11L0,17v3h14v-3L4,17L4,6zM23,8h-6c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1L24,9c0,-0.55 -0.45,-1 -1,-1zM22,17h-4v-7h4v7z"/></symbol><symbol id="i-download" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M240,800Q207,800 183.5,776.5Q160,753 160,720L160,600L240,600L240,720Q240,720 240,720Q240,720 240,720L720,720Q720,720 720,720Q720,720 720,720L720,600L800,600L800,720Q800,753 776.5,776.5Q753,800 720,800L240,800ZM480,640L280,440L336,382L440,486L440,160L520,160L520,486L624,382L680,440L480,640Z"/></symbol><symbol id="i-equalizer" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M160,800L160,480L320,480L320,800L160,800ZM400,800L400,160L560,160L560,800L400,800ZM640,800L640,360L800,360L800,800L640,800Z"/></symbol><symbol id="i-expand_more" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M480,615L240,375L296,319L480,503L664,319L720,375L480,615Z"/></symbol><symbol id="i-explore_outlined" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M9.8,9.8l-3.83,8.23l8.23,-3.83l3.83,-8.23L9.8,9.8zM13.08,12.77c-0.21,0.29 -0.51,0.48 -0.86,0.54c-0.07,0.01 -0.15,0.02 -0.22,0.02c-0.28,0 -0.54,-0.08 -0.77,-0.25c-0.29,-0.21 -0.48,-0.51 -0.54,-0.86c-0.06,-0.35 0.02,-0.71 0.23,-0.99c0.21,-0.29 0.51,-0.48 0.86,-0.54c0.35,-0.06 0.7,0.02 0.99,0.23c0.29,0.21 0.48,0.51 0.54,0.86C13.37,12.13 13.29,12.48 13.08,12.77z"/><path fill="currentColor" stroke="currentColor" stroke-width="1.0" stroke-linecap="butt" stroke-linejoin="miter" d="M12,3c4.96,0 9,4.04 9,9s-4.04,9 -9,9s-9,-4.04 -9,-9S7.04,3 12,3M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2L12,2z"/></symbol><symbol id="i-fast_forward" viewBox="0 0 960 960"><path fill="currentColor" d="M100,720L100,240L460,480L100,720ZM500,720L500,240L860,480L500,720ZM180,480L180,480L180,480ZM580,480L580,480L580,480ZM180,570L316,480L180,390L180,570ZM580,570L716,480L580,390L580,570Z"/></symbol><symbol id="i-favorite" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z"/></symbol><symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12,2A10,10 0,0 0,2 12c0,4.42 2.87,8.17 6.84,9.5c0.5,0.08 0.66,-0.23 0.66,-0.5c0,-0.23 0,-0.86 0,-1.69c-2.77,0.6 -3.36,-1.34 -3.36,-1.34c-0.46,-1.16 -1.11,-1.47 -1.11,-1.47c-0.91,-0.62 0.07,-0.6 0.07,-0.6c1,0.07 1.53,1.03 1.53,1.03c0.87,1.52 2.34,1.07 2.91,0.83c0.09,-0.65 0.35,-1.09 0.63,-1.34c-2.22,-0.25 -4.55,-1.11 -4.55,-4.92c0,-1.11 0.38,-2 1.03,-2.71c-0.1,-0.25 -0.45,-1.29 0.1,-2.64c0,0 0.84,-0.27 2.75,1.02c0.79,-0.22 1.65,-0.33 2.5,-0.33c0.85,0 1.71,0.11 2.5,0.33c1.91,-1.29 2.75,-1.02 2.75,-1.02c0.55,1.35 0.2,2.39 0.1,2.64c0.65,0.71 1.03,1.6 1.03,2.71c0,3.82 -2.34,4.66 -4.57,4.91c0.36,0.31 0.69,0.92 0.69,1.85c0,1.34 0,2.42 0,2.74c0,0.27 0.16,0.59 0.67,0.5C19.14,20.16 22,16.42 22,12A10,10 0,0 0,12 2Z"/></symbol><symbol id="i-group" viewBox="0 0 960 960"><path fill="currentColor" d="M40,800L40,688Q40,654 57.5,625.5Q75,597 104,582Q166,551 230,535.5Q294,520 360,520Q426,520 490,535.5Q554,551 616,582Q645,597 662.5,625.5Q680,654 680,688L680,800L40,800ZM760,800L760,680Q760,636 735.5,595.5Q711,555 666,526Q717,532 762,546.5Q807,561 846,582Q882,602 901,626.5Q920,651 920,680L920,800L760,800ZM360,480Q294,480 247,433Q200,386 200,320Q200,254 247,207Q294,160 360,160Q426,160 473,207Q520,254 520,320Q520,386 473,433Q426,480 360,480ZM760,320Q760,386 713,433Q666,480 600,480Q589,480 572,477.5Q555,475 544,472Q571,440 585.5,401Q600,362 600,320Q600,278 585.5,239Q571,200 544,168Q558,163 572,161.5Q586,160 600,160Q666,160 713,207Q760,254 760,320ZM120,720L600,720L600,688Q600,677 594.5,668Q589,659 580,654Q526,627 471,613.5Q416,600 360,600Q304,600 249,613.5Q194,627 140,654Q131,659 125.5,668Q120,677 120,688L120,720ZM360,400Q393,400 416.5,376.5Q440,353 440,320Q440,287 416.5,263.5Q393,240 360,240Q327,240 303.5,263.5Q280,287 280,320Q280,353 303.5,376.5Q327,400 360,400ZM360,720L360,720L360,720Q360,720 360,720Q360,720 360,720Q360,720 360,720Q360,720 360,720Q360,720 360,720Q360,720 360,720Q360,720 360,720Q360,720 360,720ZM360,320Q360,320 360,320Q360,320 360,320Q360,320 360,320Q360,320 360,320Q360,320 360,320Q360,320 360,320Q360,320 360,320Q360,320 360,320Z"/></symbol><symbol id="i-group_add" viewBox="0 0 960 960"><path fill="currentColor" d="M500,478Q529,446 544.5,405Q560,364 560,320Q560,276 544.5,235Q529,194 500,162Q500,162 500,162Q500,162 500,162Q560,170 600,215Q640,260 640,320Q640,380 600,425Q560,470 500,478Q500,478 500,478Q500,478 500,478ZM720,800L720,680Q720,644 704,611.5Q688,579 662,554Q713,572 756.5,600.5Q800,629 800,680L800,800L720,800ZM800,520L800,440L720,440L720,360L800,360L800,280L880,280L880,360L960,360L960,440L880,440L880,520L800,520ZM320,480Q254,480 207,433Q160,386 160,320Q160,254 207,207Q254,160 320,160Q386,160 433,207Q480,254 480,320Q480,386 433,433Q386,480 320,480ZM0,800L0,688Q0,654 17.5,625.5Q35,597 64,582Q126,551 190,535.5Q254,520 320,520Q386,520 450,535.5Q514,551 576,582Q605,597 622.5,625.5Q640,654 640,688L640,800L0,800ZM320,400Q353,400 376.5,376.5Q400,353 400,320Q400,287 376.5,263.5Q353,240 320,240Q287,240 263.5,263.5Q240,287 240,320Q240,353 263.5,376.5Q287,400 320,400ZM80,720L560,720L560,688Q560,677 554.5,668Q549,659 540,654Q486,627 431,613.5Q376,600 320,600Q264,600 209,613.5Q154,627 100,654Q91,659 85.5,668Q80,677 80,688L80,720ZM320,320Q320,320 320,320Q320,320 320,320Q320,320 320,320Q320,320 320,320Q320,320 320,320Q320,320 320,320Q320,320 320,320Q320,320 320,320ZM320,720L320,720Q320,720 320,720Q320,720 320,720Q320,720 320,720Q320,720 320,720Q320,720 320,720Q320,720 320,720Q320,720 320,720Q320,720 320,720L320,720Z"/></symbol><symbol id="i-history" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M480,840q-138,0 -240.5,-91.5T122,520h82q14,104 92.5,172T480,760q117,0 198.5,-81.5T760,480q0,-117 -81.5,-198.5T480,200q-69,0 -129,32t-101,88h110v80L120,400v-240h80v94q51,-64 124.5,-99T480,120q75,0 140.5,28.5t114,77q48.5,48.5 77,114T840,480q0,75 -28.5,140.5t-77,114q-48.5,48.5 -114,77T480,840ZM592,648L440,496v-216h80v184l128,128 -56,56Z"/></symbol><symbol id="i-home_outlined" viewBox="0 0 24.0 24.0"><path fill="currentColor" stroke="currentColor" stroke-width="1.0" stroke-linecap="butt" stroke-linejoin="miter" d="M12,4.44l7,6.09V20h-4v-5v-1h-1h-4H9v1v5H5v-9.47L12,4.44M12,3.12l-8,6.96V21h6v-6h4v6h6V10.08L12,3.12L12,3.12z"/></symbol><symbol id="i-ic_android_auto" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M 7 18.229 L 3.26 18.229 C 2.87 18.229 2.63 17.809 2.83 17.469 L 11.57 2.939 C 11.77 2.619 12.23 2.619 12.43 2.939 L 21.235 17.508 L 21.17 17.469 C 21.37 17.469 21.13 18.229 20.74 18.229 L 17 18.229"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M 5.25 21.25 L 12 9.75 L 18.75 21.25 L 12 18.25 Z"/></symbol><symbol id="i-ic_push_pin" viewBox="0 0 24 24"><path fill="currentColor" d="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z"/></symbol><symbol id="i-language" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M480,880Q398,880 325,848.5Q252,817 197.5,762.5Q143,708 111.5,635Q80,562 80,480Q80,397 111.5,324.5Q143,252 197.5,197.5Q252,143 325,111.5Q398,80 480,80Q563,80 635.5,111.5Q708,143 762.5,197.5Q817,252 848.5,324.5Q880,397 880,480Q880,562 848.5,635Q817,708 762.5,762.5Q708,817 635.5,848.5Q563,880 480,880ZM480,798Q506,762 525,723Q544,684 556,640L404,640Q416,684 435,723Q454,762 480,798ZM376,782Q358,749 344.5,713.5Q331,678 322,640L204,640Q233,690 276.5,727Q320,764 376,782ZM584,782Q640,764 683.5,727Q727,690 756,640L638,640Q629,678 615.5,713.5Q602,749 584,782ZM170,560L306,560Q303,540 301.5,520.5Q300,501 300,480Q300,459 301.5,439.5Q303,420 306,400L170,400Q165,420 162.5,439.5Q160,459 160,480Q160,501 162.5,520.5Q165,540 170,560ZM386,560L574,560Q577,540 578.5,520.5Q580,501 580,480Q580,459 578.5,439.5Q577,420 574,400L386,400Q383,420 381.5,439.5Q380,459 380,480Q380,501 381.5,520.5Q383,540 386,560ZM654,560L790,560Q795,540 797.5,520.5Q800,501 800,480Q800,459 797.5,439.5Q795,420 790,400L654,400Q657,420 658.5,439.5Q660,459 660,480Q660,501 658.5,520.5Q657,540 654,560ZM638,320L756,320Q727,270 683.5,233Q640,196 584,178Q602,211 615.5,246.5Q629,282 638,320ZM404,320L556,320Q544,276 525,237Q506,198 480,162Q454,198 435,237Q416,276 404,320ZM204,320L322,320Q331,282 344.5,246.5Q358,211 376,178Q320,196 276.5,233Q233,270 204,320Z"/></symbol><symbol id="i-language_korean_latin" viewBox="0 0 960 960"><path fill="currentColor" d="M216,503Q242,503 260.5,491.5Q279,480 279,457Q279,434 260.5,422Q242,410 216,410Q190,410 171.5,422Q153,434 153,457Q153,480 171.5,491.5Q190,503 216,503ZM75,352L75,308L189,308L189,252L241,252L241,308L356,308L356,352L75,352ZM216,547Q169,547 135.5,523.5Q102,500 102,457Q102,413 135.5,390Q169,367 216,367Q264,367 297.5,390Q331,413 331,457Q331,501 297.5,524Q264,547 216,547ZM143,708L143,568L196,568L196,664L460,664L460,708L143,708ZM388,603L388,252L439,252L439,402L508,402L508,446L440,446L440,603L388,603ZM702,626Q730,626 756.5,613Q783,600 805,576L805,470Q782,473 762.5,477Q743,481 726,486Q681,500 658.5,521Q636,542 636,570Q636,596 654,611Q672,626 702,626ZM679,694Q622,694 589,661.5Q556,629 556,573Q556,521 589,488Q622,455 695,435Q718,429 745.5,424Q773,419 805,415L805,415Q803,368 783,346.5Q763,325 721,325Q695,325 669.5,334.5Q644,344 604,368L572,312Q605,287 649.5,271.5Q694,256 740,256Q811,256 848,300Q885,344 885,428L885,685L818,685L812,640Q784,665 750.5,679.5Q717,694 679,694Z"/></symbol><symbol id="i-library_music_outlined" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M16,6v2h-2v5c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2s0.9,-2 2,-2c0.37,0 0.7,0.11 1,0.28V6H16z"/><path fill="currentColor" stroke="currentColor" stroke-width="1.0" stroke-linecap="butt" stroke-linejoin="miter" d="M18,20H4V6H3v15h15V20zM21,3H6v15h15V3zM7,4h13v13H7V4z"/></symbol><symbol id="i-linear_scale" viewBox="0 0 24 24"><path fill="currentColor" d="M19.5,9.5c-1.03,0 -1.9,0.62 -2.29,1.5h-2.92c-0.39,-0.88 -1.26,-1.5 -2.29,-1.5s-1.9,0.62 -2.29,1.5H6.79c-0.39,-0.88 -1.26,-1.5 -2.29,-1.5C3.12,9.5 2,10.62 2,12s1.12,2.5 2.5,2.5c1.03,0 1.9,-0.62 2.29,-1.5h2.92c0.39,0.88 1.26,1.5 2.29,1.5s1.9,-0.62 2.29,-1.5h2.92c0.39,0.88 1.26,1.5 2.29,1.5c1.38,0 2.5,-1.12 2.5,-2.5S20.88,9.5 19.5,9.5z"/></symbol><symbol id="i-link" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M680,800v-120L560,680v-80h120v-120h80v120h120v80L760,680v120h-80ZM440,680L280,680q-83,0 -141.5,-58.5T80,480q0,-83 58.5,-141.5T280,280h160v80L280,360q-50,0 -85,35t-35,85q0,50 35,85t85,35h160v80ZM320,520v-80h320v80L320,520ZM880,480h-80q0,-50 -35,-85t-85,-35L520,360v-80h160q83,0 141.5,58.5T880,480Z"/></symbol><symbol id="i-login" viewBox="0 0 960 960"><path fill="currentColor" d="M480,840L480,760L760,760Q760,760 760,760Q760,760 760,760L760,200Q760,200 760,200Q760,200 760,200L480,200L480,120L760,120Q793,120 816.5,143.5Q840,167 840,200L840,760Q840,793 816.5,816.5Q793,840 760,840L480,840ZM400,680L345,622L447,520L120,520L120,440L447,440L345,338L400,280L600,480L400,680Z"/></symbol><symbol id="i-lyrics" viewBox="0 0 30.0 30.0"><path fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" d="M9.5,6L20.432,6"/><path fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" d="M11,23.052L19.03,23.052"/><path fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" d="M6.694,14.526L23.238,14.526"/><path fill="currentColor" stroke="currentColor" stroke-width="2.0" stroke-linecap="butt" stroke-linejoin="miter" d="M4.500,18.802L25.577,18.802"/><path fill="currentColor" stroke="currentColor" stroke-width="2.0" stroke-linecap="butt" stroke-linejoin="miter" d="M4.500,10.252L25.577,10.252"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path fill="currentColor" d="M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z"/></symbol><symbol id="i-music_note" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M400,840Q334,840 287,793Q240,746 240,680Q240,614 287,567Q334,520 400,520Q423,520 442.5,525.5Q462,531 480,542L480,120L720,120L720,280L560,280L560,680Q560,746 513,793Q466,840 400,840Z"/></symbol><symbol id="i-offline" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M320,680h320v-80L320,600v80ZM438,560 L664,334 607,279 438,448 352,362 296,418 438,560ZM480,880q-83,0 -156,-31.5T197,763q-54,-54 -85.5,-127T80,480q0,-83 31.5,-156T197,197q54,-54 127,-85.5T480,80q83,0 156,31.5T763,197q54,54 85.5,127T880,480q0,83 -31.5,156T763,763q-54,54 -127,85.5T480,880ZM480,800q134,0 227,-93t93,-227q0,-134 -93,-227t-227,-93q-134,0 -227,93t-93,227q0,134 93,227t227,93ZM480,480Z"/></symbol><symbol id="i-palette" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M480,880q-82,0 -155,-31.5t-127.5,-86Q143,708 111.5,635T80,480q0,-83 32.5,-156t88,-127Q256,143 330,111.5T488,80q80,0 151,27.5t124.5,76q53.5,48.5 85,115T880,442q0,115 -70,176.5T640,680h-74q-9,0 -12.5,5t-3.5,11q0,12 15,34.5t15,51.5q0,50 -27.5,74T480,880ZM480,480ZM260,520q26,0 43,-17t17,-43q0,-26 -17,-43t-43,-17q-26,0 -43,17t-17,43q0,26 17,43t43,17ZM380,360q26,0 43,-17t17,-43q0,-26 -17,-43t-43,-17q-26,0 -43,17t-17,43q0,26 17,43t43,17ZM580,360q26,0 43,-17t17,-43q0,-26 -17,-43t-43,-17q-26,0 -43,17t-17,43q0,26 17,43t43,17ZM700,520q26,0 43,-17t17,-43q0,-26 -17,-43t-43,-17q-26,0 -43,17t-17,43q0,26 17,43t43,17ZM480,800q9,0 14.5,-5t5.5,-13q0,-14 -15,-33t-15,-57q0,-42 29,-67t71,-25h70q66,0 113,-38.5T800,442q0,-121 -92.5,-201.5T488,160q-136,0 -232,93t-96,227q0,133 93.5,226.5T480,800Z"/></symbol><symbol id="i-pause" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M520,760v-560h240v560L520,760ZM200,760v-560h240v560L200,760ZM600,680h80v-400h-80v400ZM280,680h80v-400h-80v400ZM280,280v400,-400ZM600,280v400,-400Z"/></symbol><symbol id="i-play" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M320,760v-560l440,280 -440,280ZM400,480ZM400,614 L610,480 400,346v268Z"/></symbol><symbol id="i-queue_music" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M640,800Q590,800 555,765Q520,730 520,680Q520,630 555,595Q590,560 640,560Q651,560 661,561.5Q671,563 680,568L680,240L880,240L880,320L760,320L760,680Q760,730 725,765Q690,800 640,800ZM120,640L120,560L440,560L440,640L120,640ZM120,480L120,400L600,400L600,480L120,480ZM120,320L120,240L600,240L600,320L120,320Z"/></symbol><symbol id="i-radio" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M7.76,16.24C6.67,15.16 6,13.66 6,12s0.67,-3.16 1.76,-4.24l1.42,1.42C8.45,9.9 8,10.9 8,12c0,1.1 0.45,2.1 1.17,2.83L7.76,16.24zM16.24,16.24C17.33,15.16 18,13.66 18,12s-0.67,-3.16 -1.76,-4.24l-1.42,1.42C15.55,9.9 16,10.9 16,12c0,1.1 -0.45,2.1 -1.17,2.83L16.24,16.24zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2S13.1,10 12,10zM20,12c0,2.21 -0.9,4.21 -2.35,5.65l1.42,1.42C20.88,17.26 22,14.76 22,12s-1.12,-5.26 -2.93,-7.07l-1.42,1.42C19.1,7.79 20,9.79 20,12zM6.35,6.35L4.93,4.93C3.12,6.74 2,9.24 2,12s1.12,5.26 2.93,7.07l1.42,-1.42C4.9,16.21 4,14.21 4,12S4.9,7.79 6.35,6.35z"/></symbol><symbol id="i-search" viewBox="0 0 24.0 24.0"><path fill="currentColor" d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></symbol><symbol id="i-share" viewBox="0 0 24.0 24.0"><path fill="currentColor" stroke="currentColor" stroke-width="0.8" stroke-linecap="butt" stroke-linejoin="miter" d="M15,5.63L20.66,12L15,18.37V15v-1h-1c-3.96,0 -7.14,1 -9.75,3.09c1.84,-4.07 5.11,-6.4 9.89,-7.1L15,9.86V9V5.63M14,3v6C6.22,10.13 3.11,15.33 2,21c2.78,-3.97 6.44,-6 12,-6v6l8,-9L14,3L14,3z"/></symbol><symbol id="i-speed" viewBox="0 0 960 960"><path fill="currentColor" d="M418,620Q442,644 480,643.5Q518,643 536,616L760,280L424,504Q397,522 395.5,559Q394,596 418,620ZM480,160Q539,160 593.5,176.5Q648,193 696,226L620,274Q587,257 551.5,248.5Q516,240 480,240Q347,240 253.5,333.5Q160,427 160,560Q160,602 171.5,643Q183,684 204,720L756,720Q779,682 789.5,641Q800,600 800,556Q800,520 791.5,486Q783,452 766,420L814,344Q844,391 861.5,444Q879,497 880,554Q881,611 867,663Q853,715 826,762Q815,780 796,790Q777,800 756,800L204,800Q183,800 164,790Q145,780 134,762Q108,717 94,666.5Q80,616 80,560Q80,477 111.5,404.5Q143,332 197.5,277.5Q252,223 325,191.5Q398,160 480,160ZM487,473L487,473Q487,473 487,473Q487,473 487,473Q487,473 487,473Q487,473 487,473Q487,473 487,473Q487,473 487,473L487,473L487,473L487,473Q487,473 487,473Q487,473 487,473Q487,473 487,473Q487,473 487,473Z"/></symbol><symbol id="i-stats" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M480,880q-66,0 -127.5,-20.5T240,800l58,-58q42,29 88,43.5t94,14.5q133,0 226.5,-93.5T800,480q0,-133 -93.5,-226.5T480,160q-133,0 -226.5,93.5T160,480L80,480q0,-83 31.5,-156T197,197q54,-54 127,-85.5T480,80q83,0 155.5,31.5t127,86q54.5,54.5 86,127T880,480q0,82 -31.5,155t-86,127.5q-54.5,54.5 -127,86T480,880ZM159,717l163,-163 120,100 198,-198v104h80v-240L480,320v80h104L438,546 318,446 117,647q11,23 19.5,37.5T159,717ZM480,480Z"/></symbol><symbol id="i-timer" viewBox="0 0 24 24"><path fill="currentColor" d="M15,1H9v2h6V1zm-4,13h2v-6h-2v6zm8.03,-6.61l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.12 -0.74,-4.07 -1.97,-5.61zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7s-3.13,7 -7,7z"/></symbol><symbol id="i-trending_up" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M136,720L80,664L376,366L536,526L744,320L640,320L640,240L880,240L880,480L800,480L800,376L536,640L376,480L136,720Z"/></symbol><symbol id="i-trophy" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M280,840L280,760L440,760L440,636Q391,625 352.5,594.5Q314,564 296,518Q221,509 170.5,452.5Q120,396 120,320L120,280Q120,247 143.5,223.5Q167,200 200,200L280,200L280,120L680,120L680,200L760,200Q793,200 816.5,223.5Q840,247 840,280L840,320Q840,396 789.5,452.5Q739,509 664,518Q646,564 607.5,594.5Q569,625 520,636L520,760L680,760L680,840L280,840ZM280,432L280,280L200,280L200,320Q200,358 222,388.5Q244,419 280,432ZM480,560Q530,560 565,525Q600,490 600,440L600,200L360,200L360,440Q360,490 395,525Q430,560 480,560ZM680,432Q716,419 738,388.5Q760,358 760,320L760,280L680,280L680,432Z"/></symbol><symbol id="i-update" viewBox="0 0 960 960"><path fill="currentColor" d="M480,840Q405,840 339.5,811.5Q274,783 225.5,734.5Q177,686 148.5,620.5Q120,555 120,480Q120,405 148.5,339.5Q177,274 225.5,225.5Q274,177 339.5,148.5Q405,120 480,120Q562,120 635.5,155Q709,190 760,254L760,160L840,160L840,400L600,400L600,320L710,320Q669,264 609,232Q549,200 480,200Q363,200 281.5,281.5Q200,363 200,480Q200,597 281.5,678.5Q363,760 480,760Q585,760 663.5,692Q742,624 756,520L838,520Q823,657 720.5,748.5Q618,840 480,840ZM592,648L440,496L440,280L520,280L520,464L648,592L592,648Z"/></symbol><symbol id="i-videocam" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M160,800Q127,800 103.5,776.5Q80,753 80,720L80,240Q80,207 103.5,183.5Q127,160 160,160L640,160Q673,160 696.5,183.5Q720,207 720,240L720,420L880,260L880,700L720,540L720,720Q720,753 696.5,776.5Q673,800 640,800L160,800ZM160,720L640,720Q640,720 640,720Q640,720 640,720L640,240Q640,240 640,240Q640,240 640,240L160,240Q160,240 160,240Q160,240 160,240L160,720Q160,720 160,720Q160,720 160,720ZM160,720Q160,720 160,720Q160,720 160,720L160,240Q160,240 160,240Q160,240 160,240L160,240Q160,240 160,240Q160,240 160,240L160,720Q160,720 160,720Q160,720 160,720Z"/></symbol><symbol id="i-volume_up" viewBox="0 0 960.0 960.0"><path fill="currentColor" d="M560,829v-82q90,-26 145,-100t55,-168q0,-94 -55,-168T560,211v-82q124,28 202,125.5T840,479q0,127 -78,224.5T560,829ZM120,600v-240h160l200,-200v640L280,600L120,600ZM560,640v-322q47,22 73.5,66t26.5,96q0,51 -26.5,94.5T560,640ZM400,354l-86,86L200,440v80h114l86,86v-252ZM300,480Z"/></symbol></svg>
 
-<section class="hero">
-<span aria-hidden="true" style="--r:0deg;position:absolute;left:4%;top:150px;width:54px;height:54px;border-radius:50%;background:#FFE066;border:2.5px solid var(--line);box-shadow:3px 4px 0 var(--line);animation:bjFloat 4.2s ease-in-out infinite"></span>
-<span aria-hidden="true" style="--r:18deg;position:absolute;left:46%;top:96px;width:44px;height:44px;border-radius:10px;transform:rotate(18deg);background:#FFD3DE;border:2.5px solid var(--line);box-shadow:3px 4px 0 var(--line);animation:bjFloat 3.6s ease-in-out .6s infinite"></span>
-<span aria-hidden="true" style="position:absolute;left:38%;bottom:40px;width:78px;height:78px;border-radius:50%;border:3px solid var(--line)"></span>
-<span aria-hidden="true" style="position:absolute;right:3%;bottom:60px;width:34px;height:34px;border-radius:50%;background:#BDEFE6;border:2.5px solid var(--line);box-shadow:2px 3px 0 var(--line);animation:bjFloat 5s ease-in-out infinite"></span>
-<svg aria-hidden="true" width="64" height="40" viewBox="0 0 64 40" fill="none" stroke-width="3" stroke-linecap="round" style="stroke:var(--line);position:absolute;left:3%;bottom:120px"><path d="M2 20c6-14 12-14 18 0s12 14 18 0 12-14 18 0" stroke-dasharray="10 6" style="animation:bjDash 1.6s linear infinite"></path></svg>
-
-<div class="wrap nav" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding-top:22px;padding-bottom:6px">
-<a href="#top" aria-label="Baaja home" style="display:flex;align-items:center;gap:10px">
-<span aria-hidden="true" style="width:46px;height:46px;border-radius:14px;background:#FFFFFF;border:3px solid var(--line);box-shadow:3px 4px 0 var(--line);display:flex;align-items:center;justify-content:center">
-<svg width="36" height="36" viewBox="0 0 100 100"><g fill="#7B4DFF"><path d="M32.8 66V20.5C32.8 17 35.5 15.6 38.5 15.8C43.5 16.5 48.7 21 48.7 27V66Z"></path><circle cx="29" cy="74.7" r="10.8"></circle><circle cx="60.4" cy="60.8" r="22"></circle></g><path d="M56 55.5V67L67 61.3Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"></path></svg>
-</span>
-<span class="disp" style="font-size:32px;color:#FFFFFF;text-shadow:2px 3px 0 #17151F">baaja</span>
-</a>
-<div style="display:flex;align-items:center;gap:6px">
-<span class="nlw" style="display:flex;gap:10px">
-<a class="nl" href="#features">Features</a>
-<a class="nl" href="#updates">Updates</a>
-<a class="nl" href="#faq">FAQ</a>
-</span>
-<button class="tbtn" id="theme" type="button" aria-label="Switch between light and dark theme"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></button>
-<a class="btn" href="#download" style="min-height:44px;padding:0 18px;font-size:16px;margin-left:8px">Download</a>
-</div>
-</div>
-
-<div class="wrap heroGrid" id="top" style="position:relative">
-<div style="display:flex;flex-direction:column;gap:24px;align-items:flex-start">
-<span class="eyebrow">Free. Ad-free. Open source.</span>
-<h1 class="disp h1">बाजा बजाओ.<br>Music for every mood.</h1>
-<p style="font-size:21px;line-height:1.45;max-width:520px;font-weight:500">Free, ad-free, open-source YouTube Music client for Android.</p>
-<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
-<a class="btn" id="hero-dl" href="#download" style="min-height:56px;font-size:19px;padding:0 28px">
-<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17151F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"></path></svg>
-<span id="hero-ver">Download v1.4.0</span></a>
-<a class="btn" href="https://github.com/harshaltiwari-build/Baaja" style="min-height:56px;font-size:19px;padding:0 28px;background:#FFFFFF">View on GitHub</a>
-</div>
-</div>
-
-<div style="position:relative;height:560px;display:flex;justify-content:center;align-items:center">
-<figure class="shot" style="position:absolute;left:2%;top:40px;--r:-8deg;transform:rotate(-8deg);animation:bjBob 4.4s ease-in-out infinite"><img class="ml" src="img/app/home-light.jpg" alt="Baaja home screen with speed dial" width="600" height="1334"><img class="md" src="img/app/home-dark.jpg" alt="Baaja home screen with speed dial" width="600" height="1334"></figure>
-<figure class="shot" style="position:absolute;right:0;top:0;--r:7deg;transform:rotate(7deg);animation:bjBob 5s ease-in-out .5s infinite"><img class="ml" src="img/app/player-light.jpg" alt="Baaja now playing screen" width="600" height="1334"><img class="md" src="img/app/player-dark.jpg" alt="Baaja now playing screen" width="600" height="1334"></figure>
-</div>
-</div>
-</section>
-
-<div class="tickerWrap" aria-hidden="true">
-<div class="ticker">
-<span>Free</span><span>Ad-free</span><span>Open source</span><span>Synced lyrics</span><span>Listen together</span><span>Sleep timer</span><span>Equalizer</span><span>Music alarms</span>
-<span>Free</span><span>Ad-free</span><span>Open source</span><span>Synced lyrics</span><span>Listen together</span><span>Sleep timer</span><span>Equalizer</span><span>Music alarms</span>
-</div>
-</div>
-
-<section id="features" style="padding:96px 0 40px">
-<div class="wrap">
-<div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start;margin-bottom:40px">
-<span class="eyebrow" style="background:#FFD3DE">Features</span>
-<h2 class="disp" style="font-size:clamp(36px,5vw,56px);line-height:1.02">Everything for your next song.</h2>
-</div>
-<div class="bento">
-<div class="card rv c1" style="background:#E4D9FF;display:flex;flex-direction:column;justify-content:space-between;gap:28px">
-<div>
-<h3 style="font-size:40px">Your YouTube Music</h3>
-<p style="font-size:20px;max-width:460px">Sign in with Google to bring your library along. Or continue as a guest, pick your languages and artists, and Home is made for you.</p>
-</div>
-<div aria-hidden="true" style="display:flex;gap:14px;flex-wrap:wrap">
-<span class="art" style="width:110px;height:110px;background:linear-gradient(135deg,#7B4DFF,#FFD3DE)"></span>
-<span class="art" style="width:110px;height:110px;background:linear-gradient(135deg,#FFE066,#FF8A5B)"></span>
-<span class="art" style="width:110px;height:110px;background:linear-gradient(135deg,#BDEFE6,#7B4DFF)"></span>
-<span class="art" style="width:110px;height:110px;background:linear-gradient(135deg,#FFD9B8,#FFE066)"></span>
-</div>
-</div>
-<div class="card rv c2" style="background:#FFE066">
-<h3>Speed dial + Surprise me</h3>
-<p>Your favourites a tap away, and a random pick when you cannot decide.</p>
-</div>
-<div class="card rv c3" style="background:#FFD3DE">
-<h3>Synced lyrics + share card</h3>
-<p>Follow along line by line, then share a lyric card with friends.</p>
-</div>
-<div class="card rv c4" style="background:#BDEFE6">
-<h3>Listen together rooms</h3>
-<p>Join a room and hear the same music at the same time.</p>
-</div>
-<div class="card rv c5" style="background:#FFD9B8">
-<h3>Equalizer, normalization, skip silence</h3>
-<p>Shape the sound and even out the volume between tracks.</p>
-</div>
-<div class="card rv c6" style="background:var(--card);color:var(--text)">
-<h3>Import a playlist by link</h3>
-<p>Paste a YouTube Music playlist link and it lands in your library.</p>
-</div>
-<div class="card rv c7" style="background:#E4D9FF">
-<h3>Widgets that save taps</h3>
-<p>Now playing, resume, sleep timer, music alarm, up next, search, quick play and listen together, right on your home screen.</p>
-</div>
-<div class="card rv c8" style="background:#FFE066">
-<h3>Official music videos</h3>
-<p>Flip a song to its official video right in the player, kept in step with the music.</p>
-</div>
-<div class="card rv c9" style="background:#BDEFE6">
-<h3>Device Connect</h3>
-<p>Play, pause and skip Baaja on another phone or tablet on your Wi-Fi.</p>
-</div>
-<div class="card rv c10" style="background:#FFD9B8">
-<h3>Blocklists</h3>
-<p>Block artists, hide podcasts and AI-made music, and keep Home the way you like it.</p>
-</div>
-</div>
-</div>
-</section>
-
-<section style="padding:56px 0">
-<div class="wrap">
-<div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start;margin-bottom:40px">
-<span class="eyebrow" style="background:#BDEFE6">Take a look</span>
-<h2 class="disp" style="font-size:clamp(36px,5vw,56px);line-height:1.02">Made to be played with.</h2>
-</div>
-<div class="gal">
-<figure style="margin-top:36px"><div class="shot"><img class="ml" src="img/app/taste-languages-light.jpg" alt="Choose your music languages" width="600" height="1334" loading="lazy"><img class="md" src="img/app/taste-languages-light.jpg" alt="Choose your music languages" width="600" height="1334" loading="lazy"></div><figcaption class="cap">Pick your languages</figcaption></figure>
-<figure style=""><div class="shot"><img class="ml" src="img/app/taste-artists-light.jpg" alt="Pick artists you like" width="600" height="1334" loading="lazy"><img class="md" src="img/app/taste-artists-light.jpg" alt="Pick artists you like" width="600" height="1334" loading="lazy"></div><figcaption class="cap">Pick your artists</figcaption></figure>
-<figure style="margin-top:36px"><div class="shot"><img class="ml" src="img/app/taste-home-light.jpg" alt="Home made for you, with artist mixes" width="600" height="1334" loading="lazy"><img class="md" src="img/app/taste-home-light.jpg" alt="Home made for you, with artist mixes" width="600" height="1334" loading="lazy"></div><figcaption class="cap">A Home made for you</figcaption></figure>
-<figure style="margin-top:36px"><div class="shot"><img class="ml" src="img/app/lyrics-light.jpg" alt="Synced lyrics" width="600" height="1334" loading="lazy"><img class="md" src="img/app/lyrics-dark.jpg" alt="Synced lyrics" width="600" height="1334" loading="lazy"></div><figcaption class="cap">Synced lyrics</figcaption></figure>
-<figure style=""><div class="shot"><img class="ml" src="img/app/library-light.jpg" alt="Library" width="600" height="1334" loading="lazy"><img class="md" src="img/app/library-dark.jpg" alt="Library" width="600" height="1334" loading="lazy"></div><figcaption class="cap">Library</figcaption></figure>
-<figure style="margin-top:36px"><div class="shot"><img class="ml" src="img/app/together-light.jpg" alt="Listen together" width="600" height="1334" loading="lazy"><img class="md" src="img/app/together-dark.jpg" alt="Listen together" width="600" height="1334" loading="lazy"></div><figcaption class="cap">Listen together</figcaption></figure>
-</div>
-</div>
-</section>
-
-<section id="updates" style="padding:56px 0">
-<div class="wrap">
-<div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start;margin-bottom:40px">
-<span class="eyebrow" style="background:#FFE066">Updates</span>
-<h2 class="disp" style="font-size:clamp(36px,5vw,56px);line-height:1.02">Updates in one tap.</h2>
-</div>
-<div class="steps">
-<div class="card rv" style="background:#FFD3DE"><div class="num">1</div><h3 class="disp" style="font-size:28px;margin-bottom:8px">Open Baaja</h3><p style="font-size:17px;line-height:1.45">The app checks for a new release on its own.</p></div>
-<div class="card rv" style="background:#BDEFE6"><div class="num">2</div><h3 class="disp" style="font-size:28px;margin-bottom:8px">Tap update</h3><p style="font-size:17px;line-height:1.45">One tap downloads the new version.</p></div>
-<div class="card rv" style="background:#FFD9B8"><div class="num">3</div><h3 class="disp" style="font-size:28px;margin-bottom:8px">Keep listening</h3><p style="font-size:17px;line-height:1.45">Install it and carry on with your music.</p></div>
-</div>
-</div>
-</section>
-
-<section id="download" style="padding:56px 0 72px">
-<div class="wrap">
-<div class="card" style="background:var(--hero);color:#FFFFFF;padding:48px 36px;border-radius:36px;box-shadow:6px 8px 0 var(--line)">
-<span aria-hidden="true" style="position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:#FFE066;border:3px solid var(--line)"></span>
-<span aria-hidden="true" style="--r:20deg;position:absolute;right:120px;bottom:-24px;width:64px;height:64px;border-radius:14px;background:#FFD3DE;border:3px solid var(--line);transform:rotate(20deg);animation:bjFloat 4s ease-in-out infinite"></span>
-<span class="eyebrow" style="color:#17151F">Latest release v1.4.0</span>
-<h2 class="disp" style="font-size:clamp(36px,5vw,60px);line-height:1.02;margin-top:18px;text-shadow:3px 4px 0 #17151F">Get Baaja v1.4.0</h2>
-<p style="font-size:19px;line-height:1.45;margin-top:12px;max-width:560px">Most people want Baaja.apk. Pick Google Cast if you cast to a Chromecast or similar device.</p>
-<div class="dl">
-<a class="dlb" href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja.apk"><strong>Baaja.apk</strong><span>The standard build. Best for most phones.</span></a>
-<a class="dlb" href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja-with-Google-Cast.apk"><strong>Baaja-with-Google-Cast.apk</strong><span>Adds casting to Chromecast and other Cast devices.</span></a>
-<a class="dlb" href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja-izzy.apk"><strong>Baaja-izzy.apk</strong><span>Same app without the in-app updater, for store use.</span></a>
-</div>
-</div>
-</div>
-</section>
-
-<section id="faq" style="padding:0 0 96px">
-<div class="wrap" style="max-width:860px">
-<div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start;margin-bottom:36px">
-<span class="eyebrow" style="background:#FFD9B8">FAQ</span>
-<h2 class="disp" style="font-size:clamp(36px,5vw,56px);line-height:1.02">Questions, answered.</h2>
-</div>
-<details open><summary>Is Baaja free?</summary><p>Yes. Baaja is free, ad-free and open source.</p></details>
-<details><summary>Do I need to sign in?</summary><p>No. You can sign in with Google to use your YouTube Music library, or continue as a guest.</p></details>
-<details><summary>Which build should I download?</summary><p>Most people want Baaja.apk. Pick the Google Cast build if you cast to a Chromecast or similar device.</p></details>
-<details><summary>Does it work in my region?</summary><p>Baaja works wherever YouTube Music is available in your region.</p></details>
-<details><summary>Who makes Baaja?</summary><p>Baaja is designed and built by Harshal Tiwari, on top of the open-source Metrolist, InnerTune and OuterTune projects.</p></details>
-<details><summary>Is Baaja affiliated with YouTube or Google?</summary><p>No. Baaja is an independent project and is not affiliated with YouTube or Google.</p></details>
-</div>
-</section>
-
-<footer class="foot" style="padding:48px 0">
-<div class="wrap" style="display:flex;flex-direction:column;gap:20px">
-<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
-<span class="disp" style="font-size:34px;color:#FFE066">baaja</span>
-<nav aria-label="Footer" style="display:flex;gap:22px;flex-wrap:wrap;font-size:16px">
-<a href="https://github.com/harshaltiwari-build/Baaja">GitHub</a>
-<a href="https://github.com/harshaltiwari-build/Baaja/releases">Releases</a>
-<a href="https://github.com/harshaltiwari-build/Baaja/issues">Issues</a>
-<a href="https://github.com/harshaltiwari-build/Baaja/blob/main/LICENSE">License</a>
+<header class="top">
+<a class="logo stk" href="#top"><img src="img/logo.png" alt="" width="40" height="40">baaja</a>
+<nav class="links stk" aria-label="Main">
+<a href="#tour">Tour</a><a href="#screens">Screens</a><a href="#extras">Extras</a><a href="#faq">FAQ</a>
+<button id="theme" type="button" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="#i-contrast"/></svg></button>
+<a class="go" href="#download">Download</a>
 </nav>
-</div>
-<p style="font-size:15px;line-height:1.6;max-width:720px;color:#E4E1EE">Designed and built by <a href="https://github.com/harshaltiwari-build">Harshal Tiwari</a>, on top of the open-source <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a>, <a href="https://github.com/z-huang/InnerTune">InnerTune</a> and <a href="https://github.com/DD3Boh/OuterTune">OuterTune</a> projects. Not affiliated with YouTube or Google.</p>
-</div>
-</footer>
+</header>
 
+<main>
+<section class="hero" id="top">
+<h1><span class="word hi" lang="hi" style="display:block" aria-label="बाजा बजाओ"><span aria-hidden="true">बा</span><span aria-hidden="true">जा</span><span aria-hidden="true">&nbsp;</span><span class="b" aria-hidden="true">ब</span><span class="b" aria-hidden="true">जा</span><span class="b" aria-hidden="true">ओ</span></span><span class="sr">Baaja, a free YouTube Music client</span></h1>
+<div class="hgrid">
+<div class="hcopy"><strong>Music for every mood.</strong><p>Baaja is a free, ad-free, open-source YouTube Music client.</p><a class="btn" href="#download"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span id="hero-ver">Download 1.5.11</span></a></div>
+<div class="fan">
+<div class="ph"><img class="ml" src="img/app/library-light.jpg" alt="Baaja's library" width="600" height="1334"><img class="md" src="img/app/library-dark.jpg" alt="Baaja's library" width="600" height="1334"></div>
+<div class="ph"><img class="ml" src="img/app/player-light.jpg" alt="Baaja's player" width="600" height="1334"><img class="md" src="img/app/player-dark.jpg" alt="Baaja's player" width="600" height="1334"></div>
+<div class="ph"><img class="ml" src="img/app/home-light.jpg" alt="Baaja's Home" width="600" height="1334"><img class="md" src="img/app/home-dark.jpg" alt="Baaja's Home" width="600" height="1334"></div>
 </div>
-<script>
-(function(){
-var root=document.documentElement,key="baaja-theme";
-var saved=null;try{saved=localStorage.getItem(key);}catch(e){}
-root.setAttribute("data-theme",saved==="dark"?"dark":"light");
-document.getElementById("theme").addEventListener("click",function(){
-  var next=root.getAttribute("data-theme")==="dark"?"light":"dark";
-  root.setAttribute("data-theme",next);try{localStorage.setItem(key,next);}catch(e){}
+<div class="hside"><a href="#phone"><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg>Phone</a><a href="#tv"><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg>TV</a><a href="#car"><svg class="i" aria-hidden="true"><use href="#i-ic_android_auto"/></svg>Car</a><a href="#web"><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Web</a></div>
+</div>
+<div class="float off" aria-hidden="true" style="left:4%;top:45%;transform:rotate(-12deg)" data-d="1.4" data-r="-12"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_music"/></svg></div>
+<div class="float off" aria-hidden="true" style="left:90%;top:39%;transform:rotate(10deg)" data-d="1.1" data-r="10"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_party"/></svg></div>
+<div class="float off" aria-hidden="true" style="left:13%;top:56%;transform:rotate(14deg)" data-d="0.8" data-r="14"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_energize"/></svg></div>
+<div class="float" aria-hidden="true" style="left:80%;top:50%;transform:rotate(-9deg)" data-d="1.6" data-r="-9"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_romance"/></svg></div>
+<div class="float" aria-hidden="true" style="left:29%;top:77%;transform:rotate(8deg)" data-d="1.2" data-r="8"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_feelgood"/></svg></div>
+<div class="float" aria-hidden="true" style="left:73%;top:84%;transform:rotate(-14deg)" data-d="0.9" data-r="-14"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_gaming"/></svg></div>
+<div class="float off" aria-hidden="true" style="left:21%;top:40%;transform:rotate(12deg)" data-d="1.3" data-r="12"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_chill"/></svg></div>
+<div class="float off" aria-hidden="true" style="left:78%;top:66%;transform:rotate(-6deg)" data-d="1" data-r="-6"><svg class="i" aria-hidden="true"><use href="#i-baaja_mood_commute"/></svg></div>
+</section>
+
+<div class="bands" aria-hidden="true"><div class="band"><div><span><svg class="i" aria-hidden="true"><use href="#i-favorite"/></svg>Free</span><span><svg class="i" aria-hidden="true"><use href="#i-block"/></svg>Ad-free</span><span><svg class="i" aria-hidden="true"><use href="#i-github"/></svg>Open source</span><span><svg class="i" aria-hidden="true"><use href="#i-lyrics"/></svg>Synced lyrics</span><span><svg class="i" aria-hidden="true"><use href="#i-group"/></svg>Listen together</span><span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Downloads</span><span><svg class="i" aria-hidden="true"><use href="#i-baaja_sd_dice"/></svg>Surprise me</span><span><svg class="i" aria-hidden="true"><use href="#i-favorite"/></svg>Free</span><span><svg class="i" aria-hidden="true"><use href="#i-block"/></svg>Ad-free</span><span><svg class="i" aria-hidden="true"><use href="#i-github"/></svg>Open source</span><span><svg class="i" aria-hidden="true"><use href="#i-lyrics"/></svg>Synced lyrics</span><span><svg class="i" aria-hidden="true"><use href="#i-group"/></svg>Listen together</span><span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Downloads</span><span><svg class="i" aria-hidden="true"><use href="#i-baaja_sd_dice"/></svg>Surprise me</span><span><svg class="i" aria-hidden="true"><use href="#i-favorite"/></svg>Free</span><span><svg class="i" aria-hidden="true"><use href="#i-block"/></svg>Ad-free</span><span><svg class="i" aria-hidden="true"><use href="#i-github"/></svg>Open source</span><span><svg class="i" aria-hidden="true"><use href="#i-lyrics"/></svg>Synced lyrics</span><span><svg class="i" aria-hidden="true"><use href="#i-group"/></svg>Listen together</span><span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Downloads</span><span><svg class="i" aria-hidden="true"><use href="#i-baaja_sd_dice"/></svg>Surprise me</span><span><svg class="i" aria-hidden="true"><use href="#i-favorite"/></svg>Free</span><span><svg class="i" aria-hidden="true"><use href="#i-block"/></svg>Ad-free</span><span><svg class="i" aria-hidden="true"><use href="#i-github"/></svg>Open source</span><span><svg class="i" aria-hidden="true"><use href="#i-lyrics"/></svg>Synced lyrics</span><span><svg class="i" aria-hidden="true"><use href="#i-group"/></svg>Listen together</span><span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Downloads</span><span><svg class="i" aria-hidden="true"><use href="#i-baaja_sd_dice"/></svg>Surprise me</span></div></div><div class="band"><div><span><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg>Phone</span><span><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg>Android TV</span><span><svg class="i" aria-hidden="true"><use href="#i-ic_android_auto"/></svg>Android Auto</span><span><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Web</span><span><svg class="i" aria-hidden="true"><use href="#i-equalizer"/></svg>Equalizer</span><span><svg class="i" aria-hidden="true"><use href="#i-bedtime"/></svg>Sleep timer</span><span><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Song search by ear</span><span><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg>Phone</span><span><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg>Android TV</span><span><svg class="i" aria-hidden="true"><use href="#i-ic_android_auto"/></svg>Android Auto</span><span><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Web</span><span><svg class="i" aria-hidden="true"><use href="#i-equalizer"/></svg>Equalizer</span><span><svg class="i" aria-hidden="true"><use href="#i-bedtime"/></svg>Sleep timer</span><span><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Song search by ear</span><span><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg>Phone</span><span><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg>Android TV</span><span><svg class="i" aria-hidden="true"><use href="#i-ic_android_auto"/></svg>Android Auto</span><span><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Web</span><span><svg class="i" aria-hidden="true"><use href="#i-equalizer"/></svg>Equalizer</span><span><svg class="i" aria-hidden="true"><use href="#i-bedtime"/></svg>Sleep timer</span><span><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Song search by ear</span><span><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg>Phone</span><span><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg>Android TV</span><span><svg class="i" aria-hidden="true"><use href="#i-ic_android_auto"/></svg>Android Auto</span><span><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Web</span><span><svg class="i" aria-hidden="true"><use href="#i-equalizer"/></svg>Equalizer</span><span><svg class="i" aria-hidden="true"><use href="#i-bedtime"/></svg>Sleep timer</span><span><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Song search by ear</span></div></div></div>
+
+<section class="tour" id="tour" aria-label="A tour of the app"><div class="stage">
+<article class="ch" data-name="You" data-icon="artist" data-bg="pink"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-artist"/></svg>You</span><h3>It starts with your taste.</h3><p>Pick your languages and the artists you like, and Home is made for you. No account needed.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Your languages</li><li><svg class="i" aria-hidden="true"><use href="#i-artist"/></svg>Your artists</li><li><svg class="i" aria-hidden="true"><use href="#i-login"/></svg>Or sign in with Google</li></ul></div><div class="pic"><div class="ph"><img src="img/app/taste-languages-light.jpg" alt="Choosing music languages" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Home" data-icon="home_outlined" data-bg="lilac"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-home_outlined"/></svg>Home</span><h3>A Home that changes with you.</h3><p>Speed dial, your mix and a fresh set of songs each time you come back.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-ic_push_pin"/></svg>Pin your favourites</li><li><svg class="i" aria-hidden="true"><use href="#i-baaja_sd_dice"/></svg>Surprise me</li><li><svg class="i" aria-hidden="true"><use href="#i-album"/></svg>New releases</li></ul></div><div class="pic"><div class="ph"><img class="ml" src="img/app/home-light.jpg" alt="Home with speed dial" width="600" height="1334" loading="lazy"><img class="md" src="img/app/home-dark.jpg" alt="Home with speed dial" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Explore" data-icon="search" data-bg="mint"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Explore</span><h3>A mood for every moment.</h3><p>Charts, new releases and every mood from chill to party. Or hum along and let Baaja name the song.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-trending_up"/></svg>Charts</li><li><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>What's this song?</li><li><svg class="i" aria-hidden="true"><use href="#i-explore_outlined"/></svg>Moods and genres</li></ul></div><div class="pic"><div class="ph"><img src="img/app/explore-dark.jpg" alt="Search and explore" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Playlist" data-icon="queue_music" data-bg="peach"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-queue_music"/></svg>Playlist</span><h3>Any playlist, by its link.</h3><p>Paste a YouTube Music link and it lands in your library. Download it and it plays without internet.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Import by link</li><li><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Downloads</li><li><svg class="i" aria-hidden="true"><use href="#i-offline"/></svg>Plays offline</li></ul></div><div class="pic"><div class="ph"><img src="img/app/playlist-light.jpg" alt="A playlist" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Player" data-icon="play" data-bg="sky"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Player</span><h3>Press play. Nothing in between.</h3><p>No ads. Switch a song to its official video and back while it keeps playing.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-videocam"/></svg>Music or video</li><li><svg class="i" aria-hidden="true"><use href="#i-linear_scale"/></svg>Crossfade</li><li><svg class="i" aria-hidden="true"><use href="#i-equalizer"/></svg>Equalizer</li><li><svg class="i" aria-hidden="true"><use href="#i-bedtime"/></svg>Sleep timer</li></ul></div><div class="pic"><div class="ph"><img class="ml" src="img/app/player-light.jpg" alt="The player" width="600" height="1334" loading="lazy"><img class="md" src="img/app/player-dark.jpg" alt="The player" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Lyrics" data-icon="lyrics" data-bg="pink"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</span><h3>Sing every line.</h3><p>Lyrics follow the song line by line, in the original script and in letters you can read.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-lyrics"/></svg>Synced</li><li><svg class="i" aria-hidden="true"><use href="#i-language_korean_latin"/></svg>Romanized</li><li><svg class="i" aria-hidden="true"><use href="#i-share"/></svg>Share a lyric card</li></ul></div><div class="pic"><div class="ph"><img class="ml" src="img/app/lyrics-light.jpg" alt="Synced lyrics" width="600" height="1334" loading="lazy"><img class="md" src="img/app/lyrics-dark.jpg" alt="Synced lyrics" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Together" data-icon="group" data-bg="lime"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-group"/></svg>Together</span><h3>Same song, same second.</h3><p>Start a room, share the code, and your friends hear what you hear, wherever they are.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-group_add"/></svg>Rooms with a code</li><li><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Antakshari, the song game</li><li><svg class="i" aria-hidden="true"><use href="#i-devices"/></svg>Control another phone</li></ul></div><div class="pic"><div class="ph"><img class="ml" src="img/app/together-light.jpg" alt="Listen together" width="600" height="1334" loading="lazy"><img class="md" src="img/app/together-dark.jpg" alt="Listen together" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="ch" data-name="Library" data-icon="library_music_outlined" data-bg="lilac"><div class="txt"><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-library_music_outlined"/></svg>Library</span><h3>All yours, in one place.</h3><p>Liked songs, playlists, albums and artists, in sync with your YouTube Music account.</p><ul class="bits"><li><svg class="i" aria-hidden="true"><use href="#i-favorite"/></svg>Liked songs</li><li><svg class="i" aria-hidden="true"><use href="#i-history"/></svg>History</li><li><svg class="i" aria-hidden="true"><use href="#i-stats"/></svg>Stats and recap</li></ul></div><div class="pic"><div class="ph"><img class="ml" src="img/app/library-light.jpg" alt="The library" width="600" height="1334" loading="lazy"><img class="md" src="img/app/library-dark.jpg" alt="The library" width="600" height="1334" loading="lazy"></div></div></article>
+<div class="big" aria-hidden="true"></div>
+<div class="dock stk" role="group" aria-label="Parts of the tour"></div>
+</div></section>
+
+<section class="every" id="screens"><div class="wrap">
+<div class="lead"><h2>One library. Every screen.</h2><p>Sign in with Google and your history, liked songs, playlists and settings follow you from the phone to the web and the TV.</p></div>
+<div class="deck">
+<article class="scr stk" id="phone" style="--k:0;background:var(--lilac)"><div><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg>Phone and tablet</span><h3>Fits every size.</h3><p>From a short phone to a big one, the artwork stays large and nothing gets cut off. Light, dark and pure black.</p><div class="links2"><a class="btn" href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja.apk"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Baaja.apk</a></div></div>
+<div class="fan3"><div class="ph"><img class="ml" src="img/app/taste-home-light.jpg" alt="Home with artist mixes" width="600" height="1334" loading="lazy"><img class="md" src="img/app/home-dark.jpg" alt="Home with speed dial" width="600" height="1334" loading="lazy"></div><div class="ph"><img class="ml" src="img/app/lyrics-light.jpg" alt="Synced lyrics" width="600" height="1334" loading="lazy"><img class="md" src="img/app/lyrics-dark.jpg" alt="Synced lyrics" width="600" height="1334" loading="lazy"></div></div></article>
+<article class="scr stk" id="tv" style="--k:1;background:var(--mint)"><div><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg>Android TV and Google TV</span><h3>Made for the remote.</h3><p>Home, search, library, lyrics and a full-screen player you can read from the sofa. Type the code from your TV into your phone, and you're signed in.</p><div class="links2"><a class="btn" href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja-TV.apk"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Baaja-TV.apk</a></div></div>
+<div class="tvset"><div class="shotw"><img class="ml" src="img/app/tv-home-light.jpg" alt="Baaja TV's Home" width="1280" height="720" loading="lazy"><img class="md" src="img/app/tv-home-dark.jpg" alt="Baaja TV's Home" width="1280" height="720" loading="lazy"></div></div></article>
+<article class="scr stk" id="car" style="--k:2;background:var(--peach)"><div><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-ic_android_auto"/></svg>Android Auto</span><h3>The whole app, on the road.</h3><p>Four tabs hold everything, search included. Android Auto hides apps from outside Google Play at first; Baaja's settings show how to turn it on.</p></div>
+<ul class="car"><li><svg class="i" aria-hidden="true"><use href="#i-home_outlined"/></svg><span><b>Home</b><small>Quick picks, Surprise me and new releases</small></span></li><li><svg class="i" aria-hidden="true"><use href="#i-library_music_outlined"/></svg><span><b>Library</b><small>Liked songs, albums, artists, playlists and downloads</small></span></li><li><svg class="i" aria-hidden="true"><use href="#i-explore_outlined"/></svg><span><b>Explore</b><small>Charts, moods and genres</small></span></li><li><svg class="i" aria-hidden="true"><use href="#i-history"/></svg><span><b>History</b><small>What you played today, yesterday and before</small></span></li></ul></article>
+<article class="scr stk" id="web" style="--k:3;background:var(--sky)"><div><span class="tag"><svg class="i" aria-hidden="true"><use href="#i-language"/></svg>Any browser</span><h3>On your computer, too.</h3><p>The web player has your library, lyrics and rooms. Install it and it opens like an app.</p><div class="links2"><a class="btn" href="https://baaja.harshaltiwari.xyz/"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Open the web player</a></div></div>
+<div class="shotw"><img class="ml" src="img/app/web-home-light.jpg" alt="Baaja's web player" width="1440" height="900" loading="lazy"><img class="md" src="img/app/web-home-dark.jpg" alt="Baaja's web player" width="1440" height="900" loading="lazy"></div></article>
+</div></div></section>
+
+<section class="boxs" id="extras"><div class="wrap"><div class="lead"><h2>And a box of extras.</h2><p class="grab">Pick one up and throw it.</p></div><ul class="box stk"><li style="--c:#FFE066"><svg class="i" aria-hidden="true"><use href="#i-equalizer"/></svg>Equalizer</li><li style="--c:#FFD3DE"><svg class="i" aria-hidden="true"><use href="#i-bedtime"/></svg>Sleep timer</li><li style="--c:#BDEFE6"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg>Music alarms</li><li style="--c:#FFD9B8"><svg class="i" aria-hidden="true"><use href="#i-linear_scale"/></svg>Crossfade</li><li style="--c:#E3F5C8"><svg class="i" aria-hidden="true"><use href="#i-fast_forward"/></svg>Skip silence</li><li style="--c:#C9DAFF"><svg class="i" aria-hidden="true"><use href="#i-volume_up"/></svg>Even volume</li><li style="--c:#D9CCFF"><svg class="i" aria-hidden="true"><use href="#i-speed"/></svg>Speed and pitch</li><li style="--c:#FFE066"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Downloads</li><li style="--c:#FFD3DE"><svg class="i" aria-hidden="true"><use href="#i-baaja_sd_dice"/></svg>Surprise me</li><li style="--c:#BDEFE6"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Name that song</li><li style="--c:#FFD9B8"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg>Lyric cards</li><li style="--c:#E3F5C8"><svg class="i" aria-hidden="true"><use href="#i-videocam"/></svg>Music videos</li><li style="--c:#C9DAFF"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Import by link</li><li style="--c:#D9CCFF"><svg class="i" aria-hidden="true"><use href="#i-block"/></svg>Block artists</li><li style="--c:#FFE066"><svg class="i" aria-hidden="true"><use href="#i-devices"/></svg>Device Connect</li><li style="--c:#FFD3DE"><svg class="i" aria-hidden="true"><use href="#i-palette"/></svg>Themes</li><li style="--c:#BDEFE6"><svg class="i" aria-hidden="true"><use href="#i-contrast"/></svg>Pure black</li><li style="--c:#FFD9B8"><svg class="i" aria-hidden="true"><use href="#i-backup"/></svg>Backup</li><li style="--c:#E3F5C8"><svg class="i" aria-hidden="true"><use href="#i-stats"/></svg>Stats</li><li style="--c:#C9DAFF"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg>Recap</li><li style="--c:#D9CCFF"><svg class="i" aria-hidden="true"><use href="#i-radio"/></svg>Podcasts</li><li style="--c:#FFE066"><svg class="i" aria-hidden="true"><use href="#i-language_korean_latin"/></svg>Romanized lyrics</li></ul></div></section>
+
+<section class="get" id="download"><div class="wrap"><h2>Get Baaja.</h2>
+<div class="dls">
+<a href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja.apk"><svg class="i" aria-hidden="true"><use href="#i-music_note"/></svg><b>Baaja.apk</b><span>Android phones and tablets. <span class="ver">Version 1.5.11</span></span></a>
+<a href="https://github.com/harshaltiwari-build/Baaja/releases/latest/download/Baaja-TV.apk"><svg class="i" aria-hidden="true"><use href="#i-cast_connected"/></svg><b>Baaja-TV.apk</b><span>Android TV and Google TV. <span class="ver">Version 1.5.11</span></span></a>
+<a href="https://baaja.harshaltiwari.xyz/"><svg class="i" aria-hidden="true"><use href="#i-language"/></svg><b>Web player</b><span>Windows, Mac and anything with a browser. Nothing to download.</span></a>
+</div>
+<ul class="ups"><li><svg class="i" aria-hidden="true"><use href="#i-update"/></svg>The phone app checks for new versions itself</li><li><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>One tap updates it</li><li><svg class="i" aria-hidden="true"><use href="#i-github"/></svg><a href="https://github.com/harshaltiwari-build/Baaja">All the code is on GitHub</a></li></ul>
+</div></section>
+
+<section class="faq" id="faq"><div class="wrap"><h2>Good questions.</h2><div>
+<details class="stk" open><summary>Is Baaja free?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>Yes. Baaja is free, ad-free and open source.</p></details>
+<details class="stk"><summary>Do I need to sign in?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>No. You can sign in with Google to use your YouTube Music library, or continue as a guest and pick your languages and artists.</p></details>
+<details class="stk"><summary>Which file should I download?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>Get Baaja.apk for your phone or tablet, and Baaja-TV.apk for Android TV or Google TV. To sign in on the TV you need Baaja on your phone.</p></details>
+<details class="stk"><summary>Why can't I see Baaja in my car?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>Android Auto hides apps that don't come from Google Play. On your phone, open Android Auto's settings, tap Version until the developer settings are on, then turn on Unknown sources in Developer settings and connect the car again.</p></details>
+<details class="stk"><summary>Does it work in my region?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>Baaja works wherever YouTube Music is available.</p></details>
+<details class="stk"><summary>Who makes Baaja?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>Baaja is designed and built by Harshal Tiwari, on top of the open-source Metrolist, InnerTune and OuterTune projects.</p></details>
+<details class="stk"><summary>Is Baaja affiliated with YouTube or Google?<svg class="i" aria-hidden="true"><use href="#i-expand_more"/></svg></summary><p>No. Baaja is an independent project and is not affiliated with YouTube or Google.</p></details>
+</div></div></section>
+</main>
+
+<footer><div class="wrap row"><p>Designed and built by <a href="https://github.com/harshaltiwari-build">Harshal Tiwari</a>, on top of the open-source <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a>, <a href="https://github.com/z-huang/InnerTune">InnerTune</a> and <a href="https://github.com/DD3Boh/OuterTune">OuterTune</a> projects. Not affiliated with YouTube or Google.</p>
+<nav aria-label="Footer"><a href="https://github.com/harshaltiwari-build/Baaja">GitHub</a><a href="https://github.com/harshaltiwari-build/Baaja/releases">Releases</a><a href="https://github.com/harshaltiwari-build/Baaja/issues">Issues</a><a href="https://github.com/harshaltiwari-build/Baaja/blob/main/LICENSE">License</a></nav></div>
+<div class="end" aria-hidden="true"><span>b</span><span>a</span><span>a</span><span>j</span><span>a</span></div></footer>
+
+<div class="mini stk"><img src="img/logo.png" alt="" width="46" height="46"><div><b>Play this page</b><small id="now">Sit back, it scrolls itself</small></div><button type="button" aria-label="Play this page"><svg class="i pl" aria-hidden="true"><use href="#i-play"/></svg><svg class="i pa" aria-hidden="true"><use href="#i-pause"/></svg></button></div>
+<script>(function(){
+var root=document.documentElement,$=function(s,e){return(e||document).querySelector(s)},$$=function(s,e){return Array.prototype.slice.call((e||document).querySelectorAll(s))};
+var motion=root.classList.contains("motion"),clamp=function(v,a,b){return Math.min(b,Math.max(a,v))};
+
+/* light and dark, spreading from the button */
+$("#theme").addEventListener("click",function(e){
+  var next=root.dataset.theme==="dark"?"light":"dark";
+  var go=function(){root.dataset.theme=next;try{localStorage.setItem("baaja-theme",next)}catch(x){}paint()};
+  if(!motion||!document.startViewTransition)return go();
+  var r=e.currentTarget.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  document.startViewTransition(go).ready.then(function(){
+    root.animate({clipPath:["circle(0 at "+x+"px "+y+"px)","circle("+far+"px at "+x+"px "+y+"px)"]},{duration:650,easing:"cubic-bezier(.6,0,.2,1)",pseudoElement:"::view-transition-new(root)"});
+  }).catch(function(){});
 });
-var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}});},{threshold:.12}):null;
-document.querySelectorAll(".rv").forEach(function(el){if(io)io.observe(el);else el.classList.add("in");});
-fetch("https://api.github.com/repos/harshaltiwari-build/Baaja/releases/latest").then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(rel){
-  var tag=rel.tag_name||"";
-  document.querySelectorAll("#download .eyebrow").forEach(function(el){el.textContent="Latest release "+tag;});
-  document.querySelectorAll("#download h2").forEach(function(el){el.textContent="Get Baaja "+tag;});
-  var v=document.getElementById("hero-ver");if(v)v.textContent="Download "+tag;
+
+/* the newest version, if GitHub answers */
+fetch("https://api.github.com/repos/harshaltiwari-build/Baaja/releases/latest").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(rel){
+  var v=(rel.tag_name||"").replace(/^v/,"");if(!/^[\d.]+$/.test(v))return;
+  $("#hero-ver").textContent="Download "+v;$$(".ver").forEach(function(el){el.textContent="Version "+v});
 }).catch(function(){});
+
+var chapters=$$(".ch"),dock=$(".dock"),big=$(".big"),stage=$(".stage"),tour=$(".tour"),current=-1;
+var paint=function(){if(motion&&current>=0)stage.style.backgroundColor="var(--"+chapters[current].dataset.bg+")"};
+if(!motion)return;
+
+/* ---- everything below moves ---- */
+var icon=function(name){return'<svg class="i" aria-hidden="true"><use href="#i-'+name+'"/></svg>'};
+tour.style.setProperty("--n",chapters.length);
+chapters.forEach(function(ch,i){
+  var b=document.createElement("button");b.type="button";b.innerHTML=icon(ch.dataset.icon)+"<b>"+ch.dataset.name+"</b>";b.setAttribute("aria-label",ch.dataset.name);
+  b.addEventListener("click",function(){stop();scrollTo({top:tourTop+(i+.5)*tourStep,behavior:"smooth"})});
+  dock.insertBefore(b,null);
+  $$(".bits li",ch).forEach(function(li,k){li.style.setProperty("--k",k)});
+});
+var keys=$$("button",dock),pics=chapters.map(function(ch){return $(".pic",ch)});
+var tourTop=0,tourStep=1,tourEnd=0,vh=innerHeight,vw=innerWidth,docH=1,last=-1,speed=0;
+var fan=$$(".fan .ph"),floats=$$(".float"),bands=$$(".band div"),cards=$$(".scr"),cardTops=[],hero=$(".hero"),mini=$(".mini"),now=$("#now"),word=$$(".word span"),copy=$(".hcopy");
+var bandW=[],bandX=[0,0],mx=0,my=0;
+var measure=function(){
+  vh=innerHeight;vw=innerWidth;docH=root.scrollHeight-vh;
+  tourTop=tour.getBoundingClientRect().top+scrollY;tourEnd=tourTop+tour.offsetHeight-vh;tourStep=(tourEnd-tourTop)/chapters.length;
+  bandW=bands.map(function(b){return b.scrollWidth/2});
+  /* a card taller than the screen sticks by its lower edge, so all of it can be read */
+  cardTops=cards.map(function(c){c.style.top="";var t=Math.min(parseFloat(getComputedStyle(c).top)||0,vh-c.offsetHeight-24);c.style.top=t+"px";return t});
+  last=-1;
+};
+var ease=function(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+var drawTour=function(y){
+  var p=clamp((y-tourTop)/tourStep,0,chapters.length-.001),i=Math.floor(p);
+  var small=vw<=900;
+  pics.forEach(function(pic,k){
+    /* d is -1 while a phone waits below, 0 on show, 1 once the next one covers it */
+    var coming=k===0?1:ease(clamp((p-k+.3)/.45,0,1)),going=k===pics.length-1?0:ease(clamp((p-k-.7)/.45,0,1)),side=k%2?1:-1;
+    pic.style.visibility=coming===0||p>k+1.9?"hidden":"visible";
+    pic.style.transform="translate3d("+((1-coming)*side*16-going*side*2.4)+"vw,"+((1-coming)*118-going*3)+"vh,0) rotate("+((1-coming)*side*34-going*side*6+side*(small?1:2.5)*(1-going)*coming)+"deg) scale("+(1-going*.1)+")";
+  });
+  var on=clamp(Math.floor(p+.22),0,chapters.length-1);
+  if(y<tourTop-vh*.5)on=0;
+  if(on!==current){
+    current=on;chapters.forEach(function(ch,k){ch.classList.toggle("on",k===on)});
+    keys.forEach(function(b,k){b.classList.toggle("on",k===on);if(k===on)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current")});
+    big.textContent=chapters[on].dataset.name;paint();
+  }
+  big.style.transform="translate3d("+(18-((p+.22)%1)*70)+"vw,0,0)";
+};
+var frame=function(t){
+  requestAnimationFrame(frame);
+  if(playing)advance(t);
+  var y=scrollY,moved=last<0?0:y-last;speed+=(moved-speed)*.18;
+  bandX=bandX.map(function(x,i){var w=bandW[i]||1,dir=i?1:-1;x+=dir*(.9+Math.abs(speed)*.55);return x<=-w?x+w:x>=0&&dir>0?x-w:x});
+  if(y<vh*2.2)bands.forEach(function(b,i){b.style.transform="translate3d("+bandX[i]+"px,0,0) skewX("+clamp(-speed*.35,-14,14)+"deg)"});
+  if(y<vh){
+    var q=clamp(y/vh,0,1);
+    copy.style.transform=vw>900?"translateX("+(-q*70)+"%)":"none";
+    fan.forEach(function(f,i){var s=i===0?-1:i===1?1:0;f.style.transform="translate("+(s*(58+q*14)+mx*(s?6:3))+"%,"+((s?11:0)+q*(s?4:-16)+my*2)+"%) rotate("+(s*(11+q*16)+mx*2)+"deg)"});
+    floats.forEach(function(f,i){var d=f.dataset.d;f.style.transform="translate3d("+(mx*d*26)+"px,"+(my*d*22-y*d*.38+Math.sin(t/900+i*1.7)*9)+"px,0) rotate("+(f.dataset.r*1+Math.sin(t/1300+i)*5+y*.05*(i%2?1:-1))+"deg)"});
+  }
+  if(y===last)return;
+  last=y;mini.style.setProperty("--p",clamp(y/docH,0,1)*100);
+  root.classList.toggle("touring",y>tourTop-vh*.4&&y<tourEnd+vh*.4);
+  if(y>tourTop-vh*1.1&&y<tourEnd+vh)drawTour(y);
+  cards.forEach(function(c,i){
+    var nxt=cards[i+1];if(!nxt)return;
+    var gap=nxt.getBoundingClientRect().top-cardTops[i+1],q=1-clamp(gap/(vh*.8),0,1);
+    c.style.transform=q?"scale("+(1-q*.07)+") rotate("+(i%2?1:-1)*q*1.6+"deg)":"none";
+  });
+};
+addEventListener("resize",measure);addEventListener("load",measure);if(document.fonts)document.fonts.ready.then(measure);
+new ResizeObserver(measure).observe(document.body);
+addEventListener("pointermove",function(e){if(e.pointerType==="mouse"){mx=e.clientX/vw*2-1;my=e.clientY/vh*2-1}},{passive:true});
+
+/* the word lands like a drum hit, and plays when touched */
+var hit=function(el,delay,high){el.animate([{transform:"translateY("+(-high)+"%) scale(.9,1.15)"},{transform:"translateY(0) scale(1.12,.78)",offset:.55},{transform:"translateY(-9%) scale(.97,1.05)",offset:.78},{transform:"none"}],{duration:760,delay:delay,easing:"cubic-bezier(.5,0,.4,1)",fill:"backwards"})};
+word.forEach(function(w,i){hit(w,i*95,160);w.addEventListener("pointerenter",function(){hit(w,0,26)})});
+$(".fan").animate([{transform:"translateY(70%)"},{transform:"none"}],{duration:1100,delay:250,easing:"cubic-bezier(.2,1.3,.4,1)",fill:"backwards"});
+floats.forEach(function(f,i){f.animate([{scale:0},{scale:1}],{duration:600,delay:700+i*80,easing:"cubic-bezier(.3,1.9,.5,1)",fill:"backwards"})});
+
+/* big headings rise word by word, the rest pops in once */
+var seen=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;seen.unobserve(e.target);
+  if(e.target.tagName==="H2")$$("span",e.target).forEach(function(s,i){s.animate([{transform:"translateY(110%) rotate(9deg)"},{transform:"none"}],{duration:850,delay:i*80,easing:"cubic-bezier(.2,1.25,.4,1)",fill:"backwards"})});
+  else e.target.animate([{transform:"translateY(70px) rotate("+(e.target.dataset.t||2)+"deg)",opacity:0},{transform:"none",opacity:1}],{duration:700,delay:(e.target.dataset.w||0)*90,easing:"cubic-bezier(.2,1.25,.4,1)",fill:"backwards"});
+})},{threshold:.2});
+$$("h2").forEach(function(h){h.innerHTML=h.textContent.split(" ").map(function(w){return'<i style="display:inline-block;overflow:clip;overflow-clip-margin:.02em;padding-block:.08em .16em;margin-block:-.08em -.16em;font-style:normal;vertical-align:top"><span style="display:inline-block;transform-origin:0 100%">'+w+"</span></i>"}).join(" ");seen.observe(h)});
+$$(".dls a,details").forEach(function(el,i){el.dataset.w=i%3;el.dataset.t=i%2?-4:4;seen.observe(el)});
+
+/* the box: round stickers that fall, bump and can be thrown */
+var box=$(".box"),balls=[],awake=false,held=null;
+var size=function(){return vw<=900?{r:47,w:box.clientWidth,h:box.clientHeight}:{r:62,w:box.clientWidth,h:box.clientHeight}};
+var fill=function(){
+  box.classList.add("live");var s=size();
+  balls=$$("li",box).map(function(el,i){return{el:el,x:s.r+Math.random()*(s.w-2*s.r),y:-s.r*2-i*s.r*1.15,vx:Math.random()*8-4,vy:0,a:Math.random()*60-30,r:s.r}});
+  balls.forEach(put);
+};
+var put=function(b){b.el.style.transform="translate3d("+(b.x-b.r)+"px,"+(b.y-b.r)+"px,0) rotate("+b.a+"deg)"};
+var step=function(){
+  if(!awake)return;var s=size();
+  for(var n=0;n<2;n++){
+    balls.forEach(function(b){if(b===held)return;b.vy+=.34;b.vx*=.995;b.x+=b.vx*.5;b.y+=b.vy*.5;
+      if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*.6}if(b.x>s.w-b.r){b.x=s.w-b.r;b.vx=-Math.abs(b.vx)*.6}
+      if(b.y>s.h-b.r){b.y=s.h-b.r;b.vy=Math.abs(b.vy)<1.2?0:-b.vy*.45;b.vx*=.94}});
+    for(var i=0;i<balls.length;i++)for(var j=i+1;j<balls.length;j++){
+      var a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,o=a.r+b.r-d;if(o<=0)continue;
+      var nx=dx/d,ny=dy/d,ma=a===held?0:b===held?1:.5,mb=1-ma;
+      a.x-=nx*o*ma;a.y-=ny*o*ma;b.x+=nx*o*mb;b.y+=ny*o*mb;
+      var v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(v<0){v*=.72;if(a!==held){a.vx+=v*nx;a.vy+=v*ny}if(b!==held){b.vx-=v*nx;b.vy-=v*ny}}
+    }
+  }
+  /* lean with the roll, but come to rest upright enough to read */
+  balls.forEach(function(b){b.a=clamp(b.a+b.vx*.5,-400,400)*(Math.abs(b.vx)<.6?.94:1);put(b)});
+  requestAnimationFrame(step);
+};
+new IntersectionObserver(function(es){var on=es[0].isIntersecting;if(on&&!balls.length)fill();if(on&&!awake){awake=true;step()}else if(!on)awake=false},{threshold:.15}).observe(box);
+box.addEventListener("pointerdown",function(e){
+  var li=e.target.closest("li");held=balls.find(function(b){return b.el===li})||null;if(!held)return;
+  li.setPointerCapture(e.pointerId);li.style.zIndex=2;var r=box.getBoundingClientRect(),px=e.clientX,py=e.clientY,ox=held.x-(e.clientX-r.left),oy=held.y-(e.clientY-r.top),b=held;
+  var move=function(m){r=box.getBoundingClientRect();b.x=m.clientX-r.left+ox;b.y=m.clientY-r.top+oy;b.vx=clamp((m.clientX-px)*1.1,-46,46);b.vy=clamp((m.clientY-py)*1.1,-46,46);px=m.clientX;py=m.clientY};
+  var up=function(){held=null;li.style.zIndex="";li.removeEventListener("pointermove",move);li.removeEventListener("pointerup",up);li.removeEventListener("pointercancel",up)};
+  li.addEventListener("pointermove",move);li.addEventListener("pointerup",up);li.addEventListener("pointercancel",up);
+});
+
+/* press anywhere quiet and the app's mood stickers burst out */
+var moods=["music","party","energize","feelgood","romance","chill","gaming"];
+addEventListener("click",function(e){
+  if(e.target.closest("a,button,summary,details,.box,.mini"))return;
+  for(var i=0;i<7;i++){var s=document.createElement("div");s.className="pop";s.innerHTML='<svg width="44" height="44" aria-hidden="true"><use href="#i-baaja_mood_'+moods[i]+'"/></svg>';s.style.left=e.clientX-22+"px";s.style.top=e.clientY-22+"px";document.body.appendChild(s);
+    var a=i/7*6.28+Math.random(),d=90+Math.random()*90;
+    s.animate([{transform:"scale(0)"},{transform:"translate("+Math.cos(a)*d+"px,"+(Math.sin(a)*d-50)+"px) scale(1.1) rotate("+(Math.random()*140-70)+"deg)",offset:.45},{transform:"translate("+Math.cos(a)*d*1.3+"px,"+(Math.sin(a)*d+260)+"px) scale(.7) rotate("+(Math.random()*400-200)+"deg)",opacity:0}],{duration:1200,easing:"cubic-bezier(.2,.8,.4,1)"}).onfinish=s.remove.bind(s)}
+});
+
+/* the little player scrolls through the page by itself until someone takes over */
+var playing=false,at=0,before=0,button=$("button",mini);
+var advance=function(t){at+=Math.min(50,t-before)*(at>tourTop&&at<tourEnd?tourStep/3600:vh/4200);before=t;if(at>=docH)stop();scrollTo({top:at,behavior:"instant"})};
+var stop=function(){if(!playing)return;playing=false;mini.classList.remove("on");button.setAttribute("aria-label","Play this page");now.textContent="Sit back, it scrolls itself"};
+button.addEventListener("click",function(){
+  if(playing)return stop();
+  playing=true;at=scrollY>=docH-4?0:scrollY;before=performance.now();mini.classList.add("on");button.setAttribute("aria-label","Pause");now.textContent="Playing, scroll to take over";
+});
+["wheel","touchmove","keydown"].forEach(function(n){addEventListener(n,function(e){if(!(n==="keydown"&&/^( |Enter|Tab|Shift)$/.test(e.key)))stop()},{passive:true})});
+$$("a[href^='#']").forEach(function(a){a.addEventListener("click",stop)});
+
+measure();drawTour(scrollY);requestAnimationFrame(frame);
 })();
 </script>
 </body>

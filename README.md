@@ -34,9 +34,8 @@ Get the latest APK from the [**Releases page**](https://github.com/harshaltiwari
 
 | File | For |
 |---|---|
-| `Baaja.apk` | Most people. Fully open source, with built-in update checks. |
-| `Baaja-with-Google-Cast.apk` | Adds casting to Chromecast and Google TV (uses Google Play services). |
-| `Baaja-izzy.apk` | The IzzyOnDroid build, with in-app update checks turned off. |
+| `Baaja.apk` | Phones and tablets. Fully open source, with built-in update checks. |
+| `Baaja-TV.apk` | Android TV and Google TV, made for the remote. Sign in with your phone. |
 
 Baaja installs as its own app (`com.baaja.music`), so it can sit alongside other music apps. If Android blocks the install, allow "install unknown apps" for your browser. Every release is signed with the same key, so new versions install over old ones.
 
