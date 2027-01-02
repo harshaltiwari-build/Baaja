@@ -117,6 +117,17 @@ class LibrarySyncTest {
         }
 
     @Test
+    fun `a TV that joins takes over the shared settings instead of spreading its own`() =
+        runBlocking {
+            context.dataStore.edit { it[HideExplicitKey] = true }
+            val cloud = file("""{"settings":{"hideExplicit":[5,false],"similar":[5,false]}}""")
+            val joined = LibrarySync(LibraryStore(context, database, youTube = false), now, settingsFromHere = false).run(null, cloud)
+            assertEquals(false, context.dataStore.data.first()[HideExplicitKey])
+            assertEquals(JsonPrimitive(false), (joined.file ?: cloud).lists.getValue("settings").getValue("hideExplicit").item)
+            assertEquals(JsonPrimitive(false), (joined.file ?: cloud).lists.getValue("settings").getValue("similar").item)
+        }
+
+    @Test
     fun `what the website has comes to the phone, and what only it knows stays in the file`() =
         runBlocking {
             val cloud =

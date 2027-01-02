@@ -68,13 +68,17 @@ class SharedLibrary
         private val database: MusicDatabase,
         @ApplicationScope private val scope: CoroutineScope,
     ) {
-        /** [account]: the YouTube account the app was using. Another one has another library. */
+        /**
+         * [account]: the YouTube account the app was using. Another one has another library.
+         * [joined]: another device passed this on, so what the library says about settings wins the first time.
+         */
         @Serializable
         private data class Connection(
             val session: String,
             val owner: String,
             val email: String?,
             val account: String,
+            val joined: Boolean = false,
         )
 
         private val files = Files(context)
@@ -124,6 +128,22 @@ class SharedLibrary
                 if (code == null) state.update { it.copy(problem = R.string.baaja_shared_library_sign_in_failed) } else connect(code)
             }
             return true
+        }
+
+        /** What a TV signed in to the same YouTube account needs to share this library too. Null when nothing is shared. */
+        suspend fun forAnotherDevice(): String? =
+            withContext(Dispatchers.IO) {
+                lock.withLock { connection()?.takeIf { it.account == account() }?.let { json.encodeToString(it.copy(joined = true)) } }
+            }
+
+        /** Shares the library that [passed], from [forAnotherDevice] of another device, stands for. */
+        suspend fun join(passed: String) {
+            val connection = json.decodeFromString<Connection>(passed).copy(account = account(), joined = true)
+            withContext(Dispatchers.IO) {
+                lock.withLock { files.connection.replaceText(json.encodeToString(connection)) }
+            }
+            state.value = SharedLibraryStatus(connected = true, email = connection.email)
+            watch()
         }
 
         private suspend fun connect(code: String) {
@@ -215,7 +235,7 @@ class SharedLibrary
                 }
                 try {
                     val signedIn = "SAPISID" in parseCookieString(context.dataStore.data.first()[InnerTubeCookieKey].orEmpty())
-                    val sync = LibrarySync(LibraryStore(context, database, youTube = signedIn))
+                    val sync = LibrarySync(LibraryStore(context, database, youTube = signedIn), settingsFromHere = !connection.joined)
                     val known = known(connection.owner)
                     val again = known?.unfinished == true && look && System.currentTimeMillis() - triedAt > TRY_AGAIN_EVERY
                     val changed = known == null || known.sum == null || again || sync.changedHere(known)

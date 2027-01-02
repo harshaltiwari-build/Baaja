@@ -136,6 +136,7 @@ private val settingsSearchIndex =
         SettingsSearchEntry(R.string.update_notifications, "settings/updater", R.string.updater),
         SettingsSearchEntry(R.string.baaja_home_sections, "settings/content/home_sections", R.string.baaja_home_sections),
         SettingsSearchEntry(R.string.baaja_dc_title, "device_connect", R.string.baaja_dc_title),
+        SettingsSearchEntry(R.string.baaja_tv_phone_title, "tv_sign_in", R.string.baaja_tv_phone_title),
         SettingsSearchEntry(R.string.baaja_settings_filters, "settings/filters", R.string.baaja_settings_filters),
         SettingsSearchEntry(R.string.baaja_settings_library, "settings/library", R.string.baaja_settings_library),
         SettingsSearchEntry(R.string.baaja_video_title, "settings/music_videos", R.string.baaja_video_title),

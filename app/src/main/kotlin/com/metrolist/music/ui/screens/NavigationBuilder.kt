@@ -377,6 +377,10 @@ fun NavGraphBuilder.navigationBuilder(
         DeviceConnectScreen(navController)
     }
 
+    composable("tv_sign_in") {
+        TvSignInScreen(navController)
+    }
+
     composable("downloads") {
         DownloadsManagerScreen(navController)
     }

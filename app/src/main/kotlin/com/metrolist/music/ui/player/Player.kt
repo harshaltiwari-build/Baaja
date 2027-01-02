@@ -174,6 +174,7 @@ import com.metrolist.music.ui.menu.PlayerMenu
 import com.metrolist.music.ui.screens.settings.DarkMode
 import com.metrolist.music.ui.theme.PlayerColorExtractor
 import com.metrolist.music.ui.theme.PlayerSliderColors
+import com.metrolist.music.ui.utils.FitHeight
 import com.metrolist.music.ui.utils.ShowMediaInfo
 import com.metrolist.music.ui.utils.ShowOffsetDialog
 import com.metrolist.music.utils.dataStore
@@ -1416,46 +1417,49 @@ fun BottomSheetPlayer(
                                         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                                         .padding(bottom = bottomPadding),
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    // Remember lambdas to prevent unnecessary recomposition
-                                    val currentSliderPosition by rememberUpdatedState(sliderPosition)
-                                    val sliderPositionProvider = remember { { currentSliderPosition } }
-                                    val isExpandedProvider = remember(state) { { state.isExpanded } }
-                                    Thumbnail(
-                                        sliderPositionProvider = sliderPositionProvider,
-                                        modifier =
-                                            Modifier
-                                                .graphicsLayer {
-                                                    // Artwork settles from slightly smaller as the sheet opens.
-                                                    val scale = 0.92f + 0.08f * state.progress.coerceIn(0f, 1f)
-                                                    scaleX = scale
-                                                    scaleY = scale
-                                                }.nestedScroll(state.preUpPostDownNestedScrollConnection),
-                                        isPlayerExpanded = isExpandedProvider,
-                                        isListenTogetherGuest = isListenTogetherGuest,
-                                        onClose = { state.collapseSoft() },
-                                        onBehindTheSong = openBehindTheSong,
+                                val statusBar = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+                                FitHeight(available = state.expandedBound - statusBar - queueSheetState.collapsedBound, wanted = NowPlayingHeight) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        // Remember lambdas to prevent unnecessary recomposition
+                                        val currentSliderPosition by rememberUpdatedState(sliderPosition)
+                                        val sliderPositionProvider = remember { { currentSliderPosition } }
+                                        val isExpandedProvider = remember(state) { { state.isExpanded } }
+                                        Thumbnail(
+                                            sliderPositionProvider = sliderPositionProvider,
+                                            modifier =
+                                                Modifier
+                                                    .graphicsLayer {
+                                                        // Artwork settles from slightly smaller as the sheet opens.
+                                                        val scale = 0.92f + 0.08f * state.progress.coerceIn(0f, 1f)
+                                                        scaleX = scale
+                                                        scaleY = scale
+                                                    }.nestedScroll(state.preUpPostDownNestedScrollConnection),
+                                            isPlayerExpanded = isExpandedProvider,
+                                            isListenTogetherGuest = isListenTogetherGuest,
+                                            onClose = { state.collapseSoft() },
+                                            onBehindTheSong = openBehindTheSong,
+                                        )
+                                    }
+
+                                    LyricPreviewStrip(
+                                        mediaMetadata = metadata,
+                                        positionProvider = { effectivePosition },
+                                        textColor = TextBackgroundColor,
+                                        onOpenLyrics = { showInlineLyrics = true },
+                                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding - 12.dp, vertical = 2.dp),
                                     )
+
+                                    Spacer(Modifier.height(8.dp))
+
+                                    metadata?.let {
+                                        controlsContent(it)
+                                    }
+
+                                    Spacer(Modifier.height(26.dp))
                                 }
-
-                                LyricPreviewStrip(
-                                    mediaMetadata = metadata,
-                                    positionProvider = { effectivePosition },
-                                    textColor = TextBackgroundColor,
-                                    onOpenLyrics = { showInlineLyrics = true },
-                                    modifier = Modifier.padding(horizontal = PlayerHorizontalPadding - 12.dp, vertical = 2.dp),
-                                )
-
-                                Spacer(Modifier.height(8.dp))
-
-                                metadata?.let {
-                                    controlsContent(it)
-                                }
-
-                                Spacer(Modifier.height(26.dp))
                             }
                         }
                     }
@@ -1491,6 +1495,9 @@ fun BottomSheetPlayer(
         }
     }
 }
+
+/** What the now-playing page needs to show everything with artwork of a good size. */
+private val NowPlayingHeight = 600.dp
 
 private enum class PortraitPlayerMode { NOW_PLAYING, LYRICS }
 

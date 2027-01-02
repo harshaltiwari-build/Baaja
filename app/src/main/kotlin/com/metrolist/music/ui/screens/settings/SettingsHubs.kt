@@ -51,7 +51,7 @@ private fun linkRow(
     onClick = onClick,
 )
 
-/** "Devices": Device Connect, Listen Together and, when installed, Android Auto. */
+/** "Devices": Device Connect, signing a TV in, Listen Together and, when installed, Android Auto. */
 @Composable
 fun DevicesSettings(navController: NavController) {
     val hasAndroidAuto = rememberHasAndroidAuto()
@@ -62,6 +62,11 @@ fun DevicesSettings(navController: NavController) {
                     add(
                         linkRow(R.drawable.devices, stringResource(R.string.baaja_dc_title), stringResource(R.string.baaja_dc_desc)) {
                             navController.navigate("device_connect")
+                        },
+                    )
+                    add(
+                        linkRow(R.drawable.cast, stringResource(R.string.baaja_tv_phone_title), stringResource(R.string.baaja_tv_phone_desc)) {
+                            navController.navigate("tv_sign_in")
                         },
                     )
                     add(

@@ -72,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -277,7 +278,8 @@ fun CommunityPlaylistCard(
     BaajaCard(
         modifier =
             modifier
-                .width(320.dp)
+                // On a narrow phone the next card should still show at the edge.
+                .width(minOf(320.dp, LocalConfiguration.current.screenWidthDp.dp - 40.dp))
                 .height(420.dp),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,

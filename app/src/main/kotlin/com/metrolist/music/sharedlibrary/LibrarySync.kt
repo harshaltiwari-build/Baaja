@@ -23,10 +23,11 @@ internal data class Known(
     val owner: String = "",
 )
 
-/** One meeting of this phone's library and the shared file. */
+/** One meeting of this phone's library and the shared file. [settingsFromHere]: whose settings win the first time. */
 internal class LibrarySync(
     private val store: LibraryStore,
     private val now: Long = System.currentTimeMillis(),
+    private val settingsFromHere: Boolean = true,
 ) {
     /** [file]: what the shared file should become, null when it is right as it is. */
     class Result(
@@ -62,7 +63,7 @@ internal class LibrarySync(
                     cloud = ours.associate { it.toPair() },
                     now = now,
                     first = known == null,
-                    phoneFirst = list == "settings",
+                    phoneFirst = settingsFromHere && list == "settings",
                 )
             val applied = if (merged.incoming.isEmpty()) emptyMap() else store.apply(list, merged.incoming, cloud.songs)
             if (!applied.keys.containsAll(merged.incoming.keys)) unfinished = true

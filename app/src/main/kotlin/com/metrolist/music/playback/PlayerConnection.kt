@@ -109,7 +109,7 @@ class PlayerConnection(
     private val isPlayerInitialized = MutableStateFlow(service.isPlayerReady.value)
 
     val playbackState: MutableStateFlow<Int>
-    private val playWhenReady: MutableStateFlow<Boolean>
+    val playWhenReady: MutableStateFlow<Boolean>
     val isPlaying: kotlinx.coroutines.flow.StateFlow<Boolean>
 
     private val initialState: Triple<Int, Boolean, Boolean> =

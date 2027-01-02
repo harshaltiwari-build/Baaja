@@ -57,6 +57,7 @@ data class RemotePlayback(
 /** Finds other Baaja phones on the Wi-Fi and controls one of them. */
 class DeviceConnectClient(
     context: Context,
+    private val serviceType: String = DeviceConnectProtocol.SERVICE_TYPE,
 ) {
     sealed interface Connection {
         data object Idle : Connection
@@ -129,7 +130,7 @@ class DeviceConnectClient(
                 ) = Unit
             }
         discovery = listener
-        nsd.discoverServices(DeviceConnectProtocol.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
     }
 
     private fun enqueueResolve(info: NsdServiceInfo) {

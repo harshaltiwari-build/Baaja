@@ -84,7 +84,17 @@ android {
             buildConfigField("Boolean", "CAST_AVAILABLE", "false")
             buildConfigField("Boolean", "UPDATER_AVAILABLE", "false")
         }
+
+        // Android TV - its own remote-friendly screens (src/tv), everything else shared with the phone app
+        create("tv") {
+            dimension = "variant"
+            buildConfigField("Boolean", "CAST_AVAILABLE", "false")
+            buildConfigField("Boolean", "UPDATER_AVAILABLE", "false")
+        }
     }
+
+    // The TV app has no Google Cast either, so it uses the FOSS stand-ins.
+    sourceSets.getByName("tv").kotlin.directories.add("src/foss/kotlin")
 
     signingConfigs {
         create("persistentDebug") {
