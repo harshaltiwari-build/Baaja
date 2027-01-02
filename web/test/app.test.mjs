@@ -48,7 +48,7 @@ test('every icon theme installs as Baaja with its own icons', async () => {
 test('nothing outside the public folder is served', async () => {
   for (const path of ['/..%2fserver.mjs', '/%2e%2e/auth.mjs', '/..%5cserver.mjs']) assert.equal((await at(path)).status, 404, path);
   // No such page: the app itself answers and says so.
-  for (const path of ['/.env', '/..%2f..%2f.git']) if ((await at(path)).ok) assert.match(await (await at(path)).text(), /<title>Baaja<\/title>/, path);
+  for (const path of ['/.env', '/..%2f..%2f.git']) if ((await at(path)).ok) assert.match(await (await at(path)).text(), /<title>Baaja web player/, path);
 });
 
 test('pages carry the safety headers', async () => {
