@@ -5,45 +5,19 @@
 
 package com.metrolist.music.tv
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,14 +29,12 @@ import androidx.navigation.compose.rememberNavController
 import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.innertube.utils.parseCookieString
 import com.metrolist.music.R
+import com.metrolist.music.constants.BaajaAccountImageKey
 import com.metrolist.music.constants.InnerTubeCookieKey
 import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.playback.queues.YouTubeQueue
-import com.metrolist.music.ui.theme.BaajaLogo
-import com.metrolist.music.ui.theme.baajaInk
-import com.metrolist.music.ui.theme.baajaSurface
 import com.metrolist.music.utils.SearchRoutes
 import com.metrolist.music.utils.rememberPreference
 import kotlinx.coroutines.delay
@@ -72,6 +44,7 @@ internal class TvActions(
     /** Plays a song, or opens what the card stands for. */
     val open: (TvItem) -> Unit = {},
     val menu: (TvItem) -> Unit = {},
+    val go: (route: String) -> Unit = {},
     val playAll: (title: String, songs: List<TvItem>, start: Int, shuffle: Boolean) -> Unit = { _, _, _, _ -> },
 )
 
@@ -81,8 +54,8 @@ internal enum class TvPlace(
     val icon: Int,
     val chosenIcon: Int = icon,
 ) {
-    HOME("home", R.string.home, R.drawable.home_outlined, R.drawable.home_filled),
     SEARCH("search", R.string.search, R.drawable.search),
+    HOME("home", R.string.home, R.drawable.home_outlined, R.drawable.home_filled),
     LIBRARY("library", R.string.filter_library, R.drawable.library_music_outlined, R.drawable.library_music_filled),
     PLAYER("player", R.string.baaja_tv_now_playing, R.drawable.play),
     ACCOUNT("account", R.string.account, R.drawable.account),
@@ -113,8 +86,12 @@ internal fun TvApp(
 ) {
     val (cookie) = rememberPreference(InnerTubeCookieKey, "")
     val signedIn = remember(cookie) { "SAPISID" in parseCookieString(cookie) }
+    val (accountImage) = rememberPreference(BaajaAccountImageKey, "")
     val playing = connection?.mediaMetadata?.collectAsStateWithLifecycle()?.value
     var menuItem by remember { mutableStateOf<TvItem?>(null) }
+    var libraryTab by rememberSaveable { mutableStateOf(TvLibraryTab.PLAYLISTS) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var typing by remember { mutableStateOf(false) }
 
     fun openPlayer() = nav.navigate(TvPlace.PLAYER.route) { launchSingleTop = true }
 
@@ -133,6 +110,7 @@ internal fun TvApp(
                     }
                 },
                 menu = { menuItem = it },
+                go = { nav.navigate(it) },
                 playAll = { title, songs, start, shuffle ->
                     val items = songs.mapNotNull { it.song?.toMediaItem() }.let { if (shuffle) it.shuffled() else it }
                     if (connection != null && items.isNotEmpty()) {
@@ -148,27 +126,56 @@ internal fun TvApp(
     val place = TvPlace.entries.firstOrNull { it.route == route }
     var page by remember { mutableStateOf<TvFocusMemory?>(null) }
 
+    fun go(chosen: TvPlace) {
+        if (chosen == place) return
+        if (chosen == TvPlace.PLAYER) return openPlayer()
+        if (chosen != TvPlace.SEARCH) query = ""
+        if (chosen == TvPlace.HOME) {
+            nav.popBackStack(chosen.route, inclusive = false)
+        } else {
+            nav.navigate(chosen.route) { popUpTo(TvPlace.HOME.route) }
+        }
+    }
+
+    fun search(words: String) {
+        query = words
+        nav.navigate(SearchRoutes.resultRoute(words)) { popUpTo(TvPlace.HOME.route) }
+    }
+
+    val onVoice = rememberTvVoice(::search)
+    val searching = place == TvPlace.SEARCH || route == SearchRoutes.ROUTE
     TvFrame(
-        // The player and the sign-in code want the whole screen.
-        showRail = route != TvPlace.PLAYER.route && route != SIGN_IN,
+        showRail = place != TvPlace.PLAYER && route != SIGN_IN,
         place = place,
-        nowPlaying = playing?.toTvItem(),
-        onPlace = { chosen ->
-            if (chosen == TvPlace.PLAYER) {
-                openPlayer()
-            } else if (chosen != place) {
-                nav.navigate(chosen.route) {
-                    popUpTo(TvPlace.HOME.route) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
-        },
-        onRailMoved = { page?.settled = true },
+        nowPlaying = remember(playing) { playing?.toTvItem() },
+        accountImage = accountImage.takeIf { signedIn },
+        search =
+            if (searching) {
+                TvSearchBar(
+                    query = query,
+                    onQuery = { query = it },
+                    onSubmit = ::search,
+                    typing = typing,
+                    onTyping = {
+                        typing = it
+                        if (it) go(TvPlace.SEARCH)
+                    },
+                    onVoice = onVoice,
+                )
+            } else {
+                null
+            },
+        onPlace = ::go,
+        onPageLeft = { page?.leave() },
     ) {
+        /** [waits] leaves the focus with the search field above the page. */
         @Composable
-        fun Page(content: @Composable () -> Unit) {
+        fun Page(
+            waits: Boolean = false,
+            content: @Composable () -> Unit,
+        ) {
             val memory = rememberTvFocusMemory()
+            if (waits && memory.key == null) memory.settled = true
             LaunchedEffect(memory) {
                 page = memory
                 delay(1_500)
@@ -178,15 +185,16 @@ internal fun TvApp(
         }
         NavHost(nav, startDestination = TvPlace.HOME.route, modifier = Modifier.fillMaxSize()) {
             composable(TvPlace.HOME.route) { Page { TvHomeScreen(actions) } }
-            composable(TvPlace.SEARCH.route) { Page { TvSearchScreen(actions, onSearch = { nav.navigate(SearchRoutes.resultRoute(it)) }) } }
+            composable(TvPlace.SEARCH.route) { Page(waits = true) { TvSearchScreen(query, actions, ::search) } }
             composable(SearchRoutes.ROUTE) { Page { TvSearchResultsScreen(actions) } }
-            composable(TvPlace.LIBRARY.route) { Page { TvLibraryScreen(actions, signedIn, playing?.id) } }
+            composable(TvPlace.LIBRARY.route) { Page { TvLibraryScreen(libraryTab, { libraryTab = it }, actions, signedIn, playing?.id) } }
             composable(TvPlace.PLAYER.route) { Page { TvPlayerScreen(connection) } }
             composable(TvPlace.ACCOUNT.route) { Page { TvAccountScreen(signedIn, onSignIn = { nav.navigate(SIGN_IN) }) } }
             composable(SIGN_IN) { Page { TvSignInScreen(onDone = { nav.popBackStack() }) } }
             composable("album/{albumId}") { Page { TvAlbumScreen(actions, playing?.id) } }
             composable("artist/{artistId}") { Page { TvArtistScreen(actions) } }
             composable("online_playlist/{playlistId}") { Page { TvOnlinePlaylistScreen(actions, playing?.id) } }
+            composable("youtube_browse/{browseId}?params={params}") { Page { TvBrowseScreen(actions) } }
             composable("local_playlist/{playlistId}") { Page { TvLocalPlaylistScreen(actions, playing?.id) } }
         }
     }
@@ -210,87 +218,5 @@ internal fun TvApp(
                     }
                 },
         )
-    }
-}
-
-/** The bar on the left with the main places, and the page next to it. */
-@Composable
-internal fun TvFrame(
-    showRail: Boolean,
-    place: TvPlace?,
-    nowPlaying: TvItem?,
-    onPlace: (TvPlace) -> Unit,
-    onRailMoved: () -> Unit = {},
-    content: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
-        Row(Modifier.fillMaxSize().background(colors.background)) {
-            if (showRail) {
-                val requesters = remember { TvPlace.entries.associateWith { FocusRequester() } }
-                Column(
-                    Modifier.width(124.dp).fillMaxHeight().padding(start = 24.dp, end = 6.dp, top = TvTopEdge, bottom = TvTopEdge),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    BaajaLogo(size = 40.dp)
-                    Spacer(Modifier.weight(1f))
-                    // The phone's floating bar, standing up.
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .baajaSurface(baajaInk, colors.surface, RoundedCornerShape(30.dp), 4.dp)
-                            .padding(7.dp)
-                            // Somebody who walks through the bar shouldn't be pulled out of it when the page has loaded.
-                            .onPreviewKeyEvent {
-                                if (it.key == Key.DirectionUp || it.key == Key.DirectionDown) onRailMoved()
-                                false
-                            }.focusProperties { onEnter = { requesters[place]?.requestFocus() } }
-                            .focusGroup(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        TvPlace.entries.forEach { entry ->
-                            if (entry == TvPlace.PLAYER && nowPlaying == null) return@forEach
-                            TvRailItem(entry, entry == place, nowPlaying, { onPlace(entry) }, Modifier.focusRequester(requesters.getValue(entry)))
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                content()
-                // Rows that scroll away to the left fade out instead of being cut off at the bar.
-                if (showRail) Box(Modifier.width(28.dp).fillMaxHeight().background(Brush.horizontalGradient(0.3f to colors.background, 1f to colors.background.copy(alpha = 0f))))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TvRailItem(
-    place: TvPlace,
-    chosen: Boolean,
-    nowPlaying: TvItem?,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    TvFocusBox(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = if (chosen) colors.primary else colors.surface,
-        sticker = false,
-        focusedScale = 1f,
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val ink = if (chosen) colors.onPrimary else colors.onSurface
-            if (place == TvPlace.PLAYER) {
-                TvArtwork(nowPlaying?.image, 30.dp, shape = RoundedCornerShape(9.dp), shadow = 0.dp, pastel = nowPlaying?.id.orEmpty())
-            } else {
-                Icon(painterResource(if (chosen) place.chosenIcon else place.icon), null, tint = ink, modifier = Modifier.size(24.dp))
-            }
-            Text(stringResource(place.label), style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }

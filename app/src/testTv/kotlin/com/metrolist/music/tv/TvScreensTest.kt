@@ -27,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.metrolist.music.lyrics.LyricsEntry
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.ui.theme.BaajaTheme
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,6 +68,10 @@ class TvScreensTest {
     private fun album(number: Int) = TvItem("al$number", "An album with quite a long name $number", "Artist $number", null, route = "album/al$number")
 
     private val songs = List(30, ::song)
+    private val moods = listOf("Chill", "Commute", "Energize", "Feel good", "Focus", "Party", "Romance", "Sad").map { TvMood(it, "mood/$it") }
+    private var went = ""
+    private var query by mutableStateOf("")
+    private var typing by mutableStateOf(false)
     private val rows =
         listOf(
             TvRow("quick", "Quick picks", songs.take(12)),
@@ -78,13 +83,21 @@ class TvScreensTest {
         place: TvPlace? = TvPlace.HOME,
         rail: Boolean = true,
         dark: Boolean = true,
+        playing: Boolean = true,
         content: @Composable () -> Unit,
     ) {
         compose.setContent {
             BaajaTheme(darkTheme = dark) {
                 TvFitScreen {
-                    CompositionLocalProvider(LocalTvFocus provides remember { TvFocusMemory() }) {
-                        TvFrame(rail, place, songs[3], onPlace = {}) { content() }
+                    CompositionLocalProvider(LocalTvFocus provides remember { TvFocusMemory().apply { settled = place == TvPlace.SEARCH } }) {
+                        TvFrame(
+                            showRail = rail,
+                            place = place,
+                            nowPlaying = songs[3].takeIf { playing },
+                            accountImage = null,
+                            search = TvSearchBar(query, { query = it }, { went = it }, typing, { typing = it }, onVoice = {}).takeIf { place == TvPlace.SEARCH },
+                            onPlace = { went = it.route },
+                        ) { content() }
                     }
                 }
             }
@@ -112,51 +125,145 @@ class TvScreensTest {
         compose.waitForIdle()
     }
 
-    private fun home(actions: TvActions = TvActions()) = show { TvHomeContent(rows, failed = false, finding = false, actions, {}, {}, {}) }
+    private val page get() = TvHomePage(songs.drop(12).take(11), moods, rows)
+
+    private fun home(
+        actions: TvActions = TvActions(),
+        dark: Boolean = true,
+        playing: Boolean = true,
+        onSurprise: () -> Unit = {},
+    ) = show(dark = dark, playing = playing) {
+        TvHomeContent(page, failed = false, finding = false, actions, { went = it.title }, onSurprise, {}, {})
+    }
+
+    private fun state(timed: Boolean = true) =
+        TvPlayerState(
+            song = song(3, "A song with a title that is too long to fit on one line"),
+            playing = true,
+            liked = true,
+            repeat = Player.REPEAT_MODE_ALL,
+            durationMs = 200_000,
+            queue = songs,
+            queueIndex = 3,
+            lyrics = List(20) { LyricsEntry(if (timed) it * 10_000L else 0, "This is line $it of the song") },
+            lyricsTimed = timed,
+        )
 
     private fun player(
         timed: Boolean = true,
         actions: TvPlayerActions = TvPlayerActions(),
     ) = show(TvPlace.PLAYER, rail = false) {
         TvPlayerContent(
-            TvPlayerState(
-                song = song(3, "A song with a title that is too long to fit on one line"),
-                playing = true,
-                liked = true,
-                repeat = Player.REPEAT_MODE_ALL,
-                durationMs = 200_000,
-                queue = songs,
-                queueIndex = 3,
-                lyrics = List(20) { LyricsEntry(if (timed) it * 10_000L else 0, "This is line $it of the song") },
-                lyricsTimed = timed,
-            ),
+            state(timed),
             position = { 65_000 },
             actions,
         )
     }
 
     @Test
-    fun `home starts on the first thing and the remote walks through the rows`() {
+    fun `home starts on the first shortcut and the remote walks down the rows`() {
         var opened: TvItem? = null
         home(TvActions(open = { opened = it }))
         picture("home")
-        assertEquals("Surprise me", focused())
+        assertTrue(focused(), focused().startsWith("Song number 12"))
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        picture("home-third-card")
+        assertTrue(focused(), focused().startsWith("Song number 14"))
         press(Key.DirectionDown)
+        picture("moods")
+        press(Key.DirectionDown)
+        picture("home-row")
         assertTrue(focused(), focused().startsWith("Song number"))
         press(Key.DirectionDown)
         assertTrue(focused(), focused().startsWith("An album"))
-        picture("home-second-row")
         press(Key.DirectionCenter)
         assertEquals("al", opened?.id?.take(2))
+        press(Key.DirectionDown)
+        picture("home-last-row")
+        assertTrue(focused(), focused().startsWith("Artist"))
     }
 
     @Test
-    fun `left from the page goes to where the viewer is in the bar`() {
-        home()
+    fun `surprise me and the moods`() {
+        var surprised = false
+        home(playing = false, onSurprise = { surprised = true })
         press(Key.DirectionDown)
-        repeat(12) { if (focused() != "Home") press(Key.DirectionLeft) }
+        picture("surprise")
+        assertEquals("Surprise me", focused())
+        press(Key.DirectionCenter)
+        assertTrue(surprised)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals("Chill", went)
+    }
+
+    @Test
+    fun `the bar opens where the viewer is and gives the page its place back`() {
+        home()
+        press(Key.DirectionRight)
+        val left = focused()
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft)
+        compose.mainClock.advanceTimeBy(500)
+        picture("bar")
         assertEquals("Home", focused())
-        picture("rail")
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        assertEquals("Playing", focused())
+        press(Key.DirectionCenter)
+        assertEquals("player", went)
+        press(Key.DirectionRight)
+        assertTrue("$left -> ${focused()}", focused().startsWith("Song number"))
+    }
+
+    @Test
+    fun `what Home keeps comes back as it was`() {
+        val json = Json { ignoreUnknownKeys = true }
+        val back = json.decodeFromString<TvHomePage>(json.encodeToString(page))
+        assertEquals(page, back)
+    }
+
+    @Test
+    fun `a fresh Home replaces the kept one only while nobody has chosen anything`() {
+        val kept = TvHomePage(rows = rows.take(1))
+        val fresh = TvHomePage(rows = rows)
+        val watched = TvHomeSwap(kept)
+        assertEquals(kept, watched.page(fresh))
+        watched.freshArrived(TvFocusMemory())
+        assertEquals(fresh, watched.page(fresh))
+
+        val used = TvHomeSwap(kept)
+        used.touched()
+        used.freshArrived(TvFocusMemory())
+        assertEquals(rows.map { it.title }, used.page(fresh).rows.map { it.title })
+        assertEquals(kept.rows.first(), used.page(fresh).rows.first())
+    }
+
+    @Test
+    fun `the first shortcut keeps the remote when Home changes`() {
+        val memory = TvFocusMemory()
+        var shown by mutableStateOf(page.copy(rows = emptyList()))
+        show {
+            CompositionLocalProvider(LocalTvFocus provides memory) { TvHomeContent(shown, false, false, TvActions(), {}, {}, {}, {}) }
+        }
+        assertTrue(focused(), focused().startsWith("Song number 12"))
+        memory.restart()
+        shown = page
+        compose.waitForIdle()
+        assertTrue(memory.settled)
+        memory.restart()
+        shown = page.copy(shortcuts = songs.take(5))
+        compose.waitForIdle()
+        assertTrue(focused(), focused().startsWith("Song number 0"))
+
+        press(Key.DirectionLeft)
+        val inBar = focused()
+        memory.leave()
+        memory.restart()
+        shown = page
+        compose.waitForIdle()
+        assertEquals(inBar, focused())
     }
 
     @Test
@@ -177,7 +284,6 @@ class TvScreensTest {
         show(place = null) { TvCollectionContent("The name of the album", "Artist 1 · 2026", null, songs, "s2", TvActions(playAll = { _, _, start, _ -> played = start })) }
         picture("album")
         assertEquals("Play", focused())
-        press(Key.DirectionRight)
         press(Key.DirectionRight)
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
@@ -204,11 +310,28 @@ class TvScreensTest {
     @Test
     fun `search`() {
         show(TvPlace.SEARCH) {
-            TvSearchContent("", {}, {}, {}, listOf("lofi beats", "old hindi songs"), List(5) { "Popular $it" }, "Popular right now", songs.take(6), TvActions())
+            TvSearchContent(false, listOf("lofi beats", "old hindi songs"), List(5) { "Popular $it" }, songs.take(6), {}, TvActions())
         }
         picture("search")
+        assertEquals("Search", focused())
+        press(Key.DirectionDown)
+        assertEquals("lofi beats", focused())
+        press(Key.DirectionUp)
         press(Key.DirectionCenter)
+        assertTrue(typing)
         picture("search-typing")
+    }
+
+    @Test
+    fun `the player's buttons rest while nobody uses the remote`() {
+        var paused = 0
+        player(actions = TvPlayerActions(playPause = { paused++ }))
+        compose.mainClock.advanceTimeBy(10_000)
+        picture("player-resting")
+        press(Key.DirectionCenter)
+        assertEquals(0, paused)
+        press(Key.DirectionCenter)
+        assertEquals(1, paused)
     }
 
     @Test
@@ -250,7 +373,7 @@ class TvScreensTest {
 
     @Test
     fun `home in the light theme`() {
-        show(dark = false) { TvHomeContent(rows, failed = false, finding = false, TvActions(), {}, {}, {}) }
+        home(dark = false)
         press(Key.DirectionDown)
         picture("home-light")
     }

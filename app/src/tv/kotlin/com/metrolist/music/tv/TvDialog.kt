@@ -84,7 +84,6 @@ internal fun TvDialog(
                             shape = RoundedCornerShape(14.dp),
                             focusedScale = 1f,
                             sticker = false,
-                            focusedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Row(

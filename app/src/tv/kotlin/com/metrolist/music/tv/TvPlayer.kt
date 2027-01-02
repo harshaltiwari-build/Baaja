@@ -5,8 +5,10 @@
 
 package com.metrolist.music.tv
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -36,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +52,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,6 +95,8 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 private const val SEEK_STEP_MS = 10_000L
+private const val REST_AFTER_MS = 8_000L
+private val PadKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter)
 
 internal data class TvPlayerState(
     val song: TvItem,
@@ -238,7 +246,28 @@ internal fun TvPlayerContent(
     actions: TvPlayerActions,
 ) {
     var showQueue by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = TvTopEdge)) {
+    // While a song plays and nobody uses the remote, only the picture, the name and the lyrics stay.
+    var touches by remember { mutableIntStateOf(0) }
+    var resting by remember { mutableStateOf(false) }
+    val canRest = state.playing && !state.loading && !showQueue && state.error == null
+    LaunchedEffect(touches, canRest) {
+        resting = false
+        if (!canRest) return@LaunchedEffect
+        delay(REST_AFTER_MS)
+        resting = true
+    }
+    val controls by animateFloatAsState(if (resting) 0f else 1f, tween(if (resting) 700 else 150), label = "tvControls")
+    TvSoftBackdrop(state.song.image, Modifier.fillMaxSize())
+    Column(
+        Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent {
+                val woke = resting && it.key in PadKeys
+                if (it.type == KeyEventType.KeyDown) touches++
+                // The first press only brings the buttons back: nobody can see which one it would use.
+                woke
+            }.padding(horizontal = 48.dp, vertical = TvTopEdge),
+    ) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
             Column(Modifier.width(280.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 TvArtwork(state.song.image, 244.dp, shape = RoundedCornerShape(32.dp), shadow = 6.dp, pastel = state.song.id)
@@ -261,17 +290,16 @@ internal fun TvPlayerContent(
             }
         }
         Spacer(Modifier.height(10.dp))
-        TvSeekBar(position, state.durationMs, actions.seekTo)
+        TvSeekBar(position, state.durationMs, actions.seekTo, Modifier.tvFade { controls })
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().tvFade { controls }, verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f)) {
                 TvRoundButton(
                     if (state.liked) R.drawable.favorite else R.drawable.favorite_border,
                     stringResource(if (state.liked) R.string.action_remove_like else R.string.action_like),
                     actions.like,
                     active = state.liked,
-                    activeColor = MaterialTheme.colorScheme.secondary,
-                    activeInk = MaterialTheme.colorScheme.onSecondary,
+                    activeInk = MaterialTheme.colorScheme.secondary,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -281,7 +309,7 @@ internal fun TvPlayerContent(
                     if (state.playing) R.drawable.pause else R.drawable.play,
                     stringResource(if (state.playing) R.string.pause else R.string.play),
                     actions.playPause,
-                    Modifier.tvRemembersFocus("play").alpha(if (state.loading) 0.7f else 1f),
+                    Modifier.tvRemembersFocus("play").tvFade { if (state.loading) 0.7f else 1f },
                     size = 60.dp,
                     primary = true,
                 )
@@ -307,12 +335,20 @@ internal fun TvPlayerContent(
     }
 }
 
+/** Unlike Modifier.alpha it doesn't cut off what the focus lets stand out. */
+private fun Modifier.tvFade(amount: () -> Float) =
+    graphicsLayer {
+        alpha = amount()
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+
 /** Left and right on the remote move through the song. Holding one goes faster, because its key repeats. */
 @Composable
 private fun TvSeekBar(
     position: () -> Long,
     durationMs: Long,
     onSeek: (Long) -> Unit,
+    modifier: Modifier,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -328,7 +364,7 @@ private fun TvSeekBar(
     val at = (wanted ?: position()).coerceIn(0, durationMs.coerceAtLeast(0))
     val label = stringResource(R.string.baaja_tv_seek)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .semantics { contentDescription = "$label ${makeTimeString(at)}" }
             .onKeyEvent {

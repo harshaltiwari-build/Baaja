@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -42,6 +44,7 @@ import com.metrolist.music.viewmodels.AlbumViewModel
 import com.metrolist.music.viewmodels.ArtistViewModel
 import com.metrolist.music.viewmodels.LocalPlaylistViewModel
 import com.metrolist.music.viewmodels.OnlinePlaylistViewModel
+import com.metrolist.music.viewmodels.YouTubeBrowseViewModel
 import kotlinx.coroutines.delay
 
 /** The data models don't report a failed first load, so a page still empty after this long says so. */
@@ -134,7 +137,7 @@ internal fun TvLocalPlaylistScreen(
     )
 }
 
-/** An album or a playlist: what it is and its main buttons on the left, its songs on the right. */
+/** An album or a playlist: what it is and its main buttons on top, its songs below. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvCollectionContent(
@@ -146,42 +149,33 @@ internal fun TvCollectionContent(
     actions: TvActions,
     songCount: String? = null,
 ) {
+    val spec = remember { TvScrollSpec(place = 0.4f) }
     Row(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.width(264.dp).fillMaxHeight().padding(start = TvEdge, top = TvTopEdge, bottom = TvTopEdge),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TvArtwork(image, 196.dp, Modifier.padding(bottom = 4.dp), RoundedCornerShape(28.dp), shadow = 5.dp, pastel = title)
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.width(300.dp).fillMaxHeight().padding(start = TvEdge, end = 24.dp), verticalArrangement = Arrangement.Center) {
+            TvArtwork(image, 220.dp, shape = RoundedCornerShape(22.dp), shadow = 4.dp, pastel = title)
+            Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
             Text(
-                listOf(subtitle, songCount ?: pluralStringResource(R.plurals.n_song, songs.size, songs.size)).filter { it.isNotBlank() }.joinToString("\n"),
-                style = MaterialTheme.typography.bodyMedium,
+                listOf(subtitle, songCount ?: pluralStringResource(R.plurals.n_song, songs.size, songs.size)).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (songs.isNotEmpty()) TvPlayButtons(title, songs, actions, Modifier.padding(top = 4.dp))
+            if (songs.isNotEmpty()) TvPlayButtons(title, songs, actions, Modifier.padding(top = 16.dp))
         }
-        if (songs.isEmpty()) {
-            TvMessage(stringResource(R.string.baaja_tv_empty_songs))
-        } else {
-            val spec = remember { TvScrollSpec(place = 0.35f) }
-            CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, top = TvTopEdge, end = TvEdge, bottom = TvTopEdge),
-                ) {
-                    // A playlist can hold the same song twice, so the place in the list is part of the key.
-                    itemsIndexed(songs, key = { index, song -> "$index/${song.id}" }) { index, song ->
-                        TvSongLine(
-                            item = song,
-                            focusKey = "song/$index",
-                            number = index + 1,
-                            playing = song.id == playingId,
-                            onClick = { actions.playAll(title, songs, index, false) },
-                            onLongClick = { actions.menu(song) },
-                        )
-                    }
+        if (songs.isEmpty()) return@Row TvMessage(stringResource(R.string.baaja_tv_empty_songs))
+        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = TvTopEdge, end = TvTopEdge, bottom = TvTopEdge)) {
+                // A playlist can hold the same song twice, so the place in the list is part of the key.
+                itemsIndexed(songs, key = { index, song -> "$index/${song.id}" }) { index, song ->
+                    TvSongLine(
+                        item = song,
+                        focusKey = "song/$index",
+                        number = index + 1,
+                        playing = song.id == playingId,
+                        onClick = { actions.playAll(title, songs, index, false) },
+                        onLongClick = { actions.menu(song) },
+                    )
                 }
             }
         }
@@ -195,7 +189,7 @@ internal fun TvPlayButtons(
     actions: TvActions,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         TvButton(
             stringResource(R.string.play),
             { actions.playAll(title, songs, 0, false) },
@@ -203,7 +197,7 @@ internal fun TvPlayButtons(
             icon = R.drawable.play,
             primary = true,
         )
-        TvRoundButton(R.drawable.shuffle, stringResource(R.string.shuffle), { actions.playAll(title, songs, 0, true) })
+        TvRoundButton(R.drawable.shuffle, stringResource(R.string.shuffle), { actions.playAll(title, songs, 0, true) }, size = 44.dp)
     }
 }
 
@@ -237,29 +231,44 @@ internal fun TvArtistContent(
     rows: List<TvRow>,
     actions: TvActions,
 ) {
-    val spec = remember { TvScrollSpec(place = 0.2f) }
+    val list = rememberLazyListState()
+    val spec = rememberTvScrollSpec(list, place = 0.2f)
     val songs = remember(rows) { rows.firstOrNull { row -> row.items.all { it.song != null } }?.items.orEmpty() }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = TvTopEdge, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            list,
+            contentPadding = PaddingValues(vertical = TvTopEdge),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "header") {
-                Row(
-                    Modifier.padding(horizontal = TvEdge),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TvArtwork(image, 132.dp, shape = CircleShape, shadow = 5.dp, pastel = name)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(name, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!listeners.isNullOrBlank()) Text(listeners, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (songs.isNotEmpty()) TvPlayButtons(name, songs, actions)
+                Row(Modifier.padding(horizontal = TvEdge), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvArtwork(image, 168.dp, shape = CircleShape, shadow = 4.dp, pastel = name)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (!listeners.isNullOrBlank()) Text(listeners, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (songs.isNotEmpty()) TvPlayButtons(name, songs, actions, Modifier.padding(top = 8.dp))
                     }
                 }
             }
             items(rows, key = { it.id }) { TvCardRow(it, actions.open, actions.menu) }
         }
     }
+}
+
+/** The playlists of a mood or a genre. */
+@Composable
+internal fun TvBrowseScreen(
+    actions: TvActions,
+    viewModel: YouTubeBrowseViewModel = hiltViewModel(),
+) {
+    val result by viewModel.result.collectAsStateWithLifecycle()
+    val gaveUp = rememberTvGaveUp(result == null)
+    val page = result
+    if (page == null) {
+        if (gaveUp) TvMessage(stringResource(R.string.baaja_tv_load_failed)) else TvLoading()
+        return
+    }
+    val rows = remember(page) { page.items.mapIndexedNotNull { index, part -> tvRow("browse_$index", part.title.orEmpty(), part.items.map { it.toTvItem() }) } }
+    if (rows.isEmpty()) TvMessage(stringResource(R.string.no_results_found)) else TvRowsPage(page.title.orEmpty(), rows, actions)
 }

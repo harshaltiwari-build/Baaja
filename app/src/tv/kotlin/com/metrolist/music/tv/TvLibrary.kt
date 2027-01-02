@@ -21,9 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,11 +47,12 @@ internal enum class TvLibraryTab(
 
 @Composable
 internal fun TvLibraryScreen(
+    tab: TvLibraryTab,
+    onTab: (TvLibraryTab) -> Unit,
     actions: TvActions,
     signedIn: Boolean,
     playingId: String?,
 ) {
-    var tab by rememberSaveable { mutableStateOf(TvLibraryTab.PLAYLISTS) }
     val items =
         when (tab) {
             TvLibraryTab.PLAYLISTS -> {
@@ -76,7 +75,7 @@ internal fun TvLibraryScreen(
                 remember(all) { all.map { it.toTvItem() } }
             }
         }
-    TvLibraryContent(tab, { tab = it }, items, signedIn, playingId, actions)
+    TvLibraryContent(tab, onTab, items, signedIn, playingId, actions)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -93,11 +92,11 @@ internal fun TvLibraryContent(
     Column(Modifier.fillMaxSize().padding(top = TvTopEdge)) {
         Row(
             Modifier.padding(horizontal = TvEdge),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TvLibraryTab.entries.forEach { entry ->
-                TvChip(stringResource(entry.title), entry == tab, { onTab(entry) }, Modifier.tvRemembersFocus("tab/$entry"))
+                TvChip(stringResource(entry.title), entry == tab, { onTab(entry) }, Modifier.tvRemembersFocus("tab/$entry", first = entry == tab))
             }
         }
         val spec = remember { TvScrollSpec(place = 0.15f) }
@@ -106,8 +105,8 @@ internal fun TvLibraryContent(
                 items.isEmpty() -> TvMessage(stringResource(if (signedIn) tab.empty else R.string.baaja_tv_signed_out_library))
 
                 tab == TvLibraryTab.LIKED ->
-                    LazyColumn(contentPadding = PaddingValues(start = TvEdge - 12.dp, top = 16.dp, end = TvEdge, bottom = TvTopEdge)) {
-                        item(key = "buttons") { TvPlayButtons(songsTitle, items, actions, Modifier.padding(start = 12.dp, bottom = 12.dp)) }
+                    LazyColumn(contentPadding = PaddingValues(start = TvEdge - 10.dp, top = 12.dp, end = TvEdge - 10.dp, bottom = TvTopEdge)) {
+                        item(key = "buttons") { TvPlayButtons(songsTitle, items, actions, Modifier.padding(start = 10.dp, bottom = 10.dp)) }
                         itemsIndexed(items, key = { _, song -> song.id }) { index, song ->
                             TvSongLine(
                                 item = song,
@@ -122,8 +121,8 @@ internal fun TvLibraryContent(
 
                 else ->
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(156.dp),
-                        contentPadding = PaddingValues(start = TvEdge - 10.dp, top = 16.dp, end = TvEdge - 10.dp, bottom = TvTopEdge),
+                        columns = GridCells.Adaptive(166.dp),
+                        contentPadding = PaddingValues(start = TvEdge - 8.dp, top = 12.dp, end = TvEdge - 8.dp, bottom = TvTopEdge),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(items, key = { it.id }) { item ->

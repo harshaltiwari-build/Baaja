@@ -110,7 +110,8 @@ class App :
 
             // Warm player config, cipher, and optional PO-token state off the first-play path.
             launch(Dispatchers.IO) {
-                delay(2500)
+                // It starts a WebView, which a TV's slow processor would do at the expense of Home appearing.
+                delay(if (BuildConfig.FLAVOR == "tv") 20_000L else 2500L)
                 var waitedMs = 0
                 while (YouTube.visitorData == null && waitedMs < 12_000) {
                     delay(500)
